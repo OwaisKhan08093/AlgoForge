@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { Routes, Route, Outlet } from "react-router-dom";
+
+import Home from "./pages/Home";
+import Quiz from "./pages/Quiz";
+import Roadmap from "./pages/Roadmap";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+
+import Strings from "./pages/topics/Strings";
+import Searching from "./pages/topics/Searching";
+import Arrays from "./pages/topics/Arrays";
+import Sorting from "./pages/topics/Sorting";
+import Stack from "./pages/topics/Stack";
+import Queue from "./pages/topics/Queue";
+import LinkedList from "./pages/topics/LinkedList";
+import Recursion from "./pages/topics/Recursion";
+import Backtracking from "./pages/topics/Backtracking";
+import Trees from "./pages/topics/Trees";
+import BST from "./pages/topics/BST";
+import Heap from "./pages/topics/Heap";
+import Hashing from "./pages/topics/Hashing";
+import Graphs from "./pages/topics/Graphs";
+import MST from "./pages/topics/MST";
+import Dkst from "./pages/topics/Dkst";
+import FloydWarshall from "./pages/topics/Floydwarshall";
+import DynamicProgramming from "./pages/topics/Dynamicprogramming";
+import GreedyAlgorithms from "./pages/topics/GreedyAlgorithms";
+import Trie from "./pages/topics/Trie";
+
+import ScrollToTop from "./components/ScrollToTop";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import AIButton from "./components/ai/AIButton";
+import AIChat from "./components/ai/AIChat";
+
+function ProtectedLayout() {
+    return (
+        <ProtectedRoute>
+            <Outlet />
+        </ProtectedRoute>
+    );
+}
+
+function App() {
+    const [openAI, setOpenAI] = useState(false);
+
+    return (
+        <>
+            <ScrollToTop />
+
+            <Routes>
+
+                {/* PUBLIC ROUTES */}
+
+                <Route path="/" element={<Home />} />
+                <Route path="/topics" element={<Home />} />
+
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+
+                <Route
+                    path="/forgot-password"
+                    element={<ForgotPassword />}
+                />
+
+                <Route
+                    path="/reset-password/:token"
+                    element={<ResetPassword />}
+                />
+
+                {/* PROTECTED ROUTES */}
+
+                <Route element={<ProtectedLayout />}>
+
+                    <Route path="/roadmap" element={<Roadmap />} />
+
+                    <Route path="/quiz" element={<Quiz />} />
+                    <Route path="/quiz/:topicId" element={<Quiz />} />
+
+                    <Route path="/arrays" element={<Arrays />} />
+                    <Route path="/strings" element={<Strings />} />
+                    <Route path="/searching" element={<Searching />} />
+                    <Route path="/sorting" element={<Sorting />} />
+                    <Route path="/stack" element={<Stack />} />
+                    <Route path="/queue" element={<Queue />} />
+                    <Route path="/linked-list" element={<LinkedList />} />
+                    <Route path="/recursion" element={<Recursion />} />
+                    <Route path="/backtracking" element={<Backtracking />} />
+                    <Route path="/trees" element={<Trees />} />
+                    <Route path="/bst" element={<BST />} />
+                    <Route path="/heap" element={<Heap />} />
+                    <Route path="/hashing" element={<Hashing />} />
+                    <Route path="/graphs" element={<Graphs />} />
+                    <Route path="/mst" element={<MST />} />
+                    <Route path="/dijkstra" element={<Dkst />} />
+                    <Route
+                        path="/floyd-warshall"
+                        element={<FloydWarshall />}
+                    />
+                    <Route
+                        path="/dynamic-programming"
+                        element={<DynamicProgramming />}
+                    />
+                    <Route
+                        path="/greedy"
+                        element={<GreedyAlgorithms />}
+                    />
+                    <Route path="/trie" element={<Trie />} />
+
+                </Route>
+
+            </Routes>
+
+            {/* AI Assistant - Available on Every Page */}
+
+            <AIButton isOpen={openAI} onClick={() => setOpenAI(true)}/>
+
+            <AIChat
+                isOpen={openAI}
+                onClose={() => setOpenAI(false)}
+                topic="General DSA"
+            />
+
+        </>
+    );
+}
+
+export default App;
