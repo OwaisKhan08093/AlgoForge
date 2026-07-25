@@ -33,6 +33,63 @@ function CodeBlock({ language, code }) {
     );
 }
 
+/* ─────────────────────────────────────────────────────────
+   Lightweight LaTeX → readable text converter
+   Not a full LaTeX engine — covers the common Big-O / algebra
+   commands an LLM emits (\log, \times, \frac, \sqrt, ^2, _n, ...)
+   so chat replies read as plain text/unicode instead of raw
+   LaTeX source.
+───────────────────────────────────────────────────────── */
+const SUP_MAP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", n: "ⁿ", "-": "⁻", "+": "⁺" };
+const SUB_MAP = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉" };
+
+function toSup(str) {
+    return [...str].map((c) => SUP_MAP[c] ?? `^${c}`).join("");
+}
+function toSub(str) {
+    return [...str].map((c) => SUB_MAP[c] ?? `_${c}`).join("");
+}
+
+function latexToPlainText(input) {
+    let s = input;
+
+    // \frac{a}{b} -> (a/b)
+    s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a, b) => `(${a}/${b})`);
+    // \sqrt{x} or \sqrt x -> √(x)
+    s = s.replace(/\\sqrt\{([^{}]*)\}/g, (_, a) => `√(${a})`);
+    s = s.replace(/\\sqrt\s*([a-zA-Z0-9]+)/g, (_, a) => `√${a}`);
+
+    // superscript / subscript: ^{...} ^x  and  _{...} _x
+    s = s.replace(/\^\{([^{}]+)\}/g, (_, a) => toSup(a));
+    s = s.replace(/\^([a-zA-Z0-9])/g, (_, a) => toSup(a));
+    s = s.replace(/_\{([^{}]+)\}/g, (_, a) => toSub(a));
+    s = s.replace(/_([a-zA-Z0-9])/g, (_, a) => toSub(a));
+
+    // symbol / operator commands
+    const symbolMap = {
+        "\\times": "×", "\\cdot": "·", "\\div": "÷",
+        "\\le": "≤", "\\leq": "≤", "\\ge": "≥", "\\geq": "≥",
+        "\\neq": "≠", "\\approx": "≈", "\\infty": "∞",
+        "\\pm": "±", "\\to": "→", "\\rightarrow": "→",
+        "\\sum": "Σ", "\\prod": "Π", "\\log": "log",
+        "\\ln": "ln", "\\lg": "lg", "\\sin": "sin", "\\cos": "cos",
+        "\\alpha": "α", "\\beta": "β", "\\theta": "θ", "\\lambda": "λ",
+        "\\Omega": "Ω", "\\omega": "ω", "\\Theta": "Θ",
+        "\\{": "{", "\\}": "}", "\\,": " ", "\\;": " ", "\\ ": " ",
+    };
+    s = s.replace(
+        /\\(times|cdot|div|leq|le|geq|ge|neq|approx|infty|pm|rightarrow|to|sum|prod|log|ln|lg|sin|cos|alpha|beta|theta|lambda|Omega|omega|Theta|\{|\}|,|;|\s)/g,
+        (m) => symbolMap[m] ?? m
+    );
+
+    // \text{...} or any other \command{...} -> just the inner text
+    s = s.replace(/\\[a-zA-Z]+\{([^{}]*)\}/g, (_, a) => a);
+    // strip any remaining unhandled bare backslash-commands
+    s = s.replace(/\\[a-zA-Z]+/g, "");
+
+    return s.trim();
+}
+
 function InlineFormat({ text, keyPrefix }) {
     // Handle **bold**, *italic*, `inline code`, and math ($...$, $$...$$, \(...\), \[...\])
     const parts = text
@@ -69,7 +126,7 @@ function InlineFormat({ text, keyPrefix }) {
         if (part.startsWith("$$") && part.endsWith("$$") && part.length > 4) {
             return (
                 <code key={k} className="text-amber-300 font-mono text-[13px]">
-                    {part.slice(2, -2)}
+                    {latexToPlainText(part.slice(2, -2))}
                 </code>
             );
         }
@@ -78,7 +135,7 @@ function InlineFormat({ text, keyPrefix }) {
         if (part.startsWith("$") && part.endsWith("$") && part.length > 2) {
             return (
                 <code key={k} className="text-amber-300 font-mono text-[13px]">
-                    {part.slice(1, -1)}
+                    {latexToPlainText(part.slice(1, -1))}
                 </code>
             );
         }
@@ -87,7 +144,7 @@ function InlineFormat({ text, keyPrefix }) {
         if (part.startsWith("\\(") && part.endsWith("\\)") && part.length > 4) {
             return (
                 <code key={k} className="text-amber-300 font-mono text-[13px]">
-                    {part.slice(2, -2)}
+                    {latexToPlainText(part.slice(2, -2))}
                 </code>
             );
         }
@@ -96,7 +153,7 @@ function InlineFormat({ text, keyPrefix }) {
         if (part.startsWith("\\[") && part.endsWith("\\]") && part.length > 4) {
             return (
                 <code key={k} className="text-amber-300 font-mono text-[13px]">
-                    {part.slice(2, -2)}
+                    {latexToPlainText(part.slice(2, -2))}
                 </code>
             );
         }
@@ -110,7 +167,10 @@ function InlineFormat({ text, keyPrefix }) {
             );
         }
 
-        return <span key={k}>{part}</span>;
+        // Plain text segment — still run through the LaTeX cleanup as a safety
+        // net, in case the model emitted bare \times / \log / ^2 etc. without
+        // wrapping it in $...$ delimiters at all.
+        return <span key={k}>{latexToPlainText(part)}</span>;
     });
 }
 
@@ -412,7 +472,7 @@ function AIChat({ isOpen, onClose, topic = "General DSA" }) {
     return (
         <div
             className="fixed bottom-24 left-3 right-3 sm:left-auto sm:right-6
-                       w-auto sm:w-[420px] h-[70vh] sm:h-[600px] max-h-[75vh] sm:max-h-[80vh]
+                       w-auto sm:w-[560px] h-[70vh] sm:h-[600px] max-h-[75vh] sm:max-h-[80vh]
                        bg-slate-900/95 backdrop-blur-xl border border-slate-700/80
                        rounded-2xl shadow-2xl shadow-black/50 flex flex-col z-50
                        animate-[fadeIn_0.15s_ease-out]"
@@ -541,12 +601,3 @@ function AIChat({ isOpen, onClose, topic = "General DSA" }) {
 }
 
 export default AIChat;
-
-
-
-
-
-
-
-
-

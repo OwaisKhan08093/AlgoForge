@@ -40,15 +40,20 @@ function TipBox({ children }) {
     );
 }
 
+
 function BulletList({ items }) {
-    return (
-        <ul className="list-disc pl-5 sm:pl-7 text-slate-300 space-y-1.5 sm:space-y-2.5 text-xs sm:text-sm lg:text-base leading-5 sm:leading-6 lg:leading-7">
-            {items.map((item, i) => (
-                <li key={i}>{item}</li>
-            ))}
-        </ul>
-    );
+  return (
+    <ul className="space-y-1.5 sm:space-y-2.5">
+      {items.map((item, i) => (
+        <li key={i} className="flex items-start gap-2 sm:gap-3 text-slate-300 text-xs sm:text-sm lg:text-base leading-5 sm:leading-6 lg:leading-7">
+          <span className="text-cyan-400 mt-1 shrink-0">▸</span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
+
 
 function Section({ children, id }) {
     return (
@@ -1212,70 +1217,65 @@ int main() {
                     />
                 </Section>
 
-                {/* LEETCODE */}
-                <Section id="leetcode">
-                    <SectionTitle>Recommended LeetCode Problems</SectionTitle>
-                    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-2 lg:gap-3">
-                        {[
-                            { num: 344,  title: "Reverse String",                      diff: "Easy",   tag: "Two Pointer" },
-                            { num: 125,  title: "Valid Palindrome",                     diff: "Easy",   tag: "Two Pointer" },
-                            { num: 242,  title: "Valid Anagram",                        diff: "Easy",   tag: "Hashing" },
-                            { num: 387,  title: "First Unique Character in a String",   diff: "Easy",   tag: "Hashing" },
-                            { num: 3,    title: "Longest Substring Without Repeating",  diff: "Medium", tag: "Sliding Window" },
-                            { num: 5,    title: "Longest Palindromic Substring",        diff: "Medium", tag: "DP / Expand" },
-                            { num: 28,   title: "Find the Index of First Occurrence",   diff: "Easy",   tag: "KMP" },
-                            { num: 49,   title: "Group Anagrams",                       diff: "Medium", tag: "Hashing" },
-                            { num: 76,   title: "Minimum Window Substring",             diff: "Hard",   tag: "Sliding Window" },
-                            { num: 10,   title: "Regular Expression Matching",          diff: "Hard",   tag: "DP" },
-                            { num: 8,    title: "String to Integer (atoi)",             diff: "Medium", tag: "Parsing" },
-                            { num: 14,   title: "Longest Common Prefix",                diff: "Easy",   tag: "String" },
-                        ].map(({ num, title, diff, tag }) => (
-                            <div
-                                key={num}
-                                className="
-                                    min-w-0 h-[58px] sm:h-[68px] lg:h-[76px]
-                                    bg-slate-800/60 border border-slate-700/50
-                                    rounded-lg sm:rounded-xl
-                                    px-2.5 sm:px-3 lg:px-4
-                                    grid grid-cols-[30px_minmax(0,1fr)_auto]
-                                    sm:grid-cols-[40px_minmax(0,1fr)_auto]
-                                    items-center gap-2 sm:gap-3
-                                "
-                            >
-                                <span className="inline-flex flex-none items-center whitespace-nowrap break-normal text-slate-500 font-mono text-[9px] sm:text-xs lg:text-sm leading-none">
-                                    <span>#</span><span>{num}</span>
-                                </span>
+ {/* LEETCODE */}
+ <Section id="leetcode">
+  <SectionTitle>Recommended LeetCode Problems</SectionTitle>
 
-                                <span className="min-w-0 text-white text-[10px] sm:text-xs lg:text-sm font-medium leading-tight">
-                                    {title}
-                                </span>
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {[
+      { num: 344, title: "Reverse String", diff: "Easy", tag: "Two Pointer" },
+      { num: 125, title: "Valid Palindrome", diff: "Easy", tag: "Two Pointer" },
+      { num: 242, title: "Valid Anagram", diff: "Easy", tag: "Hashing" },
+      { num: 387, title: "First Unique Character", diff: "Easy", tag: "Hashing" },
+      { num: 3, title: "Longest Unique Substring", diff: "Medium", tag: "Sliding Window" },
+      { num: 5, title: "Longest Palindrome", diff: "Medium", tag: "DP / Expand" },
+      { num: 28, title: "Find First Occurrence", diff: "Easy", tag: "KMP" },
+      { num: 49, title: "Group Anagrams", diff: "Medium", tag: "Hashing" },
+      { num: 76, title: "Minimum Window", diff: "Hard", tag: "Sliding Window" },
+      { num: 10, title: "Regex Matching", diff: "Hard", tag: "DP" },
+      { num: 8, title: "String to Integer", diff: "Medium", tag: "Parsing" },
+      { num: 14, title: "Longest Common Prefix", diff: "Easy", tag: "String" },
+    ].map(({ num, title, diff, tag }) => (
+      <div
+        key={num}
+        className="bg-slate-800/60 border border-slate-700/50 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="text-slate-600 font-mono text-xs w-8 shrink-0">
+            #{num}
+          </span>
 
-                                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                                    <span className="whitespace-nowrap text-[7px] sm:text-[9px] lg:text-xs bg-slate-700 text-slate-300 px-1.5 sm:px-2 py-0.5 rounded">
-                                        {tag}
-                                    </span>
+          <span className="text-white text-xs sm:text-sm font-medium truncate">
+            {title}
+          </span>
+        </div>
 
-                                    <span
-                                        className={`whitespace-nowrap text-[7px] sm:text-[9px] lg:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded ${
-                                            diff === "Easy"
-                                                ? "bg-green-500/20 text-green-400"
-                                                : diff === "Medium"
-                                                ? "bg-yellow-500/20 text-yellow-400"
-                                                : "bg-red-500/20 text-red-400"
-                                        }`}
-                                    >
-                                        {diff}
-                                    </span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </Section>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded font-mono whitespace-nowrap">
+            {tag}
+          </span>
+
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded whitespace-nowrap ${
+              diff === "Easy"
+                ? "bg-green-500/20 text-green-400"
+                : diff === "Medium"
+                ? "bg-yellow-500/20 text-yellow-400"
+                : "bg-red-500/20 text-red-400"
+            }`}
+          >
+            {diff}
+          </span>
+        </div>
+      </div>
+    ))}
+  </div>
+</Section>
 
                 {/* IMPORTANT ALGORITHMS */}
                 <Section id="algorithms">
                     <SectionTitle>Important String Algorithms</SectionTitle>
-                    <div className="grid min-w-0 grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-3">
+                    <div className="grid min-w-0 grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
                         {[
                             { name: "KMP Algorithm",         use: "Pattern matching in O(n + m)" },
                             { name: "Rabin-Karp",            use: "Pattern matching using hashing" },
@@ -1305,11 +1305,11 @@ int main() {
                 </Section>
 
                 {/* QUICK REVISION */}
-                <div className="bg-cyan-950 border border-cyan-500 p-4 sm:p-5 lg:p-7 rounded-2xl lg:rounded-3xl mb-4 sm:mb-6 lg:mb-8 max-md:[&_h2]:text-lg max-md:[&_h3]:text-sm max-md:[&_p]:text-[10px] max-md:[&_li]:text-[10px] max-md:[&_span]:text-[9px] max-md:[&_a]:text-[9px] max-md:[&_code]:text-[8px] max-md:[&_pre]:text-[7px] max-md:[&_th]:text-[7px] max-md:[&_td]:text-[7px] max-md:[&_button]:text-[9px] max-md:[&_p]:leading-4 max-md:[&_li]:leading-4">
-                    <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-cyan-400 mb-3 sm:mb-5">
+                <div className="bg-cyan-950/40 border border-cyan-500/40 p-4 sm:p-5 lg:p-7 rounded-2xl lg:rounded-3xl mb-4 sm:mb-6 lg:mb-8">
+                    <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-400 mb-3 sm:mb-5">
                         ⚡ Quick Revision Notes
                     </h2>
-                    <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 sm:gap-3">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5">
                         {[
                             "String = sequence of characters in contiguous memory",
                             "C strings end with null terminator '\\0'",

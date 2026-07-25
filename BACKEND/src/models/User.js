@@ -32,6 +32,33 @@ const userSchema = new mongoose.Schema(
             default: "student",
         },
 
+        accountStatus: {
+            type: String,
+            enum: ["Active", "Blocked"],
+            default: "Active",
+        },
+
+        lastLogin: {
+            type: Date,
+            default: null,
+        },
+
+        totalLogins: {
+            type: Number,
+            default: 0,
+        },
+
+        totalTimeSpent: {
+            type: Number, // seconds
+            default: 0,
+        },
+
+        currentSession: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "LoginHistory",
+            default: null,
+        },
+
         // Forgot Password
         resetPasswordToken: {
             type: String,

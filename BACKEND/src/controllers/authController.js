@@ -3,6 +3,23 @@ const jwt = require("jsonwebtoken");
 
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
+const LoginHistory = require("../models/LoginHistory");
+const UAParser = require("ua-parser-js");
+const geoip = require("geoip-lite");
+
+// ======================================================
+// HELPER — GET REAL IP (fixes localhost + proxy issues)
+// ======================================================
+
+const getRealIP = (req) => {
+    const forwarded = req.headers["x-forwarded-for"];
+    const raw = forwarded
+        ? forwarded.split(",")[0].trim()
+        : req.socket?.remoteAddress || req.ip || "";
+
+    // Remove IPv6-mapped IPv4 prefix (::ffff:192.168.x.x → 192.168.x.x)
+    return raw.replace("::ffff:", "").trim();
+};
 
 // ======================================================
 // GENERATE JWT TOKEN
@@ -38,9 +55,7 @@ const registerUser = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        const existingUser = await User.findOne({
-            email: normalizedEmail,
-        });
+        const existingUser = await User.findOne({ email: normalizedEmail });
 
         if (existingUser) {
             return res.status(400).json({
@@ -58,7 +73,6 @@ const registerUser = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "User registered successfully",
-
             user: {
                 id: user._id,
                 name: user.name,
@@ -68,7 +82,6 @@ const registerUser = async (req, res) => {
         });
     } catch (error) {
         console.error("Register Error:", error.message);
-
         return res.status(500).json({
             success: false,
             message: "Server error while registering user",
@@ -93,9 +106,17 @@ const loginUser = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        const user = await User.findOne({
-            email: normalizedEmail,
-        }).select("+password");
+        const user = await User.findOne({ email: normalizedEmail }).select(
+            "+password"
+        );
+
+        if (user && user.accountStatus === "Blocked") {
+            return res.status(403).json({
+                success: false,
+                message:
+                    "Your account has been blocked. Please contact the administrator.",
+            });
+        }
 
         if (!user) {
             return res.status(401).json({
@@ -113,13 +134,87 @@ const loginUser = async (req, res) => {
             });
         }
 
+        // ── Get Real IP (handles proxy, localhost, IPv6) ──────────
+        const ipAddress = getRealIP(req);
+
+        // ── Parse Browser, OS, Device from User-Agent ─────────────
+        const parser = new UAParser(req.headers["user-agent"]);
+
+        const browser =
+            [parser.getBrowser().name, parser.getBrowser().version]
+                .filter(Boolean)
+                .join(" ") || "Unknown";
+
+        const operatingSystem =
+            [parser.getOS().name, parser.getOS().version]
+                .filter(Boolean)
+                .join(" ") || "Unknown";
+
+        const device = parser.getDevice().type || "Desktop";
+
+        // ── Geo Location from IP ───────────────────────────────────
+        const geo = geoip.lookup(ipAddress);
+        const country = geo?.country || "Unknown";
+        const city = geo?.city || "Unknown";
+
+        // ── If user already has an open session, close it first ────
+        // (handles tab-closed / no-logout situations)
+        if (user.currentSession) {
+            const prevSession = await LoginHistory.findById(
+                user.currentSession
+            );
+
+            if (prevSession && prevSession.status === "Online") {
+                const now = new Date();
+                const duration = Math.floor(
+                    (now - prevSession.loginTime) / 1000
+                );
+
+                await LoginHistory.findByIdAndUpdate(user.currentSession, {
+                    status: "Offline",
+                    logoutTime: now,
+                    sessionDuration: duration,
+                });
+
+                // Add that session's duration to total time spent
+                await User.findByIdAndUpdate(user._id, {
+                    $inc: { totalTimeSpent: duration },
+                });
+            }
+        }
+
+        // ── Create new Login History record ────────────────────────
+        const loginHistory = await LoginHistory.create({
+            user: user._id,
+            name: user.name,
+            email: user.email,
+            ipAddress,
+            browser,
+            operatingSystem,
+            device,
+            country,
+            city,
+            loginTime: new Date(),
+            logoutTime: null,
+            sessionDuration: 0,
+            status: "Online",
+        });
+
+        // ── Update User stats ──────────────────────────────────────
+        await User.findByIdAndUpdate(user._id, {
+            $inc: { totalLogins: 1 },
+            $set: {
+                lastLogin: new Date(),
+                currentSession: loginHistory._id,
+            },
+        });
+
         const token = generateToken(user._id);
 
         return res.status(200).json({
             success: true,
             message: "Login successful",
             token,
-
             user: {
                 id: user._id,
                 name: user.name,
@@ -129,10 +224,67 @@ const loginUser = async (req, res) => {
         });
     } catch (error) {
         console.error("Login Error:", error.message);
-
         return res.status(500).json({
             success: false,
             message: "Server error while logging in",
+        });
+    }
+};
+
+// ======================================================
+// LOGOUT USER
+// ======================================================
+
+const logoutUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found",
+            });
+        }
+
+        // ── Close the current open session ─────────────────────────
+        if (user.currentSession) {
+            const session = await LoginHistory.findById(user.currentSession);
+
+            if (session && session.status === "Online") {
+                const logoutTime = new Date();
+                const sessionDuration = Math.floor(
+                    (logoutTime - session.loginTime) / 1000 // seconds
+                );
+
+                // Mark session as closed
+                await LoginHistory.findByIdAndUpdate(user.currentSession, {
+                    status: "Offline",
+                    logoutTime,
+                    sessionDuration,
+                });
+
+                // Accumulate total time spent on site
+                await User.findByIdAndUpdate(user._id, {
+                    $inc: { totalTimeSpent: sessionDuration },
+                    $set: { currentSession: null },
+                });
+            } else {
+                // Session already closed — just clear the reference
+                await User.findByIdAndUpdate(user._id, {
+                    $set: { currentSession: null },
+                });
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Logged out successfully",
+        });
+    } catch (error) {
+        console.error("Logout Error:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Server error while logging out",
         });
     }
 };
@@ -143,15 +295,20 @@ const loginUser = async (req, res) => {
 
 const getMe = async (req, res) => {
     try {
+        // Re-fetch with updated stats (totalLogins, totalTimeSpent etc.)
+        const user = await User.findById(req.user._id);
+
         return res.status(200).json({
             success: true,
-
             user: {
-                id: req.user._id,
-                name: req.user.name,
-                email: req.user.email,
-                role: req.user.role,
-                createdAt: req.user.createdAt,
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                createdAt: user.createdAt,
+                lastLogin: user.lastLogin,
+                totalLogins: user.totalLogins,
+                totalTimeSpent: user.totalTimeSpent, // seconds
             },
         });
     } catch (error) {
@@ -178,20 +335,12 @@ const forgotPassword = async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
-
-        const user = await User.findOne({
-            email: normalizedEmail,
-        });
+        const user = await User.findOne({ email: normalizedEmail });
 
         /*
-            Security:
-            We return the same response even when
-            the email does not exist.
-
-            This prevents people from checking which
-            email addresses are registered.
+            Security: return the same response whether or not
+            the email exists — prevents account enumeration.
         */
-
         if (!user) {
             return res.status(200).json({
                 success: true,
@@ -203,31 +352,23 @@ const forgotPassword = async (req, res) => {
         // Create random reset token
         const resetToken = crypto.randomBytes(32).toString("hex");
 
-        // Store only hashed token in MongoDB
+        // Store only the hashed version in MongoDB
         const hashedToken = crypto
             .createHash("sha256")
             .update(resetToken)
             .digest("hex");
 
         user.resetPasswordToken = hashedToken;
+        user.resetPasswordExpire = Date.now() + 15 * 60 * 1000; // 15 minutes
 
-        // Token valid for 15 minutes
-        user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+        await user.save({ validateBeforeSave: false });
 
-        await user.save({
-            validateBeforeSave: false,
-        });
-
-        // Link sent to user's email
-        const resetUrl =
-            `${process.env.FRONTEND_URL}` + `/reset-password/${resetToken}`;
+        const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
 
         try {
             await sendEmail({
                 to: user.email,
-
                 subject: "Reset your DSA Crash Course password",
-
                 html: `
                     <div
                         style="
@@ -270,15 +411,9 @@ const forgotPassword = async (req, res) => {
                                 Reset your password
                             </h1>
 
-                            <p
-                                style="
-                                    color: #8890a8;
-                                    line-height: 1.7;
-                                "
-                            >
-                                We received a request to reset
-                                your password. Click the button
-                                below to create a new password.
+                            <p style="color: #8890a8; line-height: 1.7;">
+                                We received a request to reset your password.
+                                Click the button below to create a new password.
                             </p>
 
                             <a
@@ -304,22 +439,19 @@ const forgotPassword = async (req, res) => {
                                     line-height: 1.7;
                                 "
                             >
-                                This link expires in 15 minutes.
-                                If you did not request a password
-                                reset, you can ignore this email.
+                                This link expires in 15 minutes. If you did not
+                                request a password reset, you can safely ignore
+                                this email.
                             </p>
                         </div>
                     </div>
                 `,
             });
         } catch (emailError) {
-            // Remove reset token if email sending fails
+            // Clean up token if email fails
             user.resetPasswordToken = undefined;
             user.resetPasswordExpire = undefined;
-
-            await user.save({
-                validateBeforeSave: false,
-            });
+            await user.save({ validateBeforeSave: false });
 
             console.error("Reset Email Error:", emailError.message);
 
@@ -336,7 +468,6 @@ const forgotPassword = async (req, res) => {
         });
     } catch (error) {
         console.error("Forgot Password Error:", error.message);
-
         return res.status(500).json({
             success: false,
             message: "Server error while requesting password reset",
@@ -367,19 +498,15 @@ const resetPassword = async (req, res) => {
             });
         }
 
-        // Hash token from URL
+        // Hash the token from the URL to compare with stored hash
         const hashedToken = crypto
             .createHash("sha256")
             .update(token)
             .digest("hex");
 
-        // Find user with matching non-expired token
         const user = await User.findOne({
             resetPasswordToken: hashedToken,
-
-            resetPasswordExpire: {
-                $gt: Date.now(),
-            },
+            resetPasswordExpire: { $gt: Date.now() },
         }).select("+resetPasswordToken +resetPasswordExpire");
 
         if (!user) {
@@ -389,17 +516,10 @@ const resetPassword = async (req, res) => {
             });
         }
 
-        // Set new password
+        // Set new password (pre-save hook will hash it)
         user.password = password;
-
-        // Remove reset token
         user.resetPasswordToken = undefined;
         user.resetPasswordExpire = undefined;
-
-        /*
-            Your existing User pre-save hook will
-            automatically hash the new password.
-        */
 
         await user.save();
 
@@ -409,7 +529,6 @@ const resetPassword = async (req, res) => {
         });
     } catch (error) {
         console.error("Reset Password Error:", error.message);
-
         return res.status(500).json({
             success: false,
             message: "Server error while resetting password",
@@ -417,9 +536,14 @@ const resetPassword = async (req, res) => {
     }
 };
 
+// ======================================================
+// EXPORTS
+// ======================================================
+
 module.exports = {
     registerUser,
     loginUser,
+    logoutUser,
     getMe,
     forgotPassword,
     resetPassword,

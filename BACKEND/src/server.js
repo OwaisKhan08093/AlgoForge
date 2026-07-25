@@ -7,6 +7,8 @@ const connectDB = require("./config/db");
 
 const authRoutes = require("./routes/authRoutes");
 const progressRoutes = require("./routes/progressRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+
 
 // CONNECT DATABASE
 
@@ -15,6 +17,7 @@ connectDB();
 // CREATE EXPRESS APP
 
 const app = express();
+app.set("trust proxy", true);
 
 // MIDDLEWARE
 
@@ -24,6 +27,7 @@ app.use(express.json());
 // API ROUTES
 
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use("/api/progress", progressRoutes);
 

@@ -3,6 +3,7 @@ const express = require("express");
 const {
     registerUser,
     loginUser,
+    logoutUser,
     getMe,
     forgotPassword,
     resetPassword,
@@ -19,6 +20,9 @@ router.post("/register", registerUser);
 // LOGIN
 
 router.post("/login", loginUser);
+
+//LogoutUser
+router.post("/logout", protect, logoutUser);
 
 // FORGOT PASSWORD
 

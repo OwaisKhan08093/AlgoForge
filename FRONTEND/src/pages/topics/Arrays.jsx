@@ -1006,7 +1006,7 @@ void deleteAt(int arr[], int &n,
         {/* ── LEETCODE ── */}
         <Section id="leetcode">
           <SectionTitle>Recommended LeetCode Problems</SectionTitle>
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               { num: 1,   title: "Two Sum",                          diff: "Easy",   tag: "Hashing" },
               { num: 121, title: "Best Time to Buy & Sell Stock",    diff: "Easy",   tag: "Sliding Window" },
