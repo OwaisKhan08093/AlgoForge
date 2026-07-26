@@ -72,15 +72,21 @@ function Login() {
         try {
             // Uses your exact AuthContext function:
             // login(email, password)
-            await login(
+            const data = await login(
                 formData.email.trim(),
                 formData.password
             );
 
             // Open originally clicked page
-            navigate(destination, {
-                replace: true,
-            });
+            if (data.user.role === "admin") {
+                navigate("/admin/dashboard", {
+                    replace: true,
+                });
+            } else {
+                navigate(destination, {
+                    replace: true,
+                });
+            }
         } catch (error) {
             console.error(
                 "Login page error:",

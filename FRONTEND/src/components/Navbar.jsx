@@ -683,6 +683,7 @@ function Navbar() {
 
     const userInitial =
         user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
+    const isAdmin = user?.role === "admin";
 
     return (
         <nav className="w-full bg-slate-950/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
@@ -801,7 +802,7 @@ function Navbar() {
                                                 </p>
 
                                                 <p className="text-[10px] text-slate-500 mt-0.5">
-                                                    Student
+                                                    {isAdmin ? "Admin" : "Student"}
                                                 </p>
                                             </div>
 
@@ -845,6 +846,9 @@ function Navbar() {
                                                             <p className="text-slate-500 text-xs truncate mt-1">
                                                                 {user.email}
                                                             </p>
+                                                            <p className="text-[10px] text-cyan-400 mt-1">
+                                                                {isAdmin ? "Admin" : "Student"}
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -852,7 +856,21 @@ function Navbar() {
                                                 {/* MENU */}
 
                                                 <div className="p-2">
-</div>
+                                                    {isAdmin && (
+                                                        <button
+                                                            onClick={() => {
+                                                                navigate("/admin/dashboard");
+                                                                setProfileOpen(false);
+                                                            }}
+                                                            className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left text-cyan-400 hover:bg-cyan-500/10 transition cursor-pointer"
+                                                        >
+                                                            📊
+                                                            <span className="text-sm font-medium">
+                                                                Dashboard
+                                                            </span>
+                                                        </button>
+                                                    )}
+                                                </div>
 
                                                 {/* LOGOUT */}
 
@@ -1009,7 +1027,20 @@ function Navbar() {
                                             </div>
 
                                             {/* MOBILE PROFILE OPTIONS */}
-<button
+
+                                            {isAdmin && (
+                                                <button
+                                                    onClick={() => {
+                                                        navigate("/admin/dashboard");
+                                                        setMenuOpen(false);
+                                                    }}
+                                                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl text-sm font-medium text-cyan-400 hover:bg-cyan-500/10 transition cursor-pointer"
+                                                >
+                                                    <span>📊</span>
+                                                    Dashboard
+                                                </button>
+                                            )}
+                                            <button
                                                 onClick={handleLogout}
                                                 className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition cursor-pointer"
                                             >

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Routes, Route, Outlet } from "react-router-dom";
+import { Routes, Route, Outlet,useLocation,} from "react-router-dom";
 
 import Home from "./pages/Home";
 import Quiz from "./pages/Quiz";
@@ -32,9 +32,15 @@ import Trie from "./pages/topics/Trie";
 
 import ScrollToTop from "./components/ScrollToTop";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 
 import AIButton from "./components/ai/AIButton";
 import AIChat from "./components/ai/AIChat";
+
+import Dashboard from "./admin/pages/Dashboard";
+import Users from "./admin/pages/Users";
+
+import LoginHistory from "./admin/pages/LoginHistory";
 
 function ProtectedLayout() {
     return (
@@ -46,6 +52,9 @@ function ProtectedLayout() {
 
 function App() {
     const [openAI, setOpenAI] = useState(false);
+    const location = useLocation();
+
+    const isAdminRoute = location.pathname.startsWith("/admin");
 
     return (
         <>
@@ -53,7 +62,7 @@ function App() {
 
             <Routes>
 
-                {/* PUBLIC ROUTES */}
+                {/* ================= PUBLIC ROUTES ================= */}
 
                 <Route path="/" element={<Home />} />
                 <Route path="/topics" element={<Home />} />
@@ -71,9 +80,32 @@ function App() {
                     element={<ResetPassword />}
                 />
 
-                {/* PROTECTED ROUTES */}
+                {/* ================= PROTECTED ROUTES ================= */}
 
                 <Route element={<ProtectedLayout />}>
+
+                    {/* ================= ADMIN ROUTES ================= */}
+
+                    <Route
+                        path="/admin/dashboard"
+                        element={
+                            <AdminRoute>
+                                <Dashboard />
+                            </AdminRoute>
+                        }
+                    />
+
+                    <Route
+                        path="/admin/users"
+                        element={
+                            <AdminRoute>
+                                <Users />
+                            </AdminRoute>
+                        }
+                    />
+                    <Route path="/admin/login-history" element={<LoginHistory />} />
+
+                    {/* ================= STUDENT ROUTES ================= */}
 
                     <Route path="/roadmap" element={<Roadmap />} />
 
@@ -114,15 +146,22 @@ function App() {
 
             </Routes>
 
-            {/* AI Assistant - Available on Every Page */}
+            {/* ================= AI ASSISTANT ================= */}
 
-            <AIButton isOpen={openAI} onClick={() => setOpenAI(true)}/>
+            {!isAdminRoute && (
+                <>
+                    <AIButton
+                        isOpen={openAI}
+                        onClick={() => setOpenAI(true)}
+                    />
 
-            <AIChat
-                isOpen={openAI}
-                onClose={() => setOpenAI(false)}
-                topic="General DSA"
-            />
+                    <AIChat
+                        isOpen={openAI}
+                        onClose={() => setOpenAI(false)}
+                        topic="General DSA"
+                    />
+                </>
+            )}
 
         </>
     );

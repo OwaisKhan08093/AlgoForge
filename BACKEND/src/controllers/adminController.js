@@ -77,9 +77,14 @@ const getDashboardStats = async (req, res) => {
     }
 };
 
+
 const getAllUsers = async (req, res) => {
     try {
-        const { search = "" } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || "";
+
+        const skip = (page - 1) * limit;
 
         const query = {};
 
@@ -90,16 +95,42 @@ const getAllUsers = async (req, res) => {
             ];
         }
 
+        const totalUsers = await User.countDocuments(query);
+
         const users = await User.find(query)
             .select(
                 "name email role accountStatus lastLogin totalLogins totalTimeSpent currentSession createdAt"
             )
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
 
+        const usersWithLocation = await Promise.all(
+            users.map(async (user) => {
+                const latestLogin = await LoginHistory.findOne({
+                    user: user._id,
+                })
+                    .sort({ loginTime: -1 })
+                    .select("city country");
+
+                return {
+                    ...user.toObject(),
+                    location:
+                        latestLogin &&
+                        latestLogin.city !== "Unknown" &&
+                        latestLogin.country !== "Unknown"
+                            ? `${latestLogin.city}, ${latestLogin.country}`
+                            : "🌍 Location Unavailable",
+                };
+            })
+        );
         res.status(200).json({
             success: true,
-            count: users.length,
-            users,
+            users: usersWithLocation,
+            currentPage: page,
+            totalPages: Math.ceil(totalUsers / limit),
+            totalUsers,
+            limit,
         });
     } catch (error) {
         console.error(error);
@@ -143,14 +174,75 @@ const getUserById = async (req, res) => {
 
 const getLoginHistory = async (req, res) => {
     try {
-        const history = await LoginHistory.find()
+
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const search = req.query.search || "";
+
+        const skip = (page - 1) * limit;
+
+        const query = {};
+
+        if (search) {
+            query.$or = [
+                { name: { $regex: search, $options: "i" } },
+                { email: { $regex: search, $options: "i" } },
+                { ipAddress: { $regex: search, $options: "i" } },
+                { city: { $regex: search, $options: "i" } },
+                { country: { $regex: search, $options: "i" } },
+                { browser: { $regex: search, $options: "i" } },
+            ];
+        }
+
+        const totalRecords = await LoginHistory.countDocuments(query);
+
+        const history = await LoginHistory.find(query)
             .populate("user", "name email")
-            .sort({ loginTime: -1 });
+            .sort({ loginTime: -1 })
+            .skip(skip)
+            .limit(limit);    
+
+        const totalLogins = await LoginHistory.countDocuments();
+
+        const onlineSessions = await LoginHistory.countDocuments({
+            status: "Online",
+        });
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const todaysLogins = await LoginHistory.countDocuments({
+            loginTime: { $gte: today },
+        });
+
+        const sessions = await LoginHistory.find().select("sessionDuration");
+
+        const totalDuration = sessions.reduce(
+            (sum, session) => sum + session.sessionDuration,
+            0
+        );
+
+        const averageSession =
+            sessions.length > 0
+                ? Math.floor(totalDuration / sessions.length)
+                : 0;
 
         res.status(200).json({
             success: true,
-            count: history.length,
+
             history,
+
+            stats: {
+                totalLogins,
+                onlineSessions,
+                todaysLogins,
+                averageSession,
+            },
+
+            currentPage: page,
+            totalPages: Math.ceil(totalRecords / limit),
+            totalRecords,
+            limit,
         });
     } catch (error) {
         console.error(error);
