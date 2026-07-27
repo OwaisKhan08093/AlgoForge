@@ -27,16 +27,15 @@ const Sidebar = () => {
     ];
 
     return (
-        <aside className="w-72 min-h-screen bg-[#0B1020] border-r border-cyan-500/20 flex flex-col">
-
+        <aside className="w-64 lg:w-72 min-h-screen bg-[#0B1020] border-r border-cyan-500/20 flex flex-col">
             {/* Logo */}
-            <div className="px-8 py-8">
+            <div className="px-5 lg:px-8 py-6 lg:py-8">
 
-                <h1 className="text-3xl font-bold text-white">
+                <h1 className="text-2xl lg:text-3xl font-bold text-white">
                     DSA Admin
                 </h1>
 
-                <p className="text-cyan-400 mt-2">
+                <p className="text-sm lg:text-base text-cyan-400 mt-1 lg:mt-2">
                     Crash Course
                 </p>
 
@@ -51,7 +50,7 @@ const Sidebar = () => {
                         key={item.name}
                         to={item.path}
                         className={({ isActive }) =>
-                            `flex items-center gap-4 px-5 py-4 rounded-2xl mb-3 transition-all duration-300
+                            `flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3 lg:py-4 rounded-xl lg:rounded-2xl mb-2 lg:mb-3 transition-all duration-300
                             ${
                                 isActive
                                     ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-lg shadow-cyan-500/10"
@@ -59,11 +58,11 @@ const Sidebar = () => {
                             }`
                         }
                     >
-                        <span className="text-lg">
+                        <span className="text-base lg:text-lg">
                             {item.icon}
                         </span>
 
-                        <span className="font-medium">
+                        <span className="text-sm lg:text-base font-medium">
                             {item.name}
                         </span>
 
@@ -74,9 +73,9 @@ const Sidebar = () => {
             </nav>
 
             {/* Logout */}
-            <div className="p-5">
+            <div className="p-4 lg:p-5">
 
-                <button className="w-full flex items-center gap-4 px-5 py-4 rounded-2xl bg-red-500/10 text-red-400 hover:bg-red-500/20 transition">
+                <button className="w-full flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3 lg:py-4 rounded-xl lg:rounded-2xl bg-red-500/10 text-red-400 hover:bg-red-500/20 transition">
 
                     <FaSignOutAlt />
 

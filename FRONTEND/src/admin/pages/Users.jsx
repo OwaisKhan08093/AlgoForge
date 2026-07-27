@@ -115,12 +115,12 @@ const Users = () => {
         <AdminLayout>
             {/* Header */}
 
-            <div className="mb-8">
-                <h1 className="text-4xl font-bold text-white">
+            <div className="mb-5 sm:mb-8">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
                     Users Management
                 </h1>
 
-                <p className="text-slate-400 mt-2">
+                <p className="text-sm sm:text-base text-slate-400 mt-1 sm:mt-2">
                     Manage all registered users.
                 </p>
             </div>
@@ -133,24 +133,24 @@ const Users = () => {
                 <>
                     {/* Statistics */}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8">
 
-                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-6">
+                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-4 sm:p-6">
                             <p className="text-slate-400 text-sm">
                                 Total Users
                             </p>
 
-                            <h2 className="text-4xl font-bold text-cyan-400 mt-3">
+                            <h2 className="text-2xl sm:text-4xl font-bold text-cyan-400 mt-3">
                                 {users.length}
                             </h2>
                         </div>
 
-                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-6">
+                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-4 sm:p-6">
                             <p className="text-slate-400 text-sm">
                                 Admins
                             </p>
 
-                            <h2 className="text-4xl font-bold text-purple-400 mt-3">
+                            <h2 className="text-2xl sm:text-4xl font-bold text-purple-400 mt-3">
                                 {
                                     users.filter(
                                         (user) => user.role === "admin"
@@ -159,12 +159,12 @@ const Users = () => {
                             </h2>
                         </div>
 
-                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-6">
+                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-4 sm:p-6">
                             <p className="text-slate-400 text-sm">
                                 Active Users
                             </p>
 
-                            <h2 className="text-4xl font-bold text-green-400 mt-3">
+                            <h2 className="text-2xl sm:text-4xl font-bold text-green-400 mt-3">
                                 {
                                     users.filter(
                                         (user) =>
@@ -174,12 +174,12 @@ const Users = () => {
                             </h2>
                         </div>
 
-                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-6">
+                        <div className="bg-[#111827] border border-slate-700 rounded-xl p-4 sm:p-6">
                             <p className="text-slate-400 text-sm">
                                 Blocked Users
                             </p>
 
-                            <h2 className="text-4xl font-bold text-red-400 mt-3">
+                            <h2 className="text-2xl sm:text-4xl font-bold text-red-400 mt-3">
                                 {
                                     users.filter(
                                         (user) =>
@@ -203,7 +203,7 @@ const Users = () => {
                                 setSearch(e.target.value);
                                 setCurrentPage(1);
                             }}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                         />
 
                     </div>
@@ -214,40 +214,40 @@ const Users = () => {
 
                         <div className="overflow-x-auto">
 
-                            <table className="w-full">
+                            <table className="w-full min-w-[950px]">
 
                                 <thead className="bg-slate-900 text-slate-300">
 
                                     <tr>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Name
                                         </th>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Email
                                         </th>
-                                        <th className="px-6 py-4 text-left text-white">
+                                        <th className="px-4 py-3 text-sm text-left text-white">
                                             Location
                                         </th>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Role
                                         </th>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Status
                                         </th>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Total Logins
                                         </th>
 
-                                        <th className="px-6 py-4 text-left">
+                                        <th className="px-4 py-3 text-sm text-left">
                                             Last Login
                                         </th>
 
-                                        <th className="px-6 py-4 text-center">
+                                        <th className="px-4 py-3 text-sm text-center">
                                             Actions
                                         </th>
 
@@ -264,18 +264,18 @@ const Users = () => {
                                             className="border-t border-slate-700 hover:bg-slate-800 transition"
                                         >
 
-                                            <td className="px-6 py-4 text-white font-medium">
+                                            <td className="px-4 py-3 text-white font-medium">
                                                 {user.name}
                                             </td>
 
-                                            <td className="px-6 py-4 text-slate-300">
+                                            <td className="px-4 py-3 text-slate-300">
                                                 {user.email}
                                             </td>
-                                            <td className="px-6 py-4 text-slate-300">
+                                            <td className="px-4 py-3 text-slate-300">
                                                 {user.location}
                                             </td>
 
-                                            <td className="px-6 py-4">
+                                            <td className="ppx-4 py-3">
 
                                                 <span
                                                     className={`px-3 py-1 rounded-full text-sm font-semibold ${
@@ -289,7 +289,7 @@ const Users = () => {
 
                                             </td>
 
-                                            <td className="px-6 py-4">
+                                            <td className="px-4 py-3">
 
                                                 <span
                                                     className={`px-3 py-1 rounded-full text-sm font-semibold ${
@@ -304,11 +304,11 @@ const Users = () => {
 
                                             </td>
 
-                                            <td className="px-6 py-4 text-slate-300">
+                                            <td className="px-4 py-3 text-slate-300">
                                                 {user.totalLogins}
                                             </td>
 
-                                            <td className="px-6 py-4 text-slate-300">
+                                            <td className="px-4 py-3 text-slate-300">
                                                 {user.lastLogin
                                                     ? new Date(
                                                           user.lastLogin
@@ -316,20 +316,20 @@ const Users = () => {
                                                     : "Never"}
                                             </td>
 
-                                            <td className="px-6 py-4">
+                                            <td className="px-4 py-3">
 
-                                                <div className="flex justify-center gap-2">
+                                                <div className="flex justify-center gap-1 sm:gap-2">
 
                                                     <button 
                                                         onClick={() => setSelectedUser(user)}
-                                                        className="bg-cyan-600 hover:bg-cyan-700 text-white px-3 py-2 rounded-lg text-sm transition"
+                                                        className="bg-cyan-600 hover:bg-cyan-700 text-white x-2.5 py-1.5 rounded-lg text-xs sm:text-sm transition"
                                                     >
                                                         View
                                                     </button>
 
                                                     <button 
                                                         onClick={() => handleToggleStatus(user)}
-                                                        className={`px-3 py-2 rounded-lg text-sm transition ${
+                                                        className={`px-2.5 py-1.5 rounded-lg text-xs sm:text-sm transition ${
                                                             user.accountStatus === "Active"
                                                                 ? "bg-yellow-500 hover:bg-yellow-600 text-black"
                                                                 : "bg-green-600 hover:bg-green-700 text-white"
@@ -342,7 +342,7 @@ const Users = () => {
 
                                                     <button
                                                         onClick={() => handleDeleteClick(user)}
-                                                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm transition"
+                                                        className="bg-red-600 hover:bg-red-700 text-whitex-2.5 py-1.5 rounded-lg text-xs sm:text-sm transition"
                                                     >
                                                         Delete
                                                     </button>
@@ -360,7 +360,7 @@ const Users = () => {
                             </table>
 
                         </div>
-                        <div className="flex flex-col md:flex-row justify-between items-center px-6 py-4 border-t border-slate-700">
+                        <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-center px-4 sm:px-6 py-4 border-t border-slate-700">
                             <p className="text-slate-400 text-sm">
                                 Showing {(currentPage - 1) * limit + 1} –
                                 {Math.min(currentPage * limit, totalUsers)} of {totalUsers} users

@@ -6,7 +6,7 @@ const AdminLayout = ({ children }) => {
         <div className="min-h-screen bg-gradient-to-br from-[#050816] via-[#0B1020] to-[#111827]">
             <AdminNavbar />
 
-            <main className="w-full px-6 sm:px-8 lg:px-10 xl:px-14 py-8">
+            <main className="w-full px-3 sm:px-5 md:px-6 lg:px-8 xl:px-10 py-4 sm:py-6">
                 {children}
             </main>
         </div>

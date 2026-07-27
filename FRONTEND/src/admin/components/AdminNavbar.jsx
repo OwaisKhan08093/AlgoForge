@@ -26,25 +26,25 @@ function AdminNavbar() {
     return (
         <nav className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md border-b border-slate-800">
 
-            <div className="w-full px-6 sm:px-8 lg:px-10 xl:px-14">
+            <div className="w-full px-3 sm:px-5 lg:px-8 xl:px-10">
 
-                <div className="h-16 flex items-center justify-between">
+                <div className="h-14 sm:h-16 flex items-center justify-between">
 
                     {/* Logo */}
                     <div
                         onClick={() => navigate("/admin/dashboard")}
                         className="flex items-center gap-3 cursor-pointer"
                     >
-                        <div className="w-10 h-10 rounded-xl bg-cyan-500 flex items-center justify-center text-black font-bold">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-cyan-500 flex items-center justify-center text-black font-bold">
                             D
                         </div>
 
                         <div>
-                            <h1 className="text-white font-bold">
+                            <h1 className="text-sm sm:text-lg font-bold text-white leading-tight">
                                 DSA Crash Course
                             </h1>
 
-                            <p className="text-xs text-cyan-400">
+                            <p className="hidden sm:block text-xs text-cyan-400">
                                 Admin Panel
                             </p>
                         </div>
@@ -117,7 +117,7 @@ function AdminNavbar() {
                     {/* Mobile Button */}
                     <button
                         onClick={() => setMenuOpen(!menuOpen)}
-                        className="md:hidden text-white"
+                        className="md:hidden text-2xl text-white p-1"
                     >
                         ☰
                     </button>
@@ -127,7 +127,7 @@ function AdminNavbar() {
                 {/* Mobile Menu */}
                 {menuOpen && (
 
-                    <div className="md:hidden py-4 border-t border-slate-800 flex flex-col gap-2">
+                    <div className="md:hidden py-3 border-t border-slate-800 flex flex-col gap-2">
 
                         <NavLink
                             to="/admin/dashboard"
@@ -160,14 +160,14 @@ function AdminNavbar() {
                                 navigate("/");
                                 setMenuOpen(false);
                             }}
-                            className="px-4 py-2 rounded-lg bg-cyan-500/10 text-cyan-400 text-left hover:bg-cyan-500/20 transition"
+                            className="px-3 py-2 text-sm rounded-lg bg-cyan-500/10 text-cyan-400 text-left hover:bg-cyan-500/20 transition"
                         >
                             🌐 Website
                         </button>
                         
                         <button
                             onClick={handleLogout}
-                            className="mt-3 px-4 py-2 rounded-lg bg-red-500/10 text-red-400 text-left"
+                            className="mt-3 px-3 py-2 text-sm rounded-lg bg-red-500/10 text-red-400 text-left"
                         >
                             Logout
                         </button>

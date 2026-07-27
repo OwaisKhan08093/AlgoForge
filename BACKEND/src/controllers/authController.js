@@ -136,6 +136,7 @@ const loginUser = async (req, res) => {
 
         // ── Get Real IP (handles proxy, localhost, IPv6) ──────────
         const ipAddress = getRealIP(req);
+        console.log("IP:", ipAddress);
 
         // ── Parse Browser, OS, Device from User-Agent ─────────────
         const parser = new UAParser(req.headers["user-agent"]);
@@ -154,6 +155,7 @@ const loginUser = async (req, res) => {
 
         // ── Geo Location from IP ───────────────────────────────────
         const geo = geoip.lookup(ipAddress);
+        console.log("Geo:", geo);
         const country = geo?.country || "Unknown";
         const city = geo?.city || "Unknown";
 
