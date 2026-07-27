@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const API = axios.create({
-    baseURL: "http://localhost:5000/api/admin",
+    baseURL: "https://dsa-crash-course-backend.onrender.com/api/admin",
 });
 
 // Automatically send JWT token
