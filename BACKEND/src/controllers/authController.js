@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const axios = require("axios");
 
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
@@ -136,7 +137,6 @@ const loginUser = async (req, res) => {
 
         // ── Get Real IP (handles proxy, localhost, IPv6) ──────────
         const ipAddress = getRealIP(req);
-        console.log("IP:", ipAddress);
 
         // ── Parse Browser, OS, Device from User-Agent ─────────────
         const parser = new UAParser(req.headers["user-agent"]);
@@ -154,10 +154,19 @@ const loginUser = async (req, res) => {
         const device = parser.getDevice().type || "Desktop";
 
         // ── Geo Location from IP ───────────────────────────────────
-        const geo = geoip.lookup(ipAddress);
-        console.log("Geo:", geo);
-        const country = geo?.country || "Unknown";
-        const city = geo?.city || "Unknown";
+        let country = "Unknown";
+        let city = "Unknown";
+
+        try {
+            const { data } = await axios.get(`https://ipwho.is/${ipAddress}`);
+
+            if (data.success) {
+                country = data.country || "Unknown";
+                city = data.city || "Unknown";
+            }
+        } catch (error) {
+            console.log("Location API Error:", error.message);
+        }
 
         // ── If user already has an open session, close it first ────
         // (handles tab-closed / no-logout situations)
