@@ -158,14 +158,17 @@ const loginUser = async (req, res) => {
         let city = "Unknown";
 
         try {
-            const { data } = await axios.get(`https://ipwho.is/${ipAddress}`);
+            const { data } = await axios.get(
+                `https://ipinfo.io/${ipAddress}?token=${process.env.IPINFO_TOKEN}`
+            );
 
-            if (data.success) {
-                country = data.country || "Unknown";
-                city = data.city || "Unknown";
-            }
+            country = data.country || "Unknown";
+            city = data.city || "Unknown";
         } catch (error) {
-            console.log("Location API Error:", error.message);
+            console.error(
+                "IPinfo Error:",
+                error.response?.data || error.message
+            );
         }
 
         // ── If user already has an open session, close it first ────
