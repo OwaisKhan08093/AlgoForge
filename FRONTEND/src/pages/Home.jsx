@@ -138,7 +138,12 @@ function StatCard({ number, label }) {
 
 function FeatureCard({ icon, title, desc, glow }) {
   return (
-    <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45] rounded-xl sm:rounded-2xl p-3 sm:p-5 hover:border-[#2E3660] transition-colors">
+    <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45]
+         rounded-xl sm:rounded-2xl p-3 sm:p-5
+         transition-all duration-300
+         hover:-translate-y-1
+         hover:border-[#818CF8]/40
+         hover:shadow-[0_12px_30px_rgba(129,140,248,0.15)]">
       <div
         className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg mb-2.5 sm:mb-4 border"
         style={{ backgroundColor: `${glow}1A`, borderColor: `${glow}40` }}
@@ -168,7 +173,12 @@ function TopicCard({ title, desc, path, difficulty, onProtectedNavigate }) {
     <button
       type="button"
       onClick={() => onProtectedNavigate(path)}
-      className="w-full text-left bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45] rounded-xl sm:rounded-2xl p-3 sm:p-5 flex flex-col gap-2 sm:gap-3 hover:border-[#818CF8]/40 hover:bg-[#141a30] transition-all group cursor-pointer"
+      className="w-full text-left bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45] rounded-xl sm:rounded-2xl p-3 sm:p-5 flex flex-col gap-2 sm:gap-3 group cursor-pointer
+      transition-all duration-300
+      hover:-translate-y-1
+    hover:border-[#818CF8]/40
+    hover:bg-[#141a30]
+      hover:shadow-[0_12px_30px_rgba(129,140,248,0.18)]"
     >
       <div className="flex items-center justify-between gap-2">
         <h3
@@ -209,7 +219,12 @@ function AuthRequiredModal({ onClose, onSignIn, onSignUp }) {
 
 function DayCard({ day, topics, accent }) {
   return (
-    <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45] rounded-xl p-3.5 sm:p-4 hover:border-[#2E3660] transition-colors">
+    <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45]
+         rounded-xl p-3.5 sm:p-4
+         transition-all duration-300
+         hover:-translate-y-1
+         hover:border-[#34D399]/40
+         hover:shadow-[0_12px_30px_rgba(52,211,153,0.15)]">
       <p
         className="text-[11px] font-semibold mb-1.5"
         style={{ fontFamily: MONO, color: accent }}
@@ -404,12 +419,22 @@ export default function Home() {
 
 
   const protectedNavigate = (path) => {
-    if (user) {
-      navigate(path);
-      return;
-    }
-    setPendingPath(path);
-    setAuthModalOpen(true);
+
+      // Public Topics
+      if (path === "/arrays" || path === "/strings") {
+          navigate(path);
+          return;
+      }
+
+      // Logged in users
+      if (user) {
+          navigate(path);
+          return;
+      }
+
+      // Protected topics
+      setPendingPath(path);
+      setAuthModalOpen(true);
   };
 
   const goToAuth = (path) => {
@@ -528,19 +553,24 @@ export default function Home() {
               
           <button 
               type="button"
-              onClick={()=>{
-                if(user){
-                  navigate("/topics",{
-                    state:{
-                      scrollTo:"topics",
-                    },
-                  });
-                }
-                else{
-                  navigate("/login");
-                }
+              onClick={() => {
+                  if (user) {
+                      navigate("/topics", {
+                          state: {
+                              scrollTo: "topics",
+                          },
+                      });
+                  } else {
+                      navigate("/arrays");
+                  }
               }}
-              className="w-full sm:w-auto text-center text-[#0A0E1A] font-semibold px-6 sm:px-7 py-3 rounded-xl text-sm transition-transform hover:scale-[1.03] cursor-pointer"
+             className="w-full sm:w-auto text-center text-[#0A0E1A] font-semibold px-6 sm:px-7 py-3 rounded-xl text-sm
+             transition-all duration-300
+             hover:scale-[1.03]
+             hover:-translate-y-1
+             hover:shadow-[0_12px_30px_rgba(129,140,248,0.35)]
+             active:scale-95
+             cursor-pointer"
               style={{
                   backgroundImage:"linear-gradient(135deg, #818CF8, #A78BFA)",
               }}
@@ -553,9 +583,17 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => protectedNavigate("/roadmap")}
-                className="w-full sm:w-auto text-center bg-[#12172A]/80 backdrop-blur-sm hover:bg-[#171D33] border border-[#232B45] text-[#EDEFF7] font-medium px-7 py-3 rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
+                className="w-full sm:w-auto text-center bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45]
+               text-[#EDEFF7] font-medium px-7 py-3 rounded-xl text-xs sm:text-sm
+                transition-all duration-300
+               hover:bg-[#171D33]
+                hover:-translate-y-1
+              hover:border-[#818CF8]/40
+                hover:shadow-[0_12px_30px_rgba(129,140,248,0.15)]
+                active:scale-95
+                cursor-pointer"
               >
-                View roadmap
+                 View roadmap
               </button>
             </div>
 
@@ -645,8 +683,13 @@ export default function Home() {
           QUIZ BANNER — same WRAP
       ════════════════════════════════════════════════════════════ */}
       <div id="quiz" className={`${WRAP} py-7 sm:py-12 lg:py-16`}>
-        <div className="relative overflow-hidden bg-[#12172A]/80 backdrop-blur-sm
-                        border border-[#232B45] rounded-2xl px-5 py-7 sm:p-8 lg:p-10 text-center">
+        <div className="relative overflow-hidden bg-[#12172A]/80
+            backdrop-blur-sm border border-[#232B45]
+            rounded-2xl px-5 py-7 sm:p-8 lg:p-10 text-center
+            transition-all duration-300
+            hover:-translate-y-1
+            hover:border-[#34D399]/40
+            hover:shadow-[0_0_35px_rgba(52,211,153,0.12)]">
           <QueueViz className="hidden md:block absolute -top-4 -right-8 w-64 opacity-[0.3] pointer-events-none select-none decor-float" />
           <StackViz className="hidden md:block absolute -bottom-6 -left-6 w-28 opacity-[0.3] pointer-events-none select-none decor-float" />
           <div className="relative z-10">
@@ -687,6 +730,62 @@ export default function Home() {
         </div>
       </div>
 
+
+
+
+
+
+      {/* ════════════════════════════════════════════════════════════
+          FEEDBACK
+      ════════════════════════════════════════════════════════════ */}
+      <div className={`${WRAP}py-6 sm:py-8 lg:py-10`}>
+
+          <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45] rounded-2xl p-6 sm:p-8 text-center
+           hover:border-[#818CF8]/40
+            hover:shadow-[0_0_35px_rgba(129,140,248,0.12)]
+            hover:-translate-y-1
+            transition-all
+            duration-300">
+
+            <div className="text-5xl mb-4">
+                💬
+            </div>
+
+            <h2
+                className="text-2xl sm:text-3xl font-semibold text-[#EDEFF7]"
+                style={{ fontFamily: DISPLAY }}
+            >
+                Help Us Improve
+            </h2>
+
+            <p className="mt-4 text-[#8890A8] max-w-2xl mx-auto leading-7">
+                Help us build the best DSA learning platform. Share your ideas,
+                report bugs, or suggest new features. Every response helps us
+                improve.
+            </p>
+
+            <p className="mt-3 text-sm text-[#A5B4FC] font-medium">
+                ⭐ Takes less than 1 minute
+            </p>
+
+            <a
+                href="https://forms.gle/23X3R91Qbzj5bVVCA"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 mt-8 px-8 py-3 rounded-xl font-semibold text-[#0A0E1A]
+                transition-all duration-300 hover:scale-105 hover:shadow-lg"
+                style={{
+                    backgroundImage:
+                        "linear-gradient(135deg, #818CF8, #A78BFA)",
+                }}
+            >
+                💬 Share Your Feedback
+            </a>
+
+        </div>
+
+      </div>
+
       {/* ════════════════════════════════════════════════════════════
           FOOTER — same WRAP
       ════════════════════════════════════════════════════════════ */}
@@ -694,10 +793,11 @@ export default function Home() {
 
 
 
+
       <div className="border-t border-[#161B2E] bg-[#05070D]/60 backdrop-blur-sm">
         <div className={`${WRAP} py-6 flex justify-center items-center`}>
           <p className="text-xs text-[#586075]">
-            © 2026 DSA Crash Course • Built with ❤️ by Owais Khan
+            © 2026 DSA Crash Course • Built with ❤️ by OK
           </p>
           
         </div>

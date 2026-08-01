@@ -80,6 +80,8 @@ function App() {
                     path="/reset-password/:token"
                     element={<ResetPassword />}
                 />
+                <Route path="/arrays" element={<Arrays />} />
+                <Route path="/strings" element={<Strings />} />
 
                 {/* ================= PROTECTED ROUTES ================= */}
 
@@ -121,8 +123,6 @@ function App() {
                     <Route path="/quiz" element={<Quiz />} />
                     <Route path="/quiz/:topicId" element={<Quiz />} />
 
-                    <Route path="/arrays" element={<Arrays />} />
-                    <Route path="/strings" element={<Strings />} />
                     <Route path="/searching" element={<Searching />} />
                     <Route path="/sorting" element={<Sorting />} />
                     <Route path="/stack" element={<Stack />} />
