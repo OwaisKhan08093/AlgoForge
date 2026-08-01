@@ -772,8 +772,9 @@ export default function Home() {
                 href="https://forms.gle/23X3R91Qbzj5bVVCA"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 mt-8 px-8 py-3 rounded-xl font-semibold text-[#0A0E1A]
-                transition-all duration-300 hover:scale-105 hover:shadow-lg"
+                className="w-full sm:w-auto inline-flex justify-center items-center gap-2 mt-8 px-8 py-3 rounded-xl font-semibold text-[#0A0E1A]
+                transition-all duration-300 hover:scale-105 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(129,140,248,0.35)]
+                active:scale-95"
                 style={{
                     backgroundImage:
                         "linear-gradient(135deg, #818CF8, #A78BFA)",
