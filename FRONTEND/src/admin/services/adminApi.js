@@ -20,6 +20,17 @@ export const getDashboardStats = async () => {
     return response.data;
 };
 
+export const getActiveSessions = async (search = "") => {
+    const response = await API.get(`/active-sessions?search=${search}`);
+
+    return response.data;
+};
+
+export const forceLogout = async (sessionId) => {
+    const response = await API.put(`/force-logout/${sessionId}`);
+
+    return response.data;
+};
 
 
 export default API;

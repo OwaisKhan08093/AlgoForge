@@ -21,6 +21,17 @@ export function AuthProvider({ children }) {
     useEffect(() => {
         const checkAuth = async () => {
             const token = localStorage.getItem("token");
+            const loginTime = localStorage.getItem("loginTime");
+            if (loginTime) {
+                const elapsed = Date.now() - Number(loginTime);
+                if (elapsed > 24 * 60 * 60 * 1000) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("loginTime");
+
+                    setLoading(false);
+                    return;
+                }
+            }
 
             if (!token) {
                 setLoading(false);
@@ -41,21 +52,46 @@ export function AuthProvider({ children }) {
 
                 if (!response.ok) {
                     localStorage.removeItem("token");
+                    localStorage.removeItem("loginTime");
                     setUser(null);
                     return;
                 }
 
                 setUser(data.user);
-            } catch (error) {
+            } 
+            catch (error) {
                 console.error("Auth check failed:", error);
+                localStorage.removeItem("token");
+                localStorage.removeItem("loginTime");
                 setUser(null);
-            } finally {
+            }
+            finally {
                 setLoading(false);
             }
         };
 
         checkAuth();
     }, []);
+    useEffect(() => {
+        const loginTime = localStorage.getItem("loginTime");
+        if (!loginTime) return;
+        const elapsed = Date.now() - Number(loginTime);
+
+        const remaining =
+            24 * 60 * 60 * 1000 - elapsed;
+
+        if (remaining <= 0) {
+            window.location.reload();
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            window.location.reload();
+        }, remaining);
+
+        return () => clearTimeout(timer);
+    }, []);
+    
 
     // Register
     const register = async (name, email, password) => {
@@ -110,6 +146,9 @@ export function AuthProvider({ children }) {
         }
 
         localStorage.setItem("token", data.token);
+        localStorage.setItem("loginTime", Date.now().toString());
+        
+
         setUser(data.user);
 
         return data;
@@ -132,6 +171,7 @@ export function AuthProvider({ children }) {
             console.error("Logout failed:", error);
         } finally {
             localStorage.removeItem("token");
+            localStorage.removeItem("loginTime");
             setUser(null);
         }
     };

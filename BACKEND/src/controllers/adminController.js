@@ -254,6 +254,28 @@ const getLoginHistory = async (req, res) => {
     }
 };
 
+const getActiveSessions = async (req, res) => {
+    try {
+        const activeSessions = await LoginHistory.find({
+            status: "Online",
+        })
+            .populate("user", "name email role")
+            .sort({ loginTime: -1 });
+        return res.status(200).json({
+            success: true,
+            count: activeSessions.length,
+            activeSessions,
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server Error",
+        });
+    }
+};
+
 const deleteUser = async (req, res) => {
     try {
         const { userId } = req.params;
@@ -292,11 +314,53 @@ const deleteUser = async (req, res) => {
 };
 
 
+const forceLogout = async (req, res) => {
+    try {
+        const { sessionId } = req.params;
+
+        const session = await LoginHistory.findById(sessionId);
+
+        if (!session) {
+            return res.status(404).json({
+                success: false,
+                message: "Session not found",
+            });
+        }
+
+        session.status = "Offline";
+        session.logoutTime = new Date();
+
+        session.sessionDuration = Math.floor(
+            (session.logoutTime - session.loginTime) / 1000
+        );
+
+        await session.save();
+
+        await User.findByIdAndUpdate(session.user, {
+            currentSession: null,
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "User logged out successfully.",
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: "Server Error",
+        });
+    }
+};
+
 module.exports = {
     toggleUserStatus,
     getDashboardStats,
     getAllUsers,
     getUserById,
     getLoginHistory,
+    getActiveSessions,
+    forceLogout,
     deleteUser,
 };

@@ -41,6 +41,7 @@ import Dashboard from "./admin/pages/Dashboard";
 import Users from "./admin/pages/Users";
 
 import LoginHistory from "./admin/pages/LoginHistory";
+import ActiveSessions from "./admin/pages/ActiveSessions";
 
 function ProtectedLayout() {
     return (
@@ -104,6 +105,14 @@ function App() {
                         }
                     />
                     <Route path="/admin/login-history" element={<LoginHistory />} />
+                    <Route
+                        path="/admin/active-sessions"
+                        element={
+                            <AdminRoute>
+                                <ActiveSessions />
+                            </AdminRoute>
+                        }
+                    />
 
                     {/* ================= STUDENT ROUTES ================= */}
 

@@ -4,6 +4,7 @@ const {
     registerUser,
     loginUser,
     logoutUser,
+    logoutOnUnload,
     getMe,
     forgotPassword,
     resetPassword,
@@ -23,6 +24,9 @@ router.post("/login", loginUser);
 
 //LogoutUser
 router.post("/logout", protect, logoutUser);
+ 
+
+router.post("/logout-unload", protect, logoutOnUnload);
 
 // FORGOT PASSWORD
 

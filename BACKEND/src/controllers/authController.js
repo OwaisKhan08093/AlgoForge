@@ -6,7 +6,7 @@ const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
 const LoginHistory = require("../models/LoginHistory");
 const UAParser = require("ua-parser-js");
-const geoip = require("geoip-lite");
+
 
 // ======================================================
 // HELPER — GET REAL IP (fixes localhost + proxy issues)
@@ -550,6 +550,55 @@ const resetPassword = async (req, res) => {
     }
 };
 
+
+const logoutOnUnload = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id);
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found",
+            });
+        }
+        if (user.currentSession) {
+            const session = await LoginHistory.findById(user.currentSession);
+            
+            if (session && session.status === "Online") {
+                const logoutTime = new Date();
+                const sessionDuration = Math.floor(
+                    (logoutTime - session.loginTime) / 1000
+                );
+
+                await LoginHistory.findByIdAndUpdate(user.currentSession, {
+                    status: "Offline",
+                    logoutTime,
+                    sessionDuration,
+                });
+                
+                await User.findByIdAndUpdate(user._id, {
+                    $inc: { totalTimeSpent: sessionDuration },
+                    $set: { currentSession: null },
+                });
+            }
+        }
+        return res.status(200).json({
+            success: true,
+            message: "Session closed successfully",
+        });
+        
+    } catch (error) {
+        console.error("Unload Logout Error:", error.message);
+        
+        return res.status(500).json({
+            success: false,
+            message: "Server error",
+        });
+    }
+};
+
+
+
 // ======================================================
 // EXPORTS
 // ======================================================
@@ -558,6 +607,7 @@ module.exports = {
     registerUser,
     loginUser,
     logoutUser,
+    logoutOnUnload,
     getMe,
     forgotPassword,
     resetPassword,

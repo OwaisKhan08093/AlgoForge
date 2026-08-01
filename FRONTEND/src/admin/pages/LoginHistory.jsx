@@ -23,12 +23,6 @@ const LoginHistory = () => {
 
     useEffect(() => {
         fetchHistory();
-
-        const interval = setInterval(() => {
-            fetchHistory();
-        }, 5000);
-
-        return () => clearInterval(interval);
     }, [currentPage, search]);
 
     const fetchHistory = async () => {
@@ -38,7 +32,7 @@ const LoginHistory = () => {
             setHistory(data.history || []);
             setStats(data.stats);
 
-            setCurrentPage(data.currentPage);
+            // setCurrentPage(data.currentPage);
             setTotalPages(data.totalPages);
             setTotalRecords(data.totalRecords);
         } catch (error) {

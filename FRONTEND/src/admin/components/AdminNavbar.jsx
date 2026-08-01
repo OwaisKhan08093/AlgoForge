@@ -73,6 +73,12 @@ function AdminNavbar() {
                         >
                             Login History
                         </NavLink>
+                        <NavLink
+                            to="/admin/active-sessions"
+                            className={navClass}
+                        >
+                            Active Sessions
+                        </NavLink>
 
                     </div>
 
@@ -152,6 +158,14 @@ function AdminNavbar() {
                         >
                             Login History
                         </NavLink>
+                        <NavLink
+                            to="/admin/active-sessions"
+                            className={navClass}
+                            onClick={() => setMenuOpen(false)}
+                        >
+                            Active Sessions
+                        </NavLink>
+                        
 
 
 

@@ -9,6 +9,7 @@ const protect = async (req, res, next) => {
             req.headers.authorization &&
             req.headers.authorization.startsWith("Bearer ")
         ) {
+           
             token = req.headers.authorization.split(" ")[1];
         }
 
@@ -33,11 +34,14 @@ const protect = async (req, res, next) => {
         req.user = user;
         next();
     } catch (error) {
+  
+
         return res.status(401).json({
             success: false,
             message: "Not authorized. Invalid or expired token.",
         });
     }
+
 };
 
 module.exports = protect;
