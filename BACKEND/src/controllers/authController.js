@@ -137,6 +137,9 @@ const loginUser = async (req, res) => {
 
         // ── Get Real IP (handles proxy, localhost, IPv6) ──────────
         const ipAddress = getRealIP(req);
+        console.log("Real IP:", ipAddress);
+        console.log("Forwarded:", req.headers["x-forwarded-for"]);
+        console.log("req.ip:", req.ip);
 
         // ── Parse Browser, OS, Device from User-Agent ─────────────
         const parser = new UAParser(req.headers["user-agent"]);
