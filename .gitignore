@@ -11,3 +11,6 @@ node_modules/
 # Build files
 dist/
 **/dist/
+
+dev-dist/
+**/dev-dist/
