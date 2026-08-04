@@ -107,8 +107,11 @@ function AmbientBackground() {
 /* ─── Small helpers ───────────────────────────────────────────────────────── */
 function Eyebrow({ children }) {
   return (
-    <p className="text-[13px] text-[#818CF8] mb-3 select-none" style={{ fontFamily: MONO }}>
-      <span className="text-[#3A4260]">// </span>
+    <p
+      className="flex items-center gap-3 text-[13px] text-[#818CF8] uppercase tracking-[0.18em] mb-3"
+      style={{ fontFamily: MONO }}
+    >
+      <span className="w-6 h-px bg-[#818CF8]/60"></span>
       {children}
     </p>
   );
@@ -139,23 +142,34 @@ function StatCard({ number, label }) {
 function FeatureCard({ icon, title, desc, glow }) {
   return (
     <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45]
-         rounded-xl sm:rounded-2xl p-3 sm:p-5
+         rounded-2xl p-5 min-h-[270px]
          transition-all duration-300
          hover:-translate-y-1
          hover:border-[#818CF8]/40
          hover:shadow-[0_12px_30px_rgba(129,140,248,0.15)]">
-      <div
-        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center text-sm sm:text-lg mb-2.5 sm:mb-4 border"
-        style={{ backgroundColor: `${glow}1A`, borderColor: `${glow}40` }}
-      >
+      <div className="flex items-start justify-between">
+
+    <div
+        className="w-12 h-12 rounded-xl flex items-center justify-center border"
+        style={{
+            backgroundColor: `${glow}18`,
+            borderColor: `${glow}40`
+        }}
+    >
         {icon}
-      </div>
-      <h3
-        className="text-[#EDEFF7] font-semibold text-sm mb-2"
-        style={{ fontFamily: DISPLAY }}
-      >
-        {title}
-      </h3>
+    </div>
+
+    <span
+        className="text-xs px-2 py-1 rounded-full"
+        style={{
+            backgroundColor: `${glow}15`,
+            color: glow
+        }}
+    >
+        NEW
+    </span>
+
+</div>
       <p className="text-[#8890A8] text-xs sm:text-sm leading-5 sm:leading-6">{desc}</p>
     </div>
   );
@@ -219,21 +233,70 @@ function AuthRequiredModal({ onClose, onSignIn, onSignUp }) {
 
 function DayCard({ day, topics, accent }) {
   return (
-    <div className="bg-[#12172A]/80 backdrop-blur-sm border border-[#232B45]
-         rounded-xl p-3.5 sm:p-4
+    <div className=" group relative flex flex-col bg-[#12172A]/80 backdrop-blur-sm border border-[#2B3555]
+         rounded-2xl p-5 
+         min-h-[165px]
          transition-all duration-300
          hover:-translate-y-1
-         hover:border-[#34D399]/40
-         hover:shadow-[0_12px_30px_rgba(52,211,153,0.15)]">
-      <p
-        className="text-[11px] font-semibold mb-1.5"
-        style={{ fontFamily: MONO, color: accent }}
-      >
-        day[{day}]
-      </p>
-      {topics.map((t, i) => (
-        <p key={i} className="text-[#EDEFF7] text-sm font-medium leading-5">{t}</p>
-      ))}
+         hover:scale-[1.015]
+        
+         hover:border-white/15
+         hover:shadow-[0_20px_50px_rgba(129,140,248,0.18)]">
+      <div className="flex items-center gap-2">
+          <div
+              className="w-2.5 h-2.5 rounded-full"
+              style={{ backgroundColor: accent }}
+          />
+          <div
+              className="absolute top-0 left-0 w-full h-[3px] rounded-t-2xl transition-all duration-300 group-hover:h-1"
+              style={{ backgroundColor: accent }}
+          />
+          <p
+              className="uppercase tracking-[0.18em] text-[11px] font-bold"
+              style={{ fontFamily: MONO, color: accent }}
+          >
+              DAY {String(day).padStart(2, "0")}
+          </p>
+      </div>
+      <div className="mt-4 space-y-1.5">
+          {topics.map((t, i) => (
+              <p
+                  key={i}
+                  className="flex items-center gap-2 text-[18px] font-semibold tracking-[-0.02em] text-[#EDEFF7]"
+              >
+                  <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: accent }}
+                  />
+                  {t}
+              </p>
+          ))}
+      </div>
+      <div className="mt-auto pt-6 border-t border-white/5">
+
+          <div className="flex items-center justify-between">
+
+              <span className="text-xs text-[#6B7383]">
+                  {topics.length} Topics
+              </span>
+
+              <button
+                  className="group px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 transition-all duration-300 hover:scale-105 hover:shadow-lg"
+                  style={{
+                      color: accent,
+                      backgroundColor: `${accent}15`,
+                  }}
+              >
+                  <span>Start</span>
+
+                  <span className="transition-transform duration-300 group-hover:translate-x-1">
+                      →
+                  </span>
+              </button>
+
+          </div>
+
+      </div>
     </div>
   );
 }
@@ -669,9 +732,9 @@ export default function Home() {
             10-day DSA roadmap
           </h2>
           <p className="text-[#6B7383] text-xs sm:text-sm mb-5 sm:mb-8">
-            A focused daily schedule to cover all exam-critical topics in 10 days.
+            A structured roadmap that takes you from Arrays to Dynamic Programming in just 10 focused days.
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
             {ROADMAP.map(d => <DayCard key={d.day} {...d} />)}
           </div>
         </div>
