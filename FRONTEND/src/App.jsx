@@ -179,21 +179,91 @@
 // export default App;
 
 
-
 function App() {
   return (
     <div
       style={{
-        height: "100vh",
+        minHeight: "100vh",
+        margin: 0,
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        flexDirection: "column",
-        fontFamily: "Arial",
+        background:
+          "linear-gradient(135deg, #0f172a 0%, #111827 50%, #1e293b 100%)",
+        fontFamily: "'Poppins', sans-serif",
+        color: "#fff",
+        padding: "20px",
       }}
     >
-      <h1>🚧 Website Under Maintenance</h1>
-      <p>We'll be back soon. Thank you for your patience.</p>
+      <div
+        style={{
+          maxWidth: "650px",
+          width: "100%",
+          textAlign: "center",
+          background: "rgba(255,255,255,0.08)",
+          border: "1px solid rgba(255,255,255,0.12)",
+          backdropFilter: "blur(14px)",
+          borderRadius: "24px",
+          padding: "60px 40px",
+          boxShadow: "0 25px 60px rgba(0,0,0,0.45)",
+        }}
+      >
+        <div
+          style={{
+            fontSize: "70px",
+            marginBottom: "20px",
+          }}
+        >
+          🚧
+        </div>
+
+        <h1
+          style={{
+            fontSize: "42px",
+            margin: 0,
+            fontWeight: "700",
+          }}
+        >
+          Website Under Maintenance
+        </h1>
+
+        <p
+          style={{
+            marginTop: "20px",
+            fontSize: "18px",
+            color: "#cbd5e1",
+            lineHeight: "1.8",
+          }}
+        >
+          We're currently improving the platform to bring you a faster,
+          smoother, and more enjoyable experience.
+        </p>
+
+        <div
+          style={{
+            marginTop: "35px",
+            display: "inline-block",
+            padding: "14px 30px",
+            borderRadius: "999px",
+            background: "#3b82f6",
+            fontWeight: "600",
+            fontSize: "16px",
+            boxShadow: "0 0 25px rgba(59,130,246,.45)",
+          }}
+        >
+          🚀 We'll Be Back Soon
+        </div>
+
+        <p
+          style={{
+            marginTop: "35px",
+            fontSize: "15px",
+            color: "#94a3b8",
+          }}
+        >
+          Thank you for your patience and support.
+        </p>
+      </div>
     </div>
   );
 }
