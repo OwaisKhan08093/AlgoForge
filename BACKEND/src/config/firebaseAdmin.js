@@ -1,24 +1,25 @@
-const admin = require("firebase-admin");
-
-if (!admin.apps || admin.apps.length === 0) {
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-
-    admin.initializeApp({
-        credential: admin.credential.cert({
-            projectId: process.env.FIREBASE_PROJECT_ID,
-            clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-            privateKey,
-        }),
-    });
-}
-
+const { initializeApp, getApps, cert } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
 
-const db = getFirestore();
-const auth = admin.auth();
+const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+
+const firebaseApp =
+    getApps().length === 0
+        ? initializeApp({
+              credential: cert({
+                  projectId: process.env.FIREBASE_PROJECT_ID,
+                  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+                  privateKey,
+              }),
+          })
+        : getApps()[0];
+
+const db = getFirestore(firebaseApp);
+const auth = getAuth(firebaseApp);
 
 module.exports = {
-    admin,
     db,
     auth,
+    firebaseApp,
 };
