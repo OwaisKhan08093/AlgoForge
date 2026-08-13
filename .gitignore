@@ -1,16 +1,20 @@
-# Environment files
-.env
-**/.env
-.env.*
-**/.env.*
-
-# Dependencies
-node_modules/
-**/node_modules/
-
-# Build files
-dist/
-**/dist/
-
-dev-dist/
+# Environment files 
+.env 
+**/.env 
+.env.* 
+**/.env.* 
+ 
+# Dependencies 
+node_modules/ 
+**/node_modules/ 
+ 
+# Build files 
+dist/ 
+**/dist/ 
+ 
+dev-dist/ 
 **/dev-dist/
+
+# Firebase Admin private credentials
+firebase-service-account.json
+**/firebase-service-account.json

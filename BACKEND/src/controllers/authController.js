@@ -1,6 +1,9 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const axios = require("axios");
+const firebaseAdmin = require("../config/firebaseAdmin");
+const { getAuth } = require("firebase-admin/auth");
+
 
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
@@ -244,6 +247,100 @@ const loginUser = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Server error while logging in",
+        });
+    }
+};
+
+
+
+const googleLogin = async (req, res) => {
+    try {
+        const { idToken } = req.body;
+
+        if (!idToken) {
+            return res.status(400).json({
+                success: false,
+                message: "Google ID token is required.",
+            });
+        }
+
+        // Verify Google/Firebase ID token
+        const decodedToken = await getAuth().verifyIdToken(idToken);
+
+        const email = decodedToken.email;
+        const name =
+            decodedToken.name ||
+            decodedToken.email?.split("@")[0] ||
+            "Google User";
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: "Google account email not available.",
+            });
+        }
+
+        // Find existing user
+        let user = await User.findOne({
+            email: email.toLowerCase(),
+        });
+
+        // Create user if this is their first Google login
+        if (!user) {
+            user = await User.create({
+                name,
+                email: email.toLowerCase(),
+                authProvider: "google",
+                googleId: decodedToken.uid,
+                role: "student",
+                accountStatus: "Active",
+                lastLogin: new Date(),
+                totalLogins: 1,
+            });
+        } 
+        else {
+            if (user.authProvider === "local") {
+                // Existing email/password account.
+                // Allow Google login to link to the same account.
+                user.authProvider = "google";
+                user.googleId = decodedToken.uid;
+            }
+            // Blocked account check
+            if (user.accountStatus === "Blocked") {
+                return res.status(403).json({
+                    success: false,
+                    message:
+                        "Your account has been blocked. Please contact the administrator.",
+                });
+            }
+
+            user.lastLogin = new Date();
+            user.totalLogins += 1;
+
+            await user.save();
+        }
+
+        // Generate your existing JWT
+        const token = generateToken(user._id);
+
+        return res.status(200).json({
+            success: true,
+            message: "Google login successful",
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                accountStatus: user.accountStatus,
+            },
+        });
+    } catch (error) {
+        console.error("Google login error:", error);
+
+        return res.status(401).json({
+            success: false,
+            message: "Google authentication failed.",
         });
     }
 };
@@ -609,6 +706,7 @@ const logoutOnUnload = async (req, res) => {
 module.exports = {
     registerUser,
     loginUser,
+    googleLogin,
     logoutUser,
     logoutOnUnload,
     getMe,

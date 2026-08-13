@@ -3,6 +3,7 @@ const express = require("express");
 const {
     registerUser,
     loginUser,
+    googleLogin,
     logoutUser,
     logoutOnUnload,
     getMe,
@@ -21,6 +22,8 @@ router.post("/register", registerUser);
 // LOGIN
 
 router.post("/login", loginUser);
+
+router.post("/google", googleLogin);
 
 //LogoutUser
 router.post("/logout", protect, logoutUser);

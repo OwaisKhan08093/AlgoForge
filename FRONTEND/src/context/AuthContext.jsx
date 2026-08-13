@@ -5,6 +5,9 @@ import {
     useState,
 } from "react";
 
+import { signInWithPopup } from "firebase/auth";
+import { auth, googleProvider } from "../firebase";
+
 const AuthContext = createContext(null);
 
 
@@ -153,6 +156,67 @@ export function AuthProvider({ children }) {
 
         return data;
     };
+    // Google Login
+    const googleLogin = async () => {
+        try {
+            // Open Google login popup
+            const result = await signInWithPopup(
+                auth,
+                googleProvider
+            );
+
+            // Get Firebase ID token
+            const idToken = await result.user.getIdToken();
+
+            // Send Firebase token to backend
+            const response = await fetch(
+                `${API_URL}/auth/google`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        idToken,
+                    }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Google login failed"
+                );
+            }
+
+            // Store backend JWT
+            localStorage.setItem(
+                "token",
+                data.token
+            );
+
+            localStorage.setItem(
+                "loginTime",
+                Date.now().toString()
+            );
+
+            // Update application user
+            setUser(data.user);
+
+            return data;
+
+        } catch (error) {
+            console.error(
+                "Google login failed:",
+                error
+            );
+
+            throw new Error(
+                error.message || "Google login failed"
+            );
+        }
+    };
 
     // Logout
     const logout = async () => {
@@ -183,6 +247,7 @@ export function AuthProvider({ children }) {
                 loading,
                 register,
                 login,
+                googleLogin,
                 logout,
                 isAuthenticated: !!user,
             }}
