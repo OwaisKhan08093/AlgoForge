@@ -10,7 +10,6 @@ import { auth, googleProvider } from "../firebase";
 
 const AuthContext = createContext(null);
 
-
 const API_URL =
     import.meta.env.VITE_API_URL
         ? `${import.meta.env.VITE_API_URL}/api`
@@ -25,8 +24,10 @@ export function AuthProvider({ children }) {
         const checkAuth = async () => {
             const token = localStorage.getItem("token");
             const loginTime = localStorage.getItem("loginTime");
+
             if (loginTime) {
                 const elapsed = Date.now() - Number(loginTime);
+
                 if (elapsed > 24 * 60 * 60 * 1000) {
                     localStorage.removeItem("token");
                     localStorage.removeItem("loginTime");
@@ -61,23 +62,26 @@ export function AuthProvider({ children }) {
                 }
 
                 setUser(data.user);
-            } 
-            catch (error) {
+            } catch (error) {
                 console.error("Auth check failed:", error);
+
                 localStorage.removeItem("token");
                 localStorage.removeItem("loginTime");
                 setUser(null);
-            }
-            finally {
+            } finally {
                 setLoading(false);
             }
         };
 
         checkAuth();
     }, []);
+
+    // Automatic logout after 24 hours
     useEffect(() => {
         const loginTime = localStorage.getItem("loginTime");
+
         if (!loginTime) return;
+
         const elapsed = Date.now() - Number(loginTime);
 
         const remaining =
@@ -94,7 +98,6 @@ export function AuthProvider({ children }) {
 
         return () => clearTimeout(timer);
     }, []);
-    
 
     // Register
     const register = async (name, email, password) => {
@@ -148,14 +151,21 @@ export function AuthProvider({ children }) {
             );
         }
 
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("loginTime", Date.now().toString());
-        
+        localStorage.setItem(
+            "token",
+            data.token
+        );
+
+        localStorage.setItem(
+            "loginTime",
+            Date.now().toString()
+        );
 
         setUser(data.user);
 
         return data;
     };
+
     // Google Login
     const googleLogin = async () => {
         try {
@@ -166,15 +176,10 @@ export function AuthProvider({ children }) {
             );
 
             // Get Firebase ID token
-            const idToken = await result.user.getIdToken();
+            const idToken =
+                await result.user.getIdToken();
 
             // Send Firebase token to backend
-            // Send Firebase token to backend
-            console.log("1. Firebase login successful");
-            console.log("2. Sending token to backend:", `${API_URL}/auth/google`);
-
-            const startTime = Date.now();
-
             const response = await fetch(
                 `${API_URL}/auth/google`,
                 {
@@ -186,12 +191,6 @@ export function AuthProvider({ children }) {
                         idToken,
                     }),
                 }
-            );
-
-            console.log(
-                "3. Backend response received in:",
-                ((Date.now() - startTime) / 1000).toFixed(2),
-                "seconds"
             );
 
             const data = await response.json();
@@ -217,7 +216,6 @@ export function AuthProvider({ children }) {
             setUser(data.user);
 
             return data;
-
         } catch (error) {
             console.error(
                 "Google login failed:",
@@ -236,15 +234,21 @@ export function AuthProvider({ children }) {
 
         try {
             if (token) {
-                await fetch(`${API_URL}/auth/logout`, {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                });
+                await fetch(
+                    `${API_URL}/auth/logout`,
+                    {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    }
+                );
             }
         } catch (error) {
-            console.error("Logout failed:", error);
+            console.error(
+                "Logout failed:",
+                error
+            );
         } finally {
             localStorage.removeItem("token");
             localStorage.removeItem("loginTime");
