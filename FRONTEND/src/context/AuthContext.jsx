@@ -169,6 +169,12 @@ export function AuthProvider({ children }) {
             const idToken = await result.user.getIdToken();
 
             // Send Firebase token to backend
+            // Send Firebase token to backend
+            console.log("1. Firebase login successful");
+            console.log("2. Sending token to backend:", `${API_URL}/auth/google`);
+
+            const startTime = Date.now();
+
             const response = await fetch(
                 `${API_URL}/auth/google`,
                 {
@@ -180,6 +186,12 @@ export function AuthProvider({ children }) {
                         idToken,
                     }),
                 }
+            );
+
+            console.log(
+                "3. Backend response received in:",
+                ((Date.now() - startTime) / 1000).toFixed(2),
+                "seconds"
             );
 
             const data = await response.json();
