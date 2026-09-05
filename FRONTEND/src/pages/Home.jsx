@@ -1576,6 +1576,7 @@ export default function Home() {
         @media (max-width: 767px) {
           .dsa-home {
             padding-top: 92px;
+            zoom: 1 !important;
           }
 
           .topic-strip {
@@ -1583,13 +1584,20 @@ export default function Home() {
           }
 
           .hero-screen {
-            min-height: calc(100vh / 0.9 - 184px);
-            min-height: calc(100svh / 0.9 - 184px);
+            min-height: calc(100vh - 184px);
+            min-height: calc(100svh - 184px);
           }
 
           .hero-screen-inner {
             height: auto;
             min-height: auto;
+          }
+
+          .hero-main-title {
+            font-size: clamp(2.35rem, 11vw, 3.8rem);
+            line-height: 0.88;
+            letter-spacing: -0.055em;
+            word-break: break-word;
           }
 
           .hero-screen .reveal {
@@ -1621,15 +1629,74 @@ export default function Home() {
           .hero-animate .hero-actions {
             animation: heroFadeUp 800ms cubic-bezier(.76, 0, .24, 1) 680ms forwards;
           }
+
+          .massive {
+            font-size: clamp(2.35rem, 11.5vw, 4.2rem);
+            line-height: 0.86;
+            letter-spacing: -0.055em;
+            word-break: break-word;
+          }
+
+          .home-tree-scaler {
+            width: 100% !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+            overflow: visible !important;
+          }
+
+          .home-tree-box {
+            width: 650px !important;
+            height: 390px !important;
+            transform-origin: top center !important;
+            transform: scale(min(1, calc((100vw - 40px) / 650))) !important;
+            margin-bottom: calc(min(0px, (390px * (1 - (100vw - 40px) / 650)) * -1)) !important;
+          }
+
+          .quiz-visual-scaler {
+            width: 100% !important;
+            display: flex !important;
+            justify-content: center !important;
+            align-items: center !important;
+            overflow: visible !important;
+          }
+
+          .quiz-visual {
+            width: 660px !important;
+            max-width: 660px !important;
+            transform-origin: top center !important;
+            transform: scale(min(1, calc((100vw - 32px) / 660))) !important;
+            margin-bottom: calc(min(0px, (620px * (1 - (100vw - 32px) / 660)) * -1)) !important;
+          }
         }
 
         @media (max-width: 640px) {
           .hero-title {
-            font-size: 25vw;
+            font-size: clamp(3rem, 18vw, 6rem);
+          }
+        }
+
+        @media (max-width: 480px) {
+          .hero-actions {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 12px !important;
+            width: 100% !important;
           }
 
-          .massive {
-            font-size: 19vw;
+          .hero-actions > button {
+            width: 100% !important;
+            justify-content: space-between !important;
+          }
+
+          .home-tree-box {
+            transform: scale(calc((100vw - 36px) / 650)) !important;
+            margin-bottom: calc((390px * (1 - (100vw - 36px) / 650)) * -1) !important;
+          }
+
+          .quiz-visual {
+            transform: scale(calc((100vw - 32px) / 660)) !important;
+            margin-bottom: calc((620px * (1 - (100vw - 32px) / 660)) * -1) !important;
           }
         }
 
@@ -2138,26 +2205,29 @@ export default function Home() {
                                     </div>
 
                                     {/* FIRST ARRAY */}
-                                    <div className="grid grid-cols-6 gap-2">
+                                    <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
                                         {["12", "7", "19", "4", "8", "16"].map(
                                             (num, i) => (
                                                 <div
                                                     key={num}
                                                     className={`
-                         flex
-                         h-10
-                         items-center
-                         justify-center
-                         rounded-md
-                         border
-                         text-sm
-                         font-medium
-                         ${
-                             i === 2
-                                 ? "border-violet-400/50 bg-violet-500/15 text-violet-300 shadow-[0_0_25px_rgba(139,92,246,.15)]"
-                                 : "border-white/[.08] bg-white/[.025] text-white/80"
-                         }
-                       `}
+                          flex
+                          h-9
+                          sm:h-10
+                          min-w-0
+                          items-center
+                          justify-center
+                          rounded-md
+                          border
+                          text-xs
+                          sm:text-sm
+                          font-medium
+                          ${
+                              i === 2
+                                  ? "border-violet-400/50 bg-violet-500/15 text-violet-300 shadow-[0_0_25px_rgba(139,92,246,.15)]"
+                                  : "border-white/[.08] bg-white/[.025] text-white/80"
+                          }
+                        `}
                                                 >
                                                     {num}
                                                 </div>
@@ -2174,11 +2244,11 @@ export default function Home() {
 
                                             <span
                                                 className="
-                         text-[7px]
-                         uppercase
-                         tracking-[.15em]
-                         text-white/25
-                       "
+                          text-[7px]
+                          uppercase
+                          tracking-[.15em]
+                          text-white/25
+                        "
                                             >
                                                 compare
                                             </span>
@@ -2186,26 +2256,29 @@ export default function Home() {
                                     </div>
 
                                     {/* SECOND ARRAY */}
-                                    <div className="grid grid-cols-6 gap-2">
+                                    <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
                                         {["12", "7", "4", "19", "8", "16"].map(
                                             (num, i) => (
                                                 <div
                                                     key={`${num}-${i}`}
                                                     className={`
-                         flex
-                         h-10
-                         items-center
-                         justify-center
-                         rounded-md
-                         border
-                         text-sm
-                         font-medium
-                         ${
-                             i === 2 || i === 3
-                                 ? "border-blue-400/40 bg-blue-500/10 text-blue-300"
-                                 : "border-white/[.08] bg-white/[.025] text-white/80"
-                         }
-                       `}
+                          flex
+                          h-9
+                          sm:h-10
+                          min-w-0
+                          items-center
+                          justify-center
+                          rounded-md
+                          border
+                          text-xs
+                          sm:text-sm
+                          font-medium
+                          ${
+                              i === 2 || i === 3
+                                  ? "border-blue-400/40 bg-blue-500/10 text-blue-300"
+                                  : "border-white/[.08] bg-white/[.025] text-white/80"
+                          }
+                        `}
                                                 >
                                                     {num}
                                                 </div>
@@ -2217,33 +2290,33 @@ export default function Home() {
                                     <div className="mt-3 grid grid-cols-3 text-center">
                                         <span
                                             className="
-                       text-[7px]
-                       uppercase
-                       tracking-[.15em]
-                       text-white/25
-                     "
+                        text-[7px]
+                        uppercase
+                        tracking-[.15em]
+                        text-white/25
+                      "
                                         >
                                             COMPARE
                                         </span>
 
                                         <span
                                             className="
-                       text-[7px]
-                       uppercase
-                       tracking-[.15em]
-                       text-blue-300/60
-                     "
+                        text-[7px]
+                        uppercase
+                        tracking-[.15em]
+                        text-blue-300/60
+                      "
                                         >
                                             SWAP
                                         </span>
 
                                         <span
                                             className="
-                       text-[7px]
-                       uppercase
-                       tracking-[.15em]
-                       text-white/25
-                     "
+                        text-[7px]
+                        uppercase
+                        tracking-[.15em]
+                        text-white/25
+                      "
                                         >
                                             CONTINUE
                                         </span>
@@ -2252,103 +2325,116 @@ export default function Home() {
                                     {/* PATTERN BOX */}
                                     <div
                                         className="
-                     mt-6
-                     rounded-lg
-                     border
-                     border-white/[.08]
-                     bg-white/[.018]
-                     p-4
-                   "
+                      mt-6
+                      rounded-lg
+                      border
+                      border-white/[.08]
+                      bg-white/[.018]
+                      p-3
+                      sm:p-4
+                    "
                                     >
                                         <div
                                             className="
-                       mb-4
-                       text-[8px]
-                       uppercase
-                       tracking-[.15em]
-                       text-emerald-300/70
-                     "
+                        mb-4
+                        text-[8px]
+                        uppercase
+                        tracking-[.15em]
+                        text-emerald-300/70
+                      "
                                         >
                                             PATTERN RECOGNITION
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center justify-between gap-1 sm:gap-2">
                                             <div
                                                 className="
-                         flex-1
-                         rounded-md
-                         border
-                         border-white/10
-                         px-2
-                         py-2
-                         text-center
-                         text-[7px]
-                         uppercase
-                         text-white/50
-                       "
+                          flex-1
+                          min-w-0
+                          rounded-md
+                          border
+                          border-white/10
+                          px-1
+                          py-2
+                          text-center
+                          text-[6.5px]
+                          uppercase
+                          text-white/50
+                          sm:px-2
+                          sm:text-[7px]
+                        "
                                             >
                                                 COMPARE
                                             </div>
 
-                                            <span className="text-white/20">
+                                            <span className="text-white/20 text-[10px]">
                                                 →
                                             </span>
 
                                             <div
                                                 className="
-                         flex-1
-                         rounded-md
-                         border
-                         border-white/10
-                         px-2
-                         py-2
-                         text-center
-                         text-[7px]
-                         uppercase
-                         text-white/50
-                       "
+                          flex-1
+                          min-w-0
+                          rounded-md
+                          border
+                          border-white/10
+                          px-1
+                          py-2
+                          text-center
+                          text-[6.5px]
+                          uppercase
+                          text-white/50
+                          sm:px-2
+                          sm:text-[7px]
+                        "
                                             >
-                                                SWAP IF NEEDED
+                                                SWAP
                                             </div>
 
-                                            <span className="text-white/20">
+                                            <span className="text-white/20 text-[10px]">
                                                 →
                                             </span>
 
                                             <div
                                                 className="
-                         flex-1
-                         rounded-md
-                         border
-                         border-white/10
-                         px-2
-                         py-2
-                         text-center
-                         text-[7px]
-                         uppercase
-                         text-white/50
-                       "
+                          flex-1
+                          min-w-0
+                          rounded-md
+                          border
+                          border-white/10
+                          px-1
+                          py-2
+                          text-center
+                          text-[6.5px]
+                          uppercase
+                          text-white/50
+                          sm:px-2
+                          sm:text-[7px]
+                        "
                                             >
-                                                MOVE FORWARD
+                                                ADVANCE
                                             </div>
 
-                                            <span className="text-white/20">
+                                            <span className="text-white/20 text-[10px]">
                                                 →
                                             </span>
 
                                             <div
                                                 className="
-                         flex-1
-                         rounded-md
-                         border
-                         border-emerald-400/40
-                         px-2
-                         py-2
-                         text-center
-                         text-[7px]
-                         uppercase
-                         text-emerald-300
-                       "
+                          flex-1
+                          min-w-0
+                          rounded-md
+                          border
+                          border-emerald-400/40
+                          px-1
+                          py-2
+                          text-center
+                          text-[6.5px]
+                          uppercase
+                          text-emerald-300
+                          sm:px-2
+                          sm:text-[7px]
+                        "
                                             >
                                                 REPEAT
                                             </div>
@@ -2711,15 +2797,17 @@ export default function Home() {
                             </div>
 
                             {/* TREE AREA */}
-                            <div
-                                className="
-                  relative
-                  mt-12
-                  h-[390px]
-                  w-full
-                  max-w-[650px]
-                "
-                            >
+                            <div className="home-tree-scaler w-full flex justify-center">
+                                <div
+                                    className="
+                      home-tree-box
+                      relative
+                      mt-12
+                      h-[390px]
+                      w-full
+                      max-w-[650px]
+                    "
+                                >
                                 {/* TREE CONNECTIONS */}
                                 <svg
                                     className="absolute inset-0 h-full w-full overflow-visible"
@@ -2960,6 +3048,7 @@ export default function Home() {
                                 >
                                     EDGE
                                 </span>
+                            </div>
                             </div>
 
                             {/* TRAVERSAL */}
@@ -3306,16 +3395,19 @@ export default function Home() {
                   relative
                   grid
                   w-full
-                  grid-cols-[45px_1fr_50px]
+                  grid-cols-[36px_1fr_42px]
                   items-center
-                  gap-4
+                  gap-2.5
                   overflow-hidden
                   border-t
                   border-white/10
-                  py-7
+                  py-6
                   text-left
                   transition-colors
                   duration-500
+                  sm:grid-cols-[45px_1fr_50px]
+                  sm:gap-4
+                  sm:py-7
                   md:grid-cols-[75px_1fr_110px]
                   md:py-8
                 "
@@ -3383,11 +3475,11 @@ export default function Home() {
                                 {/* =================================================
                     TITLE + DESCRIPTION
                 ================================================= */}
-                                <div className="relative z-10">
+                                <div className="relative z-10 min-w-0">
                                     <h3
                                         className="
                       topic-title
-                      text-3xl
+                      text-2xl
                       font-medium
                       uppercase
                       tracking-[-.04em]
@@ -3397,6 +3489,8 @@ export default function Home() {
                       ease-[cubic-bezier(.76,0,.24,1)]
                       group-hover:translate-x-3
                       group-hover:text-black
+                      break-words
+                      sm:text-3xl
                       md:text-5xl
                       lg:text-6xl
                     "
@@ -3429,7 +3523,7 @@ export default function Home() {
                     arrow
                     relative
                     z-10
-                    mr-5
+                    mr-0
                     flex
                     h-9
                     w-9
@@ -3447,6 +3541,7 @@ export default function Home() {
                     group-hover:border-black/20
                     group-hover:bg-[#4D9CFF]
                     group-hover:text-white
+                    sm:mr-5
                     md:mr-7
                     md:h-11
                     md:w-11
@@ -3675,10 +3770,11 @@ export default function Home() {
                                 className="
                   absolute
                   bottom-0
-                  left-[17px]
+                  left-[13px]
                   top-0
                   w-px
                   bg-black/10
+                  sm:left-[17px]
                   md:left-[22px]
                 "
                             />
@@ -3697,16 +3793,17 @@ export default function Home() {
                     flex
                     w-full
                     items-stretch
-                    gap-6
+                    gap-3
                     py-2
                     text-left
+                    sm:gap-6
                     md:gap-8
                   "
                                 >
                                     {/* ============================================
                       TIMELINE NODE
                   ============================================ */}
-                                    <div className="relative z-10 flex w-9 shrink-0 justify-center md:w-11">
+                                    <div className="relative z-10 flex w-7 shrink-0 justify-center sm:w-9 md:w-11">
                                         <span
                                             className="
                         mt-6
@@ -3737,19 +3834,22 @@ export default function Home() {
                       relative
                       mb-4
                       flex
-                      min-h-[92px]
+                      min-h-[84px]
                       flex-1
                       items-center
                       overflow-hidden
                       border
                       border-black/10
-                      px-5
-                      py-5
+                      px-3.5
+                      py-4
                       transition-all
                       duration-500
                       ease-[cubic-bezier(.76,0,.24,1)]
                       group-hover:border-black
                       group-hover:bg-[#090A08]
+                      sm:min-h-[92px]
+                      sm:px-5
+                      sm:py-5
                       md:px-7
                       md:py-6
                     "
@@ -3773,7 +3873,7 @@ export default function Home() {
                                         />
 
                                         {/* CONTENT */}
-                                        <div className="relative z-10 flex-1">
+                                        <div className="relative z-10 min-w-0 flex-1">
                                             {/* DAY */}
                                             <span
                                                 className="
@@ -3799,7 +3899,7 @@ export default function Home() {
                                             <h3
                                                 className="
                           mt-2
-                          text-xl
+                          text-base
                           font-medium
                           uppercase
                           tracking-[-.035em]
@@ -3808,6 +3908,8 @@ export default function Home() {
                           ease-[cubic-bezier(.76,0,.24,1)]
                           group-hover:translate-x-2
                           group-hover:text-white
+                          break-words
+                          sm:text-xl
                           md:text-3xl
                         "
                                             >
@@ -3822,16 +3924,16 @@ export default function Home() {
                                             className="
                         relative
                         z-10
-                        mr-1
+                        mr-0
                         flex
-                        h-10
-                        w-10
+                        h-8
+                        w-8
                         shrink-0
                         items-center
                         justify-center
                         border
                         border-black/10
-                        text-sm
+                        text-xs
                         text-black/30
                         transition-all
                         duration-300
@@ -3839,6 +3941,10 @@ export default function Home() {
                         group-hover:border-[#4D9CFF]
                         group-hover:bg-[#4D9CFF]
                         group-hover:text-white
+                        sm:mr-1
+                        sm:h-10
+                        sm:w-10
+                        sm:text-sm
                         md:mr-2
                         md:h-11
                         md:w-11
@@ -4078,8 +4184,11 @@ export default function Home() {
             ===================================================== */}
                         <div
                             className="
+                quiz-visual-scaler
                 relative
-                min-h-[620px]
+                min-h-[300px]
+                sm:min-h-[440px]
+                md:min-h-[620px]
                 w-full
                 -translate-y-4
                 lg:min-h-[720px]
@@ -4110,7 +4219,7 @@ export default function Home() {
                                 US
                             </span>
                             <br />
-                            <span className="massive block scale-[1.06] origin-left">
+                            <span className="massive block scale-[1.02] origin-left sm:scale-[1.06]">
                                 MORE.
                             </span>
                         </h2>
@@ -4120,18 +4229,20 @@ export default function Home() {
                         className="
               group
               relative
+              w-full
               max-w-md
               overflow-hidden
               border
               border-white/10
               bg-[#0d0e0e]
-              p-7
+              p-5
               transition-all
               duration-500
               ease-[cubic-bezier(.76,0,.24,1)]
               hover:-translate-y-1
               hover:border-white/20
               hover:shadow-[0_25px_70px_rgba(0,0,0,.45)]
+              sm:p-7
             "
                     >
                         {/* HOVER LIGHT SPREAD */}
@@ -4225,15 +4336,18 @@ export default function Home() {
                                 className="
                   mt-6
                   inline-flex
+                  flex-wrap
                   items-center
-                  gap-3
+                  gap-2
                   text-xs
                   uppercase
-                  tracking-[.18em]
+                  tracking-[.14em]
                   text-white
                   transition-colors
                   duration-500
                   group-hover:text-black
+                  sm:gap-3
+                  sm:tracking-[.18em]
                 "
                                 style={{ fontFamily: MONO }}
                             >
