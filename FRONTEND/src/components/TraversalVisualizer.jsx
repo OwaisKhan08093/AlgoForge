@@ -15,98 +15,82 @@ function TraversalVisualizer() {
     };
 
     return (
-        <div className="bg-slate-900 p-3 sm:p-5 lg:p-6 rounded-xl sm:rounded-2xl mt-0 mb-5 sm:mb-8">
-
-            {/* Heading */}
-            <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-400 mb-3 sm:mb-5">
-                Array Traversal Visualization
-            </h2>
-
-            {/* Array Boxes */}
-            <div className="flex justify-center gap-1.5 sm:gap-3 lg:gap-4 flex-wrap mb-4 sm:mb-6">
-
-                {arr.map((item, idx) => (
-                    <div
-                        key={idx}
-                        className={`
-                            w-9 h-9
-                            min-[400px]:w-10 min-[400px]:h-10
-                            sm:w-14 sm:h-14
-                            lg:w-16 lg:h-16
-                            rounded-md sm:rounded-xl
-                            flex items-center justify-center
-                            text-[11px]
-                            min-[400px]:text-xs
-                            sm:text-base
-                            lg:text-lg
-                            font-bold
-                            transition duration-300
-                            ${
-                                idx === current
-                                    ? "bg-green-500 text-black scale-105"
-                                    : "bg-cyan-500 text-black"
-                            }
-                        `}
-                    >
-                        {item}
-                    </div>
-                ))}
-
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs my-4">
+            <div className="mb-5 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-1.5 font-mono font-bold">
+                    <span className="h-px w-8 bg-slate-400" />
+                    STEP-BY-STEP ITERATION
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                    Array Traversal Visualization
+                </h3>
             </div>
 
-            {/* Current Step + Controls */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
+            <div className="w-full overflow-x-auto py-3 mb-4">
+                <div className="flex justify-start sm:justify-center items-center gap-2 sm:gap-3 lg:gap-4 min-w-max mx-auto px-2">
+                    {arr.map((item, idx) => (
+                        <div key={idx} className="flex flex-col items-center">
+                            <div
+                                className={`
+                                    w-11 h-11
+                                    min-[400px]:w-12 min-[400px]:h-12
+                                    sm:w-14 sm:h-14
+                                    lg:w-16 lg:h-16
+                                    rounded-xl
+                                    border
+                                    font-bold
+                                    font-mono
+                                    flex items-center justify-center
+                                    text-xs sm:text-base lg:text-lg
+                                    transition-all duration-200
+                                    ${
+                                        idx === current
+                                            ? "border-emerald-500 bg-emerald-50 text-emerald-800 scale-105 shadow-md ring-2 ring-emerald-400/30"
+                                            : "border-slate-200 bg-slate-50/80 text-slate-800"
+                                    }
+                                `}
+                            >
+                                {item}
+                            </div>
+                            <span
+                                className={`mt-1.5 text-xs font-mono font-semibold transition-colors ${
+                                    idx === current ? "text-emerald-700 font-bold" : "text-slate-700"
+                                }`}
+                            >
+                                idx {idx}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </div>
 
-                <p className="text-xs sm:text-sm lg:text-base text-slate-300">
-                    Current Index:
-                    <span className="text-cyan-400 font-bold ml-2">
-                        {current}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-mono">
+                    <span className="text-slate-700 font-semibold">Current Index:</span>
+                    <span className="text-blue-700 font-bold px-2.5 py-0.5 rounded bg-blue-50 border border-blue-200">
+                        {current >= 0 ? `arr[${current}] = ${arr[current]}` : "Not started (-1)"}
                     </span>
-                </p>
-
-                <div className="flex items-center gap-2">
-
-                    <button
-                        onClick={nextStep}
-                        disabled={current === arr.length - 1}
-                        className="
-                            bg-green-500
-                            hover:bg-green-400
-                            disabled:opacity-50
-                            disabled:cursor-not-allowed
-                            text-black
-                            px-3 sm:px-4
-                            py-2
-                            rounded-lg
-                            text-xs sm:text-sm
-                            font-bold
-                            transition
-                        "
-                    >
-                        Next Step
-                    </button>
-
-                    <button
-                        onClick={resetTraversal}
-                        className="
-                            bg-red-500
-                            hover:bg-red-400
-                            text-white
-                            px-3 sm:px-4
-                            py-2
-                            rounded-lg
-                            text-xs sm:text-sm
-                            font-bold
-                            transition
-                        "
-                    >
-                        Reset
-                    </button>
-
                 </div>
 
-            </div>
+                <div className="flex items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={nextStep}
+                        disabled={current === arr.length - 1}
+                        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center rounded-lg bg-slate-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-all duration-150 active:scale-[0.98] font-mono shadow-xs"
+                    >
+                        Next Step →
+                    </button>
 
+                    <button
+                        type="button"
+                        onClick={resetTraversal}
+                        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] font-mono"
+                    >
+                        ↻ Reset
+                    </button>
+                </div>
+            </div>
         </div>
     );
 }

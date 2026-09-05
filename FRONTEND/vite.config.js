@@ -13,6 +13,9 @@ export default defineConfig({
             devOptions: {
                 enabled: true,
             },
+            workbox: {
+                maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+            },
 
             includeAssets: [
                 "favicon.ico",
@@ -22,8 +25,8 @@ export default defineConfig({
 
             manifest: {
                 id: "/",
-                name: "DSA Crash Course",
-                short_name: "DSA Crash",
+                name: "AlgoForge",
+                short_name: "AlgoForge",
                 description:
                     "Learn Data Structures & Algorithms with interactive lessons and quizzes.",
 

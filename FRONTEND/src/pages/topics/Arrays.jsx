@@ -1,35 +1,139 @@
-
-
-
-
-
-
-
-
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import ArrayVisualizer from "../../components/ArrayVisualizer";
 import TraversalVisualizer from "../../components/TraversalVisualizer";
-import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
 
+/* ── LIGHT THEME SYNTAX HIGHLIGHTING & EDITORIAL CODE ── */
 
-/* ─── Shared container — same as Home.jsx & Quiz.jsx ─── */
-const WRAP = "w-full max-w-none px-4 sm:px-6 md:px-8 lg:px-10 xl:px-14";
+const KW_LIST = "int|void|struct|for|if|else|return|using|namespace|NULL|sizeof|malloc|printf|cout|cin|endl";
+const KW = new RegExp(`^(?:${KW_LIST})$`);
+const TOKEN_SPLIT = new RegExp(`(#include\\s*<[^>]+>|"[^"]*"|\\b(?:${KW_LIST}|\\d+)\\b)`, "g");
 
-/* ═══════════════════════════════════════════════════════════
-   PRIMITIVE COMPONENTS
-═══════════════════════════════════════════════════════════ */
+function highlightTokens(text) {
+  if (!text) return null;
+  return text.split(TOKEN_SPLIT).map((p, i) => {
+    if (!p) return null;
+    const c = p[0];
+    const cls =
+      c === "#"
+        ? "text-blue-700 font-semibold"
+        : c === '"'
+        ? "text-emerald-700 font-semibold"
+        : /\d/.test(c)
+        ? "text-amber-800 font-semibold"
+        : KW.test(p)
+        ? "text-blue-700 font-semibold"
+        : "text-slate-900";
+    return <span key={i} className={cls}>{p}</span>;
+  });
+}
 
-function SectionTitle({ children }) {
+function highlightLine(line) {
+  if (!line) return "\u00A0";
+  const c = line.indexOf("//");
+  if (c !== -1) {
+    return (
+      <>
+        {highlightTokens(line.slice(0, c))}
+        <span className="text-slate-500 italic font-medium">{line.slice(c)}</span>
+      </>
+    );
+  }
+  return highlightTokens(line);
+}
+
+function EditorialCode({ title, language = "C++", code }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+
+  const lines = code.trim().split("\n");
+
   return (
-    <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-cyan-400 mb-3 sm:mb-4 lg:mb-5 flex items-center gap-2 sm:gap-3 leading-tight">
-      {children}
-    </h2>
+    <div className="w-full py-5 border-t border-slate-200 first:border-t-0 first:pt-0">
+      <div className="flex items-center justify-between gap-4 pb-3 mb-2">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+            {language}
+          </span>
+          <span className="text-slate-400 text-xs">/</span>
+          <h4 className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 tracking-tight font-mono">
+            {title}
+          </h4>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+        >
+          <span>{copied ? "✓ Copied" : "Copy"}</span>
+          <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">↗</span>
+        </button>
+      </div>
+
+      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-hidden">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex items-start hover:bg-slate-100/70 py-[1px] -mx-2 px-2 rounded transition-colors"
+          >
+            <span className="text-slate-500 text-xs font-mono select-none w-7 sm:w-8 shrink-0 text-right pr-3 sm:pr-4 pt-0.5 font-medium">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <span className="text-slate-900 whitespace-pre-wrap break-words flex-1 font-mono">
+              {highlightLine(line)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
-function Card({ children, className = "" }) {
+/* ── LIGHT THEME PRIMITIVES & EDITORIAL HELPERS ── */
+
+function SectionMarker({ children }) {
   return (
-    <div className={`bg-slate-800/60 border border-slate-700/50 p-3.5 sm:p-5 lg:p-6 rounded-xl sm:rounded-2xl mb-3 sm:mb-5 ${className}`}>
+    <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-2.5 font-mono font-bold">
+      <span className="h-px w-8 bg-slate-400" />
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section
+      id={id}
+      className={`w-full py-10 sm:py-14 border-t border-slate-200/90 first:border-t-0 first:pt-0 scroll-mt-20 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function SectionTitle({ children, marker }) {
+  return (
+    <div className="mb-6 sm:mb-8">
+      {marker && <SectionMarker>{marker}</SectionMarker>}
+      <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+function EditorialCard({ children, className = "" }) {
+  return (
+    <div className={`rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:p-7 shadow-xs ${className}`}>
       {children}
     </div>
   );
@@ -37,21 +141,23 @@ function Card({ children, className = "" }) {
 
 function CardTitle({ children }) {
   return (
-    <h3 className="text-base sm:text-lg lg:text-xl font-bold text-cyan-300 mb-2.5 sm:mb-4">{children}</h3>
+    <h3 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 mb-3 flex items-center justify-between">
+      {children}
+    </h3>
   );
 }
 
-function CodeBlock({ children, className = "" }) {
+function CalcBlock({ children }) {
   return (
-    <div className={`bg-slate-950 border border-slate-800 p-3 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl font-mono text-[11px] sm:text-xs lg:text-sm overflow-x-auto leading-5 sm:leading-6 lg:leading-7 ${className}`}>
+    <pre className="font-mono text-xs sm:text-sm text-emerald-800 font-bold leading-relaxed whitespace-pre-wrap py-2 select-text">
       {children}
-    </div>
+    </pre>
   );
 }
 
 function NoteBox({ children }) {
   return (
-    <div className="bg-yellow-500/8 border border-yellow-500/60 p-3 sm:p-4 lg:p-5 rounded-xl sm:rounded-2xl mb-3 sm:mb-5">
+    <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 sm:p-5 mb-5 text-amber-950 shadow-2xs">
       {children}
     </div>
   );
@@ -59,7 +165,7 @@ function NoteBox({ children }) {
 
 function TipBox({ children }) {
   return (
-    <div className="bg-cyan-500/8 border border-cyan-500/60 p-3 sm:p-4 lg:p-5 rounded-xl sm:rounded-2xl">
+    <div className="rounded-xl border border-blue-300 bg-blue-50/80 p-4 sm:p-5 mb-5 text-blue-950 shadow-2xs">
       {children}
     </div>
   );
@@ -67,18 +173,33 @@ function TipBox({ children }) {
 
 function Formula({ children }) {
   return (
-    <div className="bg-slate-950 border border-slate-700 p-3 sm:p-4 rounded-lg sm:rounded-xl font-mono text-green-400 text-[11px] sm:text-xs lg:text-sm overflow-x-auto leading-5 sm:leading-6">
+    <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 sm:p-4 font-mono text-emerald-900 font-bold text-xs sm:text-sm max-w-full overflow-x-auto leading-relaxed shadow-2xs">
       {children}
     </div>
   );
 }
 
+function FormulaCard({ title, formula, example, calc }) {
+  return (
+    <EditorialCard>
+      <CardTitle>{title}</CardTitle>
+      {formula && <Formula>{formula}</Formula>}
+      {calc && (
+        <div className="mt-4 pt-4 border-t border-slate-100">
+          {example && <p className="text-xs text-slate-700 font-semibold mb-2 font-mono">{example}</p>}
+          <CalcBlock>{calc}</CalcBlock>
+        </div>
+      )}
+    </EditorialCard>
+  );
+}
+
 function BulletList({ items }) {
   return (
-    <ul className="space-y-1.5 sm:space-y-2.5">
+    <ul className="space-y-3">
       {items.map((item, i) => (
-        <li key={i} className="flex items-start gap-2 sm:gap-3 text-slate-300 text-xs sm:text-sm lg:text-base leading-5 sm:leading-6 lg:leading-7">
-          <span className="text-cyan-400 mt-1 shrink-0">▸</span>
+        <li key={i} className="flex items-start gap-3 text-slate-800 text-sm sm:text-base leading-relaxed">
+          <span className="text-blue-700 font-bold mt-1 shrink-0 text-xs">▸</span>
           <span>{item}</span>
         </li>
       ))}
@@ -86,49 +207,127 @@ function BulletList({ items }) {
   );
 }
 
-function Section({ children, id }) {
-  return (
-    <div id={id} className="bg-slate-900/70 border border-slate-800/60 p-4 sm:p-5 lg:p-7 rounded-2xl lg:rounded-3xl mb-4 sm:mb-6 lg:mb-8 scroll-mt-20">
-      {children}
-    </div>
-  );
-}
-
 function Badge({ children, color = "cyan" }) {
   const colors = {
-    cyan:   "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
-    yellow: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30",
-    green:  "bg-green-500/15 text-green-400 border-green-500/30",
-    red:    "bg-red-500/15 text-red-400 border-red-500/30",
+    cyan: "bg-blue-50 text-blue-700 border-blue-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    green: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    red: "bg-red-50 text-red-700 border-red-200",
   };
   return (
-    <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded border ${colors[color]}`}>
+    <span className={`text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-md border ${colors[color] || colors.cyan}`}>
       {children}
     </span>
   );
 }
 
-/* ═══════════════════════════════════════════════════════════
-   QUIZ
-═══════════════════════════════════════════════════════════ */
+/* ── PRESERVED CODE SNIPPETS ── */
+
+const CODE_TRIPLET_ARRAY = `#include <stdio.h>
+
+int main() {
+  int mat[5][5] = {
+    {3,0,0,5,0}, {0,0,2,0,0}, {0,4,0,0,0}, {0,0,0,7,0}, {0,0,1,0,6}
+  };
+  int sparse[25][3], k = 1;
+  sparse[0][0] = 5; sparse[0][1] = 5;
+
+  for (int i = 0; i < 5; i++) {
+    for (int j = 0; j < 5; j++) {
+      if (mat[i][j] != 0) {
+        sparse[k][0] = i;
+        sparse[k][1] = j;
+        sparse[k][2] = mat[i][j];
+        k++;
+      }
+    }
+  }
+  sparse[0][2] = k - 1;
+
+  for (int i = 0; i < k; i++) {
+    printf("%d %d %d\\n", sparse[i][0], sparse[i][1], sparse[i][2]);
+  }
+  return 0;
+}`;
+
+const CODE_SPARSE_LL = `struct Node {
+  int row, col, value;
+  struct Node* next;
+};
+
+struct Node* createNode(int r, int c, int v) {
+  struct Node* n = (struct Node*)malloc(sizeof(struct Node));
+  n->row = r; n->col = c; n->value = v; n->next = NULL;
+  return n;
+}
+
+// Build list from mat[5][5]:
+struct Node *head = NULL, *tail = NULL;
+for (int i = 0; i < 5; i++) {
+  for (int j = 0; j < 5; j++) {
+    if (mat[i][j] != 0) {
+      struct Node* nd = createNode(i, j, mat[i][j]);
+      if (!head) head = tail = nd;
+      else { tail->next = nd; tail = nd; }
+    }
+  }
+} `;
+
+const CODE_TRIPLET_STRUCT = `int sparse[8][3] = {
+  { 5, 5, 7 }, // 5×5, 7 non-zero
+  { 0, 0, 3 }, { 0, 3, 5 }, { 1, 2, 2 },
+  { 2, 1, 4 }, { 3, 3, 7 }, { 4, 2, 1 }, { 4, 4, 6 }
+};`;
+
+const CODE_CPP_TRAVERSAL = `#include <iostream>
+using namespace std;
+
+int main() {
+  int arr[5] = {10, 20, 30, 40, 50};
+
+  // Traversal — O(n)
+  cout << "Elements: ";
+  for (int i = 0; i < 5; i++) cout << arr[i] << " ";
+  cout << endl;
+
+  // Access — O(1)
+  cout << "Index 2: " << arr[2] << endl;
+  return 0;
+}`;
+
+const CODE_CPP_INSERT_DELETE = `// Insert at position pos — O(n)
+void insert(int arr[], int &n, int pos, int val) {
+  for (int i = n; i > pos; i--) arr[i] = arr[i - 1];
+  arr[pos] = val;
+  n++;
+}
+
+// Delete at position pos — O(n)
+void deleteAt(int arr[], int &n, int pos) {
+  for (int i = pos; i < n - 1; i++) arr[i] = arr[i + 1];
+  n--;
+}`;
+
+/* ── PRESERVED QUIZ QUESTIONS & COMPONENT ── */
+
 const questions = [
-  { question: "What is the time complexity of accessing the i-th element of an array?", options: ["O(1)", "O(log n)", "O(n)", "O(n²)"], answer: "O(1)", explanation: "Arrays use direct index → address calculation, so any element is reachable in constant time regardless of array size." },
-  { question: "Arrays store elements in which type of memory locations?", options: ["Random Memory", "Contiguous Memory", "Virtual Memory", "Fragmented Memory"], answer: "Contiguous Memory", explanation: "Contiguous allocation is what makes index-based O(1) access possible — each element is at a fixed offset from the base address." },
-  { question: "Worst-case time complexity of inserting at the beginning of an array of size n?", options: ["O(1)", "O(log n)", "O(n)", "O(n²)"], answer: "O(n)", explanation: "All n existing elements must shift one position to the right to make room at index 0." },
-  { question: "Worst-case time complexity of deleting an element from the middle of an array?", options: ["O(1)", "O(log n)", "O(n)", "O(n²)"], answer: "O(n)", explanation: "After removal, all elements after the deleted position must shift left — up to n/2 shifts on average, O(n) worst case." },
-  { question: "Which data structure provides direct access to elements using an index?", options: ["Stack", "Queue", "Array", "Linked List"], answer: "Array", explanation: "Arrays are the only structure here with O(1) random access via an integer index." },
-  { question: "What is the address formula for A[i] in a one-dimensional array?", options: ["Base + i × Size", "Base + (i − LB) × Size", "Base × i", "Base + Size"], answer: "Base + (i − LB) × Size", explanation: "We subtract the lower bound (LB) to get the offset from the start, then multiply by element size." },
-  { question: "Which searching technique requires the array to be sorted?", options: ["Linear Search", "Sequential Search", "Binary Search", "Hash Search"], answer: "Binary Search", explanation: "Binary search repeatedly halves the search space by comparing the middle element — only valid on sorted data." },
-  { question: "Which array operation is generally the fastest?", options: ["Insertion", "Deletion", "Traversal", "Access"], answer: "Access", explanation: "Access is O(1) — the fastest possible time complexity." },
-  { question: "Which of the following is NOT a disadvantage of arrays?", options: ["Fixed Size", "Costly Insertion", "Random Access", "Costly Deletion"], answer: "Random Access", explanation: "Random access in O(1) is an advantage of arrays, not a disadvantage." },
-  { question: "What is the space complexity of an array containing n elements?", options: ["O(1)", "O(log n)", "O(n)", "O(n²)"], answer: "O(n)", explanation: "An array of n elements occupies memory proportional to n." },
-];
+  ["What is the time complexity of accessing the i-th element of an array?", ["O(1)", "O(log n)", "O(n)", "O(n²)"], "O(1)", "Direct index calculation gives O(1) constant time."],
+  ["Arrays store elements in which type of memory locations?", ["Random Memory", "Contiguous Memory", "Virtual Memory", "Fragmented Memory"], "Contiguous Memory", "Contiguous allocation enables O(1) random access."],
+  ["Worst-case time complexity of inserting at the beginning of an array of size n?", ["O(1)", "O(log n)", "O(n)", "O(n²)"], "O(n)", "All n elements must shift right to make room."],
+  ["Worst-case time complexity of deleting an element from the middle of an array?", ["O(1)", "O(log n)", "O(n)", "O(n²)"], "O(n)", "Elements after the deleted position shift left in O(n)."],
+  ["Which data structure provides direct access to elements using an index?", ["Stack", "Queue", "Array", "Linked List"], "Array", "Arrays provide direct O(1) index access."],
+  ["What is the address formula for A[i] in a one-dimensional array?", ["Base + i × Size", "Base + (i − LB) × Size", "Base × i", "Base + Size"], "Base + (i − LB) × Size", "Subtract LB then multiply by element size."],
+  ["Which searching technique requires the array to be sorted?", ["Linear Search", "Sequential Search", "Binary Search", "Hash Search"], "Binary Search", "Binary search requires sorted data."],
+  ["Which array operation is generally the fastest?", ["Insertion", "Deletion", "Traversal", "Access"], "Access", "Access is O(1) constant time."],
+  ["Which of the following is NOT a disadvantage of arrays?", ["Fixed Size", "Costly Insertion", "Random Access", "Costly Deletion"], "Random Access", "Random access in O(1) is an advantage."],
+  ["What is the space complexity of an array containing n elements?", ["O(1)", "O(log n)", "O(n)", "O(n²)"], "O(n)", "Memory scales proportionally with n."],
+].map(([question, options, answer, explanation]) => ({ question, options, answer, explanation }));
 
 function Quiz() {
-  const [current, setCurrent]   = useState(0);
-  const [score, setScore]       = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [score, setScore] = useState(0);
   const [selected, setSelected] = useState(null);
-  const [done, setDone]         = useState(false);
+  const [done, setDone] = useState(false);
 
   const q = questions[current];
 
@@ -144,75 +343,104 @@ function Quiz() {
     else setDone(true);
   };
 
-  const restart = () => { setCurrent(0); setScore(0); setSelected(null); setDone(false); };
+  const restart = () => {
+    setCurrent(0);
+    setScore(0);
+    setSelected(null);
+    setDone(false);
+  };
 
   if (done) {
-    const pct   = Math.round((score / questions.length) * 100);
-    const color = pct >= 80 ? "text-green-400" : pct >= 50 ? "text-yellow-400" : "text-red-400";
+    const pct = Math.round((score / questions.length) * 100);
+    const color = pct >= 80 ? "text-emerald-700" : pct >= 50 ? "text-amber-800" : "text-red-700";
     const emoji = pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📖";
     return (
-      <div className="text-center py-4 sm:py-6 lg:py-8">
-        <div className="text-4xl sm:text-5xl lg:text-6xl mb-2 sm:mb-4">{emoji}</div>
-        <h3 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white mb-2">Quiz Complete!</h3>
-        <p className={`text-4xl sm:text-5xl lg:text-6xl font-bold mb-2 ${color}`}>{pct}%</p>
-        <p className="text-slate-400 mb-4 sm:mb-6 lg:mb-8 text-sm sm:text-base lg:text-lg">{score} / {questions.length} correct</p>
+      <div className="text-center py-8 sm:py-10 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div className="text-4xl sm:text-5xl mb-3">{emoji}</div>
+        <SectionMarker>TEST COMPLETE</SectionMarker>
+        <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 mb-2">
+          Quiz Finished!
+        </h3>
+        <p className={`text-5xl sm:text-6xl font-extrabold mb-2 ${color}`}>{pct}%</p>
+        <p className="text-slate-700 mb-6 text-sm font-mono font-semibold">
+          {score} / {questions.length} correct answers
+        </p>
         {pct < 80 && (
-          <p className="text-slate-300 mb-6 text-sm max-w-md mx-auto">
-            Review the sections above and try again — aim for 80%+!
+          <p className="text-slate-700 mb-6 text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium">
+            Review the sections above and retake the quiz — aim for 80%+ to master Arrays!
           </p>
         )}
         <button
+          type="button"
           onClick={restart}
-          className="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black px-8 py-3 rounded-xl font-bold text-lg transition-all"
+          className="cursor-pointer inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-sm active:scale-[0.98] font-mono"
         >
-          Restart Quiz
+          <span>↻ RESTART QUIZ</span>
         </button>
       </div>
     );
   }
 
   return (
-    <div>
-      {/* Progress */}
-      <div className="flex items-center gap-2 sm:gap-4 mb-4 sm:mb-6">
-        <div className="flex-1 bg-slate-800 rounded-full h-2">
+    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+      <div className="flex items-center gap-3 sm:gap-4 mb-5 sm:mb-6">
+        <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
           <div
-            className="bg-cyan-500 h-2 rounded-full transition-all duration-500"
-            style={{ width: `${(current / questions.length) * 100}%` }}
+            className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+            style={{ width: `${((current + 1) / questions.length) * 100}%` }}
           />
         </div>
-        <span className="text-slate-400 text-sm whitespace-nowrap font-mono">{current + 1} / {questions.length}</span>
+        <span className="text-slate-700 text-xs whitespace-nowrap font-mono font-semibold">
+          {current + 1} / {questions.length}
+        </span>
       </div>
 
-      <p className="text-xs text-cyan-400 font-bold mb-2 tracking-widest uppercase">Question {current + 1}</p>
-      <h3 className="text-sm sm:text-base lg:text-lg text-white mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8 font-medium">{q.question}</h3>
+      <p className="text-xs text-blue-700 font-bold mb-2 tracking-wider uppercase font-mono">
+        QUESTION {current + 1}
+      </p>
+      <h3 className="text-base sm:text-lg lg:text-xl text-slate-900 mb-5 leading-relaxed font-bold">
+        {q.question}
+      </h3>
 
-      {/* Options — 2 col on large screens */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3 sm:mb-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
         {q.options.map((opt, i) => {
-          let style = "bg-slate-800 hover:bg-slate-700 border border-transparent text-slate-200";
+          let style = "border-slate-200 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/40";
+          let badgeStyle = "border-slate-300 bg-slate-100 text-slate-700";
+
           if (selected) {
-            if (opt === q.answer)    style = "bg-green-500/20 border border-green-500 text-green-300";
-            else if (opt === selected) style = "bg-red-500/20 border border-red-500 text-red-300";
-            else style = "bg-slate-800 border border-transparent text-slate-500 opacity-50";
+            if (opt === q.answer) {
+              style = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-500 font-semibold";
+              badgeStyle = "border-emerald-400 bg-emerald-100 text-emerald-900";
+            } else if (opt === selected) {
+              style = "border-red-400 bg-red-50 text-red-950 ring-1 ring-red-300 font-semibold";
+              badgeStyle = "border-red-300 bg-red-100 text-red-900";
+            } else {
+              style = "border-slate-200 bg-slate-50 text-slate-500 opacity-60";
+              badgeStyle = "border-slate-200 bg-transparent text-slate-400";
+            }
           }
+
           return (
             <button
               key={i}
+              type="button"
               onClick={() => choose(opt)}
-              className={`p-2.5 sm:p-3 lg:p-4 rounded-lg sm:rounded-xl text-left transition-all text-[11px] sm:text-xs lg:text-sm font-medium min-h-[52px] sm:min-h-[58px] ${style} ${!selected ? "cursor-pointer" : "cursor-default"}`}
+              disabled={!!selected}
+              className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 text-xs sm:text-sm font-medium min-h-[50px] ${style} ${!selected ? "cursor-pointer" : "cursor-default"}`}
             >
-              <span className="text-slate-500 mr-3 font-mono">{String.fromCharCode(65 + i)}.</span>
-              {opt}
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold font-mono transition-colors ${badgeStyle}`}>
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="flex-1 leading-relaxed">{opt}</span>
             </button>
           );
         })}
       </div>
 
       {selected && (
-        <div className="bg-slate-950 border border-slate-700 rounded-lg sm:rounded-xl p-3 sm:p-4 mb-3 sm:mb-5">
-          <p className="text-xs sm:text-sm text-slate-300 leading-5 sm:leading-6">
-            <span className={`font-bold mr-2 ${selected === q.answer ? "text-green-400" : "text-red-400"}`}>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-5 font-mono text-xs leading-relaxed">
+          <p className="text-slate-800">
+            <span className={`font-bold mr-2 ${selected === q.answer ? "text-emerald-700" : "text-red-700"}`}>
               {selected === q.answer ? "✓ Correct!" : "✗ Incorrect."}
             </span>
             {q.explanation}
@@ -221,44 +449,138 @@ function Quiz() {
       )}
 
       {selected && (
-        <button
-          onClick={next}
-          className="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black px-6 py-2.5 rounded-xl font-bold transition-all"
-        >
-          {current + 1 < questions.length ? "Next Question →" : "See Results"}
-        </button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={next}
+            className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-sm active:scale-[0.98] font-mono"
+          >
+            <span>{current + 1 < questions.length ? "Next Question →" : "See Results"}</span>
+          </button>
+        </div>
       )}
     </div>
   );
 }
 
-/* ═══════════════════════════════════════════════════════════
-   MAIN PAGE
-═══════════════════════════════════════════════════════════ */
+/* ── CONSTANTS FOR SECTIONS ── */
+
+const JUMP_LINKS = [
+  ["Definition", "#definition"],
+  ["Visualizers", "#visualizers"],
+  ["Characteristics", "#characteristics"],
+  ["Pros & Cons", "#adv-disadv"],
+  ["Types", "#types"],
+  ["1D Memory", "#1d"],
+  ["Row vs Col", "#row-col"],
+  ["2D Formulas", "#2d-row"],
+  ["3D Formulas", "#3d-row"],
+  ["4D Formulas", "#4d"],
+  ["Sparse Matrix", "#sparse"],
+  ["Complexity", "#operations"],
+  ["Code", "#code"],
+  ["Quiz", "#quiz"],
+  ["Algorithms", "#algorithms"],
+  ["Interview", "#interview"],
+  ["LeetCode", "#leetcode"],
+];
+
+const TYPES_DATA = [
+  ["1D Array", "int arr[10]", "Single linear sequence of elements indexed from 0 to N-1."],
+  ["2D Array", "int mat[3][4]", "Matrix representation arranged in rows and columns."],
+  ["3D Array", "int cube[2][3][4]", "Multi-dimensional volume composed of layers, rows, and cols."],
+  ["Dynamic Array", "vector<int> v", "Auto-resizing contiguous container with amortized O(1) push."],
+];
+
+const OPERATIONS_DATA = [
+  ["Traversal", "O(n)", "Visit every array element sequentially."],
+  ["Access", "O(1)", "Direct index arithmetic: BA + i × size."],
+  ["Search (Linear)", "O(n)", "Scan elements one by one until target is found."],
+  ["Search (Binary)", "O(log n)", "Repeatedly halving search space; requires sorted array."],
+  ["Insertion", "O(n)", "Shift subsequent elements to make room."],
+  ["Deletion", "O(n)", "Shift subsequent elements to fill vacant position."],
+];
+
+const ALGORITHMS_DATA = [
+  ["Prefix Sum", "Calculate range sum queries in O(1) after O(n) precomputation."],
+  ["Sliding Window", "Find optimal subarrays with fixed or dynamically expanding windows."],
+  ["Two Pointer", "Solve sorted pair, triplet, or partition problems in linear time."],
+  ["Kadane's Algorithm", "Find the maximum subarray sum in a single O(n) pass."],
+  ["Binary Search", "Find elements or boundary conditions in sorted arrays in O(log n)."],
+  ["Dutch National Flag", "Partition three classes of elements (0s, 1s, 2s) in O(n) one-pass."],
+  ["Moore's Voting", "Find majority element (> n/2 occurrences) in O(n) time and O(1) space."],
+  ["Hashing Frequency", "Count frequencies, detect duplicates, and evaluate subarray sums."],
+];
+
+const INTERVIEW_DATA = [
+  [1, "Find the Largest Element in an Array", null],
+  [2, "Second Largest Element (one pass)", null],
+  [3, "Reverse an Array In-place", null],
+  [4, "Move All Zeros to End", "move-zeroes"],
+  [5, "Two Sum (HashMap approach)", "two-sum"],
+  [6, "Rotate Array by K Positions (three reversal trick)", "rotate-array"],
+  [7, "Maximum Subarray — Kadane's Algorithm", "maximum-subarray"],
+  [8, "Find Majority Element — Moore's Voting", "majority-element"],
+  [9, "Best Time to Buy and Sell Stock", "best-time-to-buy-and-sell-stock"],
+  [10, "Trapping Rain Water (two pointer / prefix max)", "trapping-rain-water"],
+];
+
+const LEETCODE_DATA = [
+  [1, "Two Sum", "Easy", "Hashing", "two-sum"],
+  [121, "Best Time to Buy & Sell Stock", "Easy", "Sliding Window", "best-time-to-buy-and-sell-stock"],
+  [53, "Maximum Subarray (Kadane's)", "Medium", "DP / Greedy", "maximum-subarray"],
+  [189, "Rotate Array", "Medium", "Two Pointer", "rotate-array"],
+  [238, "Product of Array Except Self", "Medium", "Prefix Product", "product-of-array-except-self"],
+  [75, "Sort Colors (Dutch National Flag)", "Medium", "Two Pointer", "sort-colors"],
+  [42, "Trapping Rain Water", "Hard", "Two Pointer", "trapping-rain-water"],
+  [41, "First Missing Positive", "Hard", "Hashing", "first-missing-positive"],
+];
+
+const REVISION_DATA = [
+  "Array = Contiguous Memory locations in RAM",
+  "Access = O(1) constant time via index arithmetic",
+  "Traversal = O(n) linear scan",
+  "Insertion/Deletion = O(n) due to element shifting",
+  "Linear Search = O(n) (valid on unsorted arrays)",
+  "Binary Search = O(log n) (requires sorted array)",
+  "Row Major multiplies row offset by n2 (columns)",
+  "Column Major multiplies column offset by n1 (rows)",
+  "Sparse: zeros > 2/3 of total elements",
+  "Kadane, Sliding Window, Two Pointer, Prefix Sum are core paradigms",
+  "Triplet array stores (nz + 1) × 3 integers",
+  "Dynamic arrays double capacity on overflow — amortized O(1) append",
+];
+
+/* ── MAIN ARRAYS PAGE COMPONENT (LIGHT / WHITE THEME) ── */
+
 function Arrays() {
-  
+  const navigate = useNavigate();
+
   return (
-    <div className="bg-slate-950 min-h-screen text-white">
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative">
       <Navbar />
 
-      <div className={`${WRAP} py-6 sm:py-8 lg:py-12 xl:py-14`}>
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+        {/* ── HERO / HEADER AREA ── */}
+        <header className="w-full pb-10 sm:pb-12 border-b border-slate-200">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <SectionMarker>DATA STRUCTURES · LINEAR</SectionMarker>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-800">
+              TOPIC · 01
+            </span>
+          </div>
 
-        {/* ── HERO ── */}
-        <div className="mb-6 sm:mb-8 lg:mb-12 border-b border-slate-800 pb-6 sm:pb-8 lg:pb-12">
-          <p className="text-cyan-500 text-[10px] sm:text-xs font-bold tracking-widest uppercase mb-2 sm:mb-3 font-mono">
-            Data Structures · Linear
-          </p>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white mb-3 sm:mb-4 lg:mb-5 leading-tight">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight mb-4">
             Arrays
           </h1>
-          <p className="text-sm sm:text-base lg:text-lg text-slate-400 leading-6 sm:leading-7 lg:leading-8 max-w-3xl mb-5 sm:mb-6 lg:mb-8">
+
+          <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed max-w-4xl mb-6">
             Arrays are linear data structures that store multiple elements of the same data type in{" "}
-            <span className="text-cyan-400 font-semibold">contiguous memory locations</span>,
+            <span className="text-blue-700 font-bold">contiguous memory locations</span>,
             enabling O(1) direct access by index.
           </p>
 
-          {/* Quick complexity chips */}
-          <div className="flex flex-wrap gap-2 sm:gap-3">
+          <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-8">
             {[
               ["Access", "O(1)", "cyan"],
               ["Search (Linear)", "O(n)", "yellow"],
@@ -266,65 +588,107 @@ function Arrays() {
               ["Insert / Delete", "O(n)", "red"],
               ["Space", "O(n)", "cyan"],
             ].map(([op, tc, c]) => (
-              <div key={op} className="bg-slate-900 border border-slate-700 rounded-lg sm:rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2">
-                <span className="text-slate-400 text-xs">{op}</span>
+              <div
+                key={op}
+                className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs"
+              >
+                <span className="text-slate-800 text-xs font-semibold">{op}</span>
                 <Badge color={c}>{tc}</Badge>
               </div>
             ))}
           </div>
-        </div>
+
+          {/* JUMP TO NAVIGATION (NATURALLY WRAPPING, NO HORIZONTAL SCROLLBAR) */}
+          <div className="pt-6 border-t border-slate-200">
+            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3">
+              JUMP TO:
+            </div>
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {JUMP_LINKS.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800 hover:text-slate-950 transition-colors text-xs font-mono font-semibold shadow-2xs"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </header>
 
         {/* ── DEFINITION ── */}
         <Section id="definition">
-          <SectionTitle>Definition</SectionTitle>
-          <p className="text-xs sm:text-sm lg:text-base text-slate-300 leading-5 sm:leading-6 lg:leading-8">
+          <SectionTitle marker="FOUNDATION">Definition</SectionTitle>
+          <p className="text-sm sm:text-base lg:text-lg text-slate-800 leading-relaxed max-w-5xl">
             An array is a collection of elements stored at contiguous memory locations. Each element can be
             accessed directly using its index, making it one of the most fundamental and efficient data
             structures in computer science.
           </p>
         </Section>
 
-        {/* ── VISUALIZERS ── */}
-        <div className="mb-0">
-          <ArrayVisualizer />
-        </div>
-
-        <div className="mt-0 mb-4 sm:mb-6 lg:mb-8">
-          <TraversalVisualizer />
-        </div>
+        {/* ── INTERACTIVE VISUALIZERS ── */}
+        <Section id="visualizers">
+          <SectionTitle marker="INTERACTIVE SIMULATORS">Interactive Array Visualizers</SectionTitle>
+          <div className="space-y-6 w-full">
+            <ArrayVisualizer />
+            <TraversalVisualizer />
+          </div>
+        </Section>
 
         {/* ── CHARACTERISTICS ── */}
         <Section id="characteristics">
-          <SectionTitle>Characteristics</SectionTitle>
-          <BulletList items={[
-            "Fixed Size — size is determined at declaration time",
-            "Homogeneous — all elements must be the same data type",
-            "Contiguous Memory Allocation — elements stored back-to-back",
-            "Random Access Using Index — O(1) access time",
-            "Efficient Traversal — excellent cache performance (spatial locality)",
-          ]} />
+          <SectionTitle marker="CORE PROPERTIES">Characteristics</SectionTitle>
+          <div className="max-w-4xl">
+            <BulletList
+              items={[
+                "Fixed Size — size is determined at declaration time (in static arrays)",
+                "Homogeneous — all elements must be of the same data type",
+                "Contiguous Memory Allocation — elements are stored back-to-back in RAM",
+                "Random Access Using Index — direct address arithmetic yields O(1) access time",
+                "Efficient Traversal — excellent CPU cache performance due to spatial locality",
+              ]}
+            />
+          </div>
         </Section>
 
         {/* ── ADVANTAGES & DISADVANTAGES ── */}
         <Section id="adv-disadv">
-          <SectionTitle>Advantages &amp; Disadvantages</SectionTitle>
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5">
-            <div className="bg-green-500/8 border border-green-600/50 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 lg:p-6">
-              <h3 className="text-lg font-bold text-green-400 mb-4">✅ Advantages</h3>
-              <ul className="space-y-2">
-                {["Fast Access — O(1)", "Easy Traversal", "Memory Efficient (no pointer overhead)", "Good Cache Performance (spatial locality)"].map(t => (
-                  <li key={t} className="flex items-start gap-2 text-slate-300 text-sm">
-                    <span className="text-green-400 mt-0.5 shrink-0">▸</span>{t}
+          <SectionTitle marker="TRADE-OFF ANALYSIS">Advantages &amp; Disadvantages</SectionTitle>
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6">
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/50 p-5 sm:p-6 shadow-2xs">
+              <h3 className="text-base sm:text-lg font-bold text-emerald-950 mb-4 flex items-center gap-2 font-mono">
+                <span className="text-emerald-700">✓</span> Advantages
+              </h3>
+              <ul className="space-y-3">
+                {[
+                  "Fast Access — O(1) constant time random access via index",
+                  "Easy Traversal — simple loops iterate through contiguous memory",
+                  "Memory Efficient — stores raw data without extra pointer overhead",
+                  "Excellent Cache Locality — contiguous storage optimizes CPU prefetching",
+                ].map((t) => (
+                  <li key={t} className="flex items-start gap-2.5 text-slate-800 text-xs sm:text-sm font-medium">
+                    <span className="text-emerald-700 font-bold mt-0.5 shrink-0">▸</span>
+                    {t}
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="bg-red-500/8 border border-red-600/50 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 lg:p-6">
-              <h3 className="text-lg font-bold text-red-400 mb-4">❌ Disadvantages</h3>
-              <ul className="space-y-2">
-                {["Fixed Size (static arrays)", "Costly Insertion — O(n) shifting", "Costly Deletion — O(n) shifting", "Memory Wastage if under-utilized"].map(t => (
-                  <li key={t} className="flex items-start gap-2 text-slate-300 text-sm">
-                    <span className="text-red-400 mt-0.5 shrink-0">▸</span>{t}
+
+            <div className="rounded-xl border border-red-300 bg-red-50/50 p-5 sm:p-6 shadow-2xs">
+              <h3 className="text-base sm:text-lg font-bold text-red-950 mb-4 flex items-center gap-2 font-mono">
+                <span className="text-red-700">✗</span> Disadvantages
+              </h3>
+              <ul className="space-y-3">
+                {[
+                  "Fixed Capacity — static arrays cannot dynamically resize on overflow",
+                  "Costly Insertion — O(n) element shifting required to create space",
+                  "Costly Deletion — O(n) element shifting required to close the gap",
+                  "Potential Memory Wastage — allocated memory remains unused if array is sparse",
+                ].map((t) => (
+                  <li key={t} className="flex items-start gap-2.5 text-slate-800 text-xs sm:text-sm font-medium">
+                    <span className="text-red-700 font-bold mt-0.5 shrink-0">▸</span>
+                    {t}
                   </li>
                 ))}
               </ul>
@@ -332,309 +696,306 @@ function Arrays() {
           </div>
         </Section>
 
-        {/* ── TYPES ── */}
+        {/* ── TYPES OF ARRAYS ── */}
         <Section id="types">
-          <SectionTitle>Types of Arrays</SectionTitle>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-            {[
-              { type: "1D Array",        eg: "int arr[10]",           desc: "Single row of elements" },
-              { type: "2D Array",        eg: "int mat[3][4]",         desc: "Matrix of rows × cols" },
-              { type: "3D Array",        eg: "int cube[2][3][4]",     desc: "Layers × rows × cols" },
-              { type: "Dynamic Array",   eg: "vector<int> v",         desc: "Resizable, amortized O(1) push" },
-            ].map(({ type, eg, desc }) => (
-              <div key={type} className="bg-slate-800/60 border border-slate-700/50 rounded-xl sm:rounded-2xl p-3 sm:p-5">
-                <p className="text-white font-bold mb-1">{type}</p>
-                <p className="font-mono text-cyan-400 text-xs mb-2">{eg}</p>
-                <p className="text-slate-400 text-xs leading-5">{desc}</p>
-              </div>
+          <SectionTitle marker="CLASSIFICATION">Types of Arrays</SectionTitle>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {TYPES_DATA.map(([type, eg, desc]) => (
+              <EditorialCard key={type}>
+                <p className="text-slate-900 font-bold text-sm sm:text-base mb-1">{type}</p>
+                <p className="font-mono text-blue-700 font-bold text-xs mb-2.5">{eg}</p>
+                <p className="text-slate-700 text-xs font-medium leading-relaxed">{desc}</p>
+              </EditorialCard>
             ))}
           </div>
         </Section>
 
         {/* ── 1D ADDRESS CALCULATION ── */}
         <Section id="1d">
-          <SectionTitle>1D Array — Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            To find the memory address of any element, we use the formula below.
-            Each element occupies <code className="text-cyan-400 bg-slate-800 px-1.5 py-0.5 rounded">w</code> bytes,
-            and elements are stored consecutively from the base address.
+          <SectionTitle marker="MEMORY LAYOUT">1D Array — Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-6 leading-relaxed max-w-4xl">
+            To locate the physical memory address of any element, direct address arithmetic is used.
+            Each element occupies <code className="text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded text-xs font-mono font-semibold">w</code> bytes,
+            and elements are stored consecutively starting from the base address.
           </p>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Important Terms</CardTitle>
-              <div className="space-y-2">
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-6">
+            <EditorialCard>
+              <CardTitle>Important Variables</CardTitle>
+              <div className="space-y-3">
                 {[
-                  ["BA", "Base Address (address of first element)"],
-                  ["i",  "Index of the target element"],
-                  ["LB", "Lower Bound (0 in C/C++/Java)"],
-                  ["w",  "Size of one element in bytes"],
+                  ["BA", "Base Address (memory address of first element)"],
+                  ["i", "Index of the target element"],
+                  ["LB", "Lower Bound (typically 0 in C/C++/Java)"],
+                  ["w", "Size of one element in bytes (e.g. 4 for 32-bit int)"],
                 ].map(([k, v]) => (
-                  <div key={k} className="flex items-start gap-3 text-sm">
-                    <code className="text-cyan-400 font-bold w-8 shrink-0">{k}</code>
-                    <span className="text-slate-300">— {v}</span>
+                  <div key={k} className="flex items-start gap-3 text-xs sm:text-sm">
+                    <code className="text-blue-700 font-bold w-8 shrink-0 font-mono">{k}</code>
+                    <span className="text-slate-700 font-medium">— {v}</span>
                   </div>
                 ))}
               </div>
-            </Card>
+            </EditorialCard>
 
-            <Card>
-              <CardTitle>Formula</CardTitle>
-              <Formula>LOC(A[i]) = BA + (i − LB) × w</Formula>
-              <div className="mt-4">
-                <p className="text-xs text-slate-500 mb-2">Example: A[0...9], BA=1000, LB=0, w=4 → Find A[5]</p>
-                <CodeBlock className="text-green-400 text-xs">
-{`LOC(A[5]) = 1000 + (5 − 0) × 4
-          = 1000 + 20
-          = 1020`}
-                </CodeBlock>
-              </div>
-            </Card>
+            <FormulaCard
+              title="Formula"
+              formula="LOC(A[i]) = BA + (i − LB) × w"
+              example="Example: A[0...9], BA = 1000, LB = 0, w = 4 bytes → Find LOC(A[5])"
+              calc="LOC(A[5]) = 1000 + (5 − 0) × 4 = 1000 + 20 = 1020"
+            />
           </div>
         </Section>
 
-        {/* ── ROW vs COLUMN MAJOR ── */}
+        {/* ── ROW vs COLUMN MAJOR ORDER ── */}
         <Section id="row-col">
-          <SectionTitle>Row Major vs Column Major Order</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-4 sm:mb-6 leading-5 sm:leading-6 lg:leading-8">
-            A 2D array is stored in memory as a flat linear sequence. The storage order determines which formula we use.
+          <SectionTitle marker="STORAGE ORDERS">Row Major vs Column Major Order</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-6 leading-relaxed max-w-4xl">
+            A 2D array is stored in physical memory as a single continuous 1D block. The storage order determines whether rows or columns are placed sequentially in RAM.
           </p>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5">
-            {/* Row Major */}
-            <div className="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-6">
-              <h3 className="text-lg font-bold text-cyan-300 mb-1">Row Major</h3>
-              <p className="text-slate-400 text-xs mb-4 leading-5">Stored row by row — entire first row, then second row, etc.</p>
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6">
+            <EditorialCard>
+              <h3 className="text-base sm:text-lg font-bold text-blue-700 mb-1 font-mono">
+                Row Major Order
+              </h3>
+              <p className="text-slate-700 text-xs mb-4 leading-relaxed font-medium">
+                Stored row by row — all elements of Row 0, followed by Row 1, Row 2, etc.
+              </p>
               <div className="grid grid-cols-3 gap-1.5 w-fit mb-4">
-                {[1,2,3,4,5,6,7,8,9].map((n) => (
-                  <div key={n} className="bg-cyan-600/80 text-black w-9 h-9 flex items-center justify-center rounded-lg font-bold text-sm">{n}</div>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                  <div
+                    key={n}
+                    className="bg-blue-50 border border-blue-300 text-blue-700 w-9 h-9 flex items-center justify-center rounded-lg font-bold text-xs font-mono"
+                  >
+                    {n}
+                  </div>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-1 text-yellow-300 font-bold text-xs font-mono">
-                {[1,2,3,4,5,6,7,8,9].map((n, i) => <span key={n}>{n}{i < 8 ? "→" : ""} </span>)}
+              <div className="flex flex-wrap gap-1 text-amber-800 font-bold text-xs font-mono">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n, i) => (
+                  <span key={n}>{n}{i < 8 ? " →" : ""}{" "}</span>
+                ))}
               </div>
-              <p className="text-slate-500 text-xs mt-3">Used in: C, C++, Java, Python</p>
-            </div>
+              <p className="text-slate-600 text-xs mt-3 font-mono font-semibold">Languages: C, C++, Java, Python</p>
+            </EditorialCard>
 
-            {/* Column Major */}
-            <div className="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-6">
-              <h3 className="text-lg font-bold text-cyan-300 mb-1">Column Major</h3>
-              <p className="text-slate-400 text-xs mb-4 leading-5">Stored column by column — entire first column, then second, etc.</p>
+            <EditorialCard>
+              <h3 className="text-base sm:text-lg font-bold text-purple-700 mb-1 font-mono">
+                Column Major Order
+              </h3>
+              <p className="text-slate-700 text-xs mb-4 leading-relaxed font-medium">
+                Stored column by column — all elements of Column 0, followed by Column 1, etc.
+              </p>
               <div className="grid grid-cols-3 gap-1.5 w-fit mb-4">
-                {[1,2,3,4,5,6,7,8,9].map((n) => (
-                  <div key={n} className="bg-purple-600/80 text-white w-9 h-9 flex items-center justify-center rounded-lg font-bold text-sm">{n}</div>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                  <div
+                    key={n}
+                    className="bg-purple-50 border border-purple-300 text-purple-800 w-9 h-9 flex items-center justify-center rounded-lg font-bold text-xs font-mono"
+                  >
+                    {n}
+                  </div>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-1 text-yellow-300 font-bold text-xs font-mono">
-                {[1,4,7,2,5,8,3,6,9].map((n, i) => <span key={i}>{n}{i < 8 ? "→" : ""} </span>)}
+              <div className="flex flex-wrap gap-1 text-amber-800 font-bold text-xs font-mono">
+                {[1, 4, 7, 2, 5, 8, 3, 6, 9].map((n, i) => (
+                  <span key={i}>{n}{i < 8 ? " →" : ""}{" "}</span>
+                ))}
               </div>
-              <p className="text-slate-500 text-xs mt-3">Used in: FORTRAN, MATLAB</p>
-            </div>
+              <p className="text-slate-600 text-xs mt-3 font-mono font-semibold">Languages: FORTRAN, MATLAB</p>
+            </EditorialCard>
           </div>
         </Section>
 
         {/* ── 2D ROW MAJOR ── */}
         <Section id="2d-row">
-          <SectionTitle>2D Array — Row Major Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            In Row Major, the number of columns <span className="text-cyan-400 font-bold">n2</span> is used
-            because we skip entire rows to reach the correct row.
+          <SectionTitle marker="2D MATRICES">2D Array — Row Major Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            In Row Major order, the number of columns <span className="text-blue-700 font-bold font-mono">n2</span> is used as the stride multiplier because to advance by one row, you skip all columns in that row.
           </p>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Array Notation</CardTitle>
-              <CodeBlock className="text-yellow-300 mb-3">A[L1:U1 , L2:U2]</CodeBlock>
-              <div className="space-y-1 text-sm text-slate-300">
-                <p><span className="text-cyan-400 font-bold">n1</span> = U1 − L1 + 1 &nbsp;(Rows)</p>
-                <p><span className="text-cyan-400 font-bold">n2</span> = U2 − L2 + 1 &nbsp;(Columns)</p>
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-5">
+            <EditorialCard>
+              <CardTitle>Array Bounds</CardTitle>
+              <div className="font-mono text-amber-800 font-bold mb-3 text-sm">A[L1:U1 , L2:U2]</div>
+              <div className="space-y-2 text-xs sm:text-sm text-slate-800 font-mono font-medium">
+                <p><span className="text-blue-700 font-bold">n1</span> = U1 − L1 + 1 &nbsp;(Total Rows)</p>
+                <p><span className="text-blue-700 font-bold">n2</span> = U2 − L2 + 1 &nbsp;(Total Columns)</p>
               </div>
-            </Card>
-            <Card>
-              <CardTitle>Formula</CardTitle>
-              <Formula>LOC(A[i,j]) = BA + w × [ (i − L1) × n2 + (j − L2) ]</Formula>
-            </Card>
+            </EditorialCard>
+
+            <FormulaCard
+              title="Formula"
+              formula="LOC(A[i,j]) = BA + w × [ (i − L1) × n2 + (j − L2) ]"
+            />
           </div>
 
           <NoteBox>
-            <p className="text-yellow-300 font-semibold text-sm">📝 If lower bounds not given, assume L1 = 0, L2 = 0</p>
+            <p className="text-amber-950 font-bold text-xs sm:text-sm font-mono">
+              📝 Convention Note: If lower bounds are not explicitly given, assume standard zero-indexing: L1 = 0, L2 = 0.
+            </p>
           </NoteBox>
 
-          <Card>
-            <CardTitle>Example — A[1:3, 1:4], BA=1000, w=2 → Find A[2,3]</CardTitle>
-            <CodeBlock className="text-green-400">
-{`n1 = 3−1+1 = 3   |   n2 = 4−1+1 = 4
+          <FormulaCard
+            title="Example — A[1:3, 1:4], BA = 1000, w = 2 bytes → Find LOC(A[2,3])"
+            calc="n1 = 3 − 1 + 1 = 3 | n2 = 4 − 1 + 1 = 4&#10;LOC(A[2,3]) = 1000 + 2 × [ (2 − 1) × 4 + (3 − 1) ]&#10;            = 1000 + 2 × [ 4 + 2 ] = 1012"
+          />
 
-LOC(A[2,3]) = 1000 + 2 × [ (2−1) × 4 + (3−1) ]
-            = 1000 + 2 × [ 4 + 2 ]
-            = 1000 + 12
-            = 1012`}
-            </CodeBlock>
-          </Card>
-
-          <TipBox>
-            <p className="text-cyan-300 font-bold text-sm mb-1">💡 AKTU / GATE Tip</p>
-            <p className="text-slate-300 text-sm">
-              Row Major uses <strong>n2</strong> (columns) — rows are stored sequentially,
-              so to reach row i you skip i × n2 elements.
-            </p>
-          </TipBox>
+          <div className="mt-5">
+            <TipBox>
+              <p className="text-blue-950 font-bold text-xs sm:text-sm mb-1 font-mono">💡 GATE / University Exam Tip</p>
+              <p className="text-slate-800 text-xs sm:text-sm leading-relaxed font-medium">
+                Row Major multiplies index offset <code className="text-blue-700 font-bold font-mono">(i − L1)</code> by <strong>n2</strong> (columns) because each complete row contains exactly n2 elements.
+              </p>
+            </TipBox>
+          </div>
         </Section>
 
         {/* ── 2D COLUMN MAJOR ── */}
         <Section id="2d-col">
-          <SectionTitle>2D Array — Column Major Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            In Column Major, the number of rows <span className="text-cyan-400 font-bold">n1</span> is used
-            because we skip entire columns to reach the correct column.
+          <SectionTitle marker="2D MATRICES">2D Array — Column Major Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            In Column Major order, the number of rows <span className="text-blue-700 font-bold font-mono">n1</span> is used as the stride multiplier because to advance by one column, you skip all rows in that column.
           </p>
 
           <NoteBox>
-            <p className="text-yellow-300 font-semibold text-sm">📝 If lower bounds not given, assume L1 = 0, L2 = 0</p>
+            <p className="text-amber-950 font-bold text-xs sm:text-sm font-mono">
+              📝 Convention Note: If lower bounds are not given, assume L1 = 0, L2 = 0.
+            </p>
           </NoteBox>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Formula</CardTitle>
-              <Formula>LOC(A[i,j]) = BA + w × [ (j − L2) × n1 + (i − L1) ]</Formula>
-            </Card>
-            <Card>
-              <CardTitle>Example — A[1:3, 1:4], BA=1000, w=2 → Find A[2,3]</CardTitle>
-              <CodeBlock className="text-green-400">
-{`n1 = 3   |   n2 = 4
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-5">
+            <FormulaCard
+              title="Formula"
+              formula="LOC(A[i,j]) = BA + w × [ (j − L2) × n1 + (i − L1) ]"
+            />
 
-LOC(A[2,3]) = 1000 + 2 × [ (3−1) × 3 + (2−1) ]
-            = 1000 + 2 × [ 6 + 1 ]
-            = 1000 + 14
-            = 1014`}
-              </CodeBlock>
-            </Card>
+            <FormulaCard
+              title="Example — A[1:3, 1:4], BA = 1000, w = 2 bytes → Find LOC(A[2,3])"
+              calc="n1 = 3 − 1 + 1 = 3 | n2 = 4 − 1 + 1 = 4&#10;LOC(A[2,3]) = 1000 + 2 × [ (3 − 1) × 3 + (2 − 1) ]&#10;            = 1000 + 2 × [ 6 + 1 ] = 1014"
+            />
           </div>
 
           <TipBox>
-            <p className="text-cyan-300 font-bold text-sm mb-1">💡 AKTU / GATE Tip</p>
-            <p className="text-slate-300 text-sm">
-              Column Major uses <strong>n1</strong> (rows) — columns are stored sequentially,
-              so to reach column j you skip j × n1 elements.
+            <p className="text-blue-950 font-bold text-xs sm:text-sm mb-1 font-mono">💡 GATE / University Exam Tip</p>
+            <p className="text-slate-800 text-xs sm:text-sm leading-relaxed font-medium">
+              Column Major multiplies column offset <code className="text-blue-700 font-bold font-mono">(j − L2)</code> by <strong>n1</strong> (rows) because each full column spans across n1 rows.
             </p>
           </TipBox>
         </Section>
 
         {/* ── 3D ROW MAJOR ── */}
         <Section id="3d-row">
-          <SectionTitle>3D Array — Row Major Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            A 3D array is stored layer → row → column. Think of it as multiple 2D matrices stacked together.
+          <SectionTitle marker="3D TENSORS">3D Array — Row Major Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            A 3D array is conceptually stacked as: Layer → Row → Column. Think of it as a set of 2D matrix sheets stored consecutively.
           </p>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Array Notation</CardTitle>
-              <CodeBlock className="text-yellow-300 mb-3">A[L1:U1 , L2:U2 , L3:U3]</CodeBlock>
-              <div className="space-y-1 text-sm text-slate-300">
-                <p><span className="text-cyan-400 font-bold">n1</span> = U1−L1+1 &nbsp;(Layers)</p>
-                <p><span className="text-cyan-400 font-bold">n2</span> = U2−L2+1 &nbsp;(Rows per layer)</p>
-                <p><span className="text-cyan-400 font-bold">n3</span> = U3−L3+1 &nbsp;(Columns)</p>
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-5">
+            <EditorialCard>
+              <CardTitle>Dimensions Notation</CardTitle>
+              <div className="font-mono text-amber-800 font-bold mb-3 text-sm">A[L1:U1 , L2:U2 , L3:U3]</div>
+              <div className="space-y-1.5 text-xs sm:text-sm text-slate-800 font-mono font-medium">
+                <p><span className="text-blue-700 font-bold">n1</span> = U1 − L1 + 1 &nbsp;(Layers)</p>
+                <p><span className="text-blue-700 font-bold">n2</span> = U2 − L2 + 1 &nbsp;(Rows per layer)</p>
+                <p><span className="text-blue-700 font-bold">n3</span> = U3 − L3 + 1 &nbsp;(Columns per row)</p>
               </div>
-            </Card>
-            <Card>
-              <CardTitle>Formula</CardTitle>
-              <Formula>LOC(A[i,j,k]) = BA + w × [ (i−L1)×n2×n3 + (j−L2)×n3 + (k−L3) ]</Formula>
-            </Card>
+            </EditorialCard>
+
+            <FormulaCard
+              title="Formula"
+              formula="LOC(A[i,j,k]) = BA + w × [ (i−L1)×n2×n3 + (j−L2)×n3 + (k−L3) ]"
+            />
           </div>
 
           <NoteBox>
-            <p className="text-yellow-300 font-semibold text-sm">📝 If lower bounds not given, assume L1 = L2 = L3 = 0</p>
+            <p className="text-amber-950 font-bold text-xs sm:text-sm font-mono">
+              📝 Convention Note: If lower bounds are not given, assume L1 = L2 = L3 = 0.
+            </p>
           </NoteBox>
 
-          <Card>
-            <CardTitle>Example — A[0:1, 0:2, 0:3], BA=1000, w=2 → Find A[1,2,3]</CardTitle>
-            <CodeBlock className="text-green-400">
-{`n1=2   n2=3   n3=4
-
-LOC(A[1,2,3]) = 1000 + 2 × [ (1−0)×3×4 + (2−0)×4 + (3−0) ]
-              = 1000 + 2 × [ 12 + 8 + 3 ]
-              = 1000 + 2 × 23
-              = 1046`}
-            </CodeBlock>
-          </Card>
+          <FormulaCard
+            title="Example — A[0:1, 0:2, 0:3], BA = 1000, w = 2 → Find LOC(A[1,2,3])"
+            calc="n1 = 2, n2 = 3, n3 = 4&#10;LOC(A[1,2,3]) = 1000 + 2 × [ (1−0)×12 + (2−0)×4 + (3−0) ]&#10;              = 1000 + 2 × [ 12 + 8 + 3 ] = 1046"
+          />
         </Section>
 
         {/* ── 3D COLUMN MAJOR ── */}
         <Section id="3d-col">
-          <SectionTitle>3D Array — Column Major Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            In Column Major, traversal order reverses: column → row → layer.
+          <SectionTitle marker="3D TENSORS">3D Array — Column Major Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            In Column Major order, the traversal sequence is inverted: Column → Row → Layer.
           </p>
 
           <NoteBox>
-            <p className="text-yellow-300 font-semibold text-sm">📝 If lower bounds not given, assume L1 = L2 = L3 = 0</p>
+            <p className="text-amber-950 font-bold text-xs sm:text-sm font-mono">
+              📝 Convention Note: If lower bounds are not given, assume L1 = L2 = L3 = 0.
+            </p>
           </NoteBox>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Formula</CardTitle>
-              <Formula>LOC(A[i,j,k]) = BA + w × [ (k−L3)×n1×n2 + (j−L2)×n1 + (i−L1) ]</Formula>
-            </Card>
-            <Card>
-              <CardTitle>Example — A[0:1, 0:2, 0:3], BA=1000, w=2 → Find A[1,2,3]</CardTitle>
-              <CodeBlock className="text-green-400">
-{`n1=2   n2=3   n3=4
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-5">
+            <FormulaCard
+              title="Formula"
+              formula="LOC(A[i,j,k]) = BA + w × [ (k−L3)×n1×n2 + (j−L2)×n1 + (i−L1) ]"
+            />
 
-LOC(A[1,2,3]) = 1000 + 2 × [ (3−0)×2×3 + (2−0)×2 + (1−0) ]
-              = 1000 + 2 × [ 18 + 4 + 1 ]
-              = 1000 + 2 × 23
-              = 1046`}
-              </CodeBlock>
-            </Card>
+            <FormulaCard
+              title="Example — A[0:1, 0:2, 0:3], BA = 1000, w = 2 → Find LOC(A[1,2,3])"
+              calc="n1 = 2, n2 = 3, n3 = 4&#10;LOC(A[1,2,3]) = 1000 + 2 × [ (3−0)×6 + (2−0)×2 + (1−0) ]&#10;              = 1000 + 2 × [ 18 + 4 + 1 ] = 1046"
+            />
           </div>
 
           <TipBox>
-            <p className="text-cyan-300 font-bold text-sm mb-2">💡 3D Column Major — Quick Pattern</p>
-            <div className="space-y-1 text-sm text-slate-300">
-              <p><code className="text-cyan-300">k</code> multiplies <strong>n1 × n2</strong></p>
-              <p><code className="text-cyan-300">j</code> multiplies <strong>n1</strong></p>
-              <p><code className="text-cyan-300">i</code> multiplies <strong>1</strong></p>
+            <p className="text-blue-950 font-bold text-xs sm:text-sm mb-2 font-mono">💡 Quick Mental Multiplier Rule</p>
+            <div className="space-y-1 text-xs sm:text-sm text-slate-800 font-mono font-medium">
+              <p><code className="text-blue-700 font-bold">k</code> multiplies <strong>n1 × n2</strong></p>
+              <p><code className="text-blue-700 font-bold">j</code> multiplies <strong>n1</strong></p>
+              <p><code className="text-blue-700 font-bold">i</code> multiplies <strong>1</strong></p>
             </div>
           </TipBox>
         </Section>
 
         {/* ── 4D ARRAY ── */}
         <Section id="4d">
-          <SectionTitle>4D Array — Address Calculation</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            Represented as <code className="text-yellow-300 bg-slate-800 px-2 py-0.5 rounded text-sm">A[L1:U1, L2:U2, L3:U3, L4:U4]</code>.
-            The pattern extends naturally from 3D.
+          <SectionTitle marker="HIGHER DIMENSIONS">4D Array — Address Calculation</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            Represented as <code className="text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded text-xs font-mono font-bold">A[L1:U1, L2:U2, L3:U3, L4:U4]</code>.
+            The dimensional pattern extends directly from 3D.
           </p>
 
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>4D Row Major Formula</CardTitle>
-              <Formula>LOC(A[i,j,k,l]) = BA + w × [ (i−L1)×n2×n3×n4 + (j−L2)×n3×n4 + (k−L3)×n4 + (l−L4) ]</Formula>
-            </Card>
-            <Card>
-              <CardTitle>4D Column Major Formula</CardTitle>
-              <Formula>LOC(A[i,j,k,l]) = BA + w × [ (l−L4)×n1×n2×n3 + (k−L3)×n1×n2 + (j−L2)×n1 + (i−L1) ]</Formula>
-            </Card>
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-5">
+            <FormulaCard
+              title="4D Row Major Formula"
+              formula="LOC(A[i,j,k,l]) = BA + w × [ (i−L1)×n2×n3×n4 + (j−L2)×n3×n4 + (k−L3)×n4 + (l−L4) ]"
+            />
+
+            <FormulaCard
+              title="4D Column Major Formula"
+              formula="LOC(A[i,j,k,l]) = BA + w × [ (l−L4)×n1×n2×n3 + (k−L3)×n1×n2 + (j−L2)×n1 + (i−L1) ]"
+            />
           </div>
 
           <TipBox>
-            <p className="text-cyan-300 font-bold text-sm mb-3">💡 Quick Memory Trick — Leading Multiplier</p>
-            <div className="grid sm:grid-cols-2 gap-5">
+            <p className="text-blue-950 font-bold text-xs sm:text-sm mb-3 font-mono">💡 Leading Multiplier Trick</p>
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-cyan-300 font-semibold text-xs mb-2 uppercase tracking-wide">Row Major</p>
-                <div className="space-y-1 text-sm text-slate-300 font-mono">
-                  <p>2D → <span className="text-yellow-300">n2</span></p>
-                  <p>3D → <span className="text-yellow-300">n2 × n3</span></p>
-                  <p>4D → <span className="text-yellow-300">n2 × n3 × n4</span></p>
+                <p className="text-blue-700 font-bold text-xs mb-2 uppercase tracking-wide font-mono">
+                  Row Major (forward)
+                </p>
+                <div className="space-y-1 text-xs sm:text-sm text-slate-800 font-mono font-medium">
+                  <p>2D → <span className="text-amber-800 font-bold">n2</span></p>
+                  <p>3D → <span className="text-amber-800 font-bold">n2 × n3</span></p>
+                  <p>4D → <span className="text-amber-800 font-bold">n2 × n3 × n4</span></p>
                 </div>
               </div>
+
               <div>
-                <p className="text-cyan-300 font-semibold text-xs mb-2 uppercase tracking-wide">Column Major (reverse)</p>
-                <div className="space-y-1 text-sm text-slate-300 font-mono">
-                  <p>2D → <span className="text-yellow-300">n1</span></p>
-                  <p>3D → <span className="text-yellow-300">n1 × n2</span></p>
-                  <p>4D → <span className="text-yellow-300">n1 × n2 × n3</span></p>
+                <p className="text-blue-700 font-bold text-xs mb-2 uppercase tracking-wide font-mono">
+                  Column Major (backward)
+                </p>
+                <div className="space-y-1 text-xs sm:text-sm text-slate-800 font-mono font-medium">
+                  <p>2D → <span className="text-amber-800 font-bold">n1</span></p>
+                  <p>3D → <span className="text-amber-800 font-bold">n1 × n2</span></p>
+                  <p>4D → <span className="text-amber-800 font-bold">n1 × n2 × n3</span></p>
                 </div>
               </div>
             </div>
@@ -643,144 +1004,92 @@ LOC(A[1,2,3]) = 1000 + 2 × [ (3−0)×2×3 + (2−0)×2 + (1−0) ]
 
         {/* ── SPARSE MATRIX ── */}
         <Section id="sparse">
-          <SectionTitle>Sparse Matrix</SectionTitle>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-base mb-3 sm:mb-5 leading-5 sm:leading-6 lg:leading-8">
-            A matrix where most elements are zero. Instead of storing all <em>m×n</em> elements,
-            we store only the non-zero ones to save memory and computation time.
+          <SectionTitle marker="SPECIAL MATRICES">Sparse Matrix</SectionTitle>
+          <p className="text-slate-800 text-sm sm:text-base mb-5 leading-relaxed max-w-4xl">
+            A matrix where the vast majority of elements are zero. Instead of allocating memory for all <em>m × n</em> entries,
+            we store only the non-zero elements to dramatically reduce storage and computation overhead.
           </p>
 
           <NoteBox>
-            <p className="text-yellow-400 font-bold mb-1">What is a Sparse Matrix?</p>
-            <p className="text-slate-300 text-sm mb-1">A matrix is considered sparse when most of its elements are zero.</p>
-            <p className="text-yellow-300 font-semibold text-sm">Rule of thumb: zeros &gt; 2/3 of total elements → Sparse Matrix</p>
+            <p className="text-amber-950 font-bold mb-1 text-xs sm:text-sm font-mono">What constitutes a Sparse Matrix?</p>
+            <p className="text-slate-800 text-xs sm:text-sm mb-1 leading-relaxed font-medium">
+              A matrix is mathematically regarded as sparse when non-zero elements make up only a small fraction of the total entries.
+            </p>
+            <p className="text-amber-950 font-bold text-xs sm:text-sm font-mono">
+              Academic rule of thumb: zeroes &gt; 2/3 of total elements → Sparse Matrix.
+            </p>
           </NoteBox>
 
-          {/* Visual matrix + triplet side-by-side */}
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>Example: 5×5 Sparse Matrix</CardTitle>
-              <div className="overflow-x-auto flex justify-center mb-4">
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6 mb-8">
+            <EditorialCard>
+              <CardTitle>5×5 Sparse Matrix Example</CardTitle>
+              <div className="max-w-full overflow-x-auto flex justify-center mb-4 py-2">
                 <table className="border-collapse">
                   <tbody>
-                    {[[3,0,0,5,0],[0,0,2,0,0],[0,4,0,0,0],[0,0,0,7,0],[0,0,1,0,6]].map((row, i) => (
+                    {[
+                      [3, 0, 0, 5, 0],
+                      [0, 0, 2, 0, 0],
+                      [0, 4, 0, 0, 0],
+                      [0, 0, 0, 7, 0],
+                      [0, 0, 1, 0, 6],
+                    ].map((row, i) => (
                       <tr key={i}>
                         {row.map((val, j) => (
                           <td
                             key={j}
-                            className={`w-11 h-11 text-center border text-sm font-mono font-bold ${
+                            className={`w-10 h-10 sm:w-11 sm:h-11 text-center border text-xs sm:text-sm font-mono font-bold ${
                               val !== 0
-                                ? "bg-blue-900/60 text-cyan-300 border-cyan-800"
-                                : "bg-slate-900 text-slate-700 border-slate-700"
+                                ? "bg-blue-50 text-blue-700 border-blue-300 shadow-2xs font-extrabold"
+                                : "bg-slate-50/70 text-slate-600 border-slate-200 font-semibold"
                             }`}
-                          >{val}</td>
+                          >
+                            {val}
+                          </td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="flex justify-center gap-4 text-xs">
-                <span className="text-slate-400">Total: <strong className="text-white">25</strong></span>
-                <span className="text-cyan-400">Non-zero: <strong>7</strong></span>
-                <span className="text-slate-500">Zero: <strong>18</strong> (72% → Sparse ✓)</span>
+
+              <div className="flex justify-center gap-4 text-xs font-mono">
+                <span className="text-slate-700 font-medium">Total: <strong className="text-slate-900">25</strong></span>
+                <span className="text-blue-700 font-bold">Non-zero: <strong>7</strong></span>
+                <span className="text-slate-700 font-medium">Zero: <strong className="text-slate-900">18</strong> (72% → Sparse ✓)</span>
               </div>
-            </Card>
+            </EditorialCard>
 
-            <Card>
-              <CardTitle>Triplet (Array) Representation</CardTitle>
-              <p className="text-slate-400 text-xs mb-3 leading-5">
-                Store only non-zero elements as <span className="text-cyan-400">(row, col, value)</span> triples.
-                First row = matrix dimensions + count.
-              </p>
-              <pre className="bg-slate-950 p-3 sm:p-4 rounded-lg sm:rounded-xl overflow-x-auto text-green-400 text-[10px] sm:text-xs leading-5 sm:leading-6">
-{`int sparse[8][3] = {
-  { 5, 5, 7 }, // 5×5, 7 non-zero
-  { 0, 0, 3 }, // A[0][0] = 3
-  { 0, 3, 5 }, // A[0][3] = 5
-  { 1, 2, 2 }, // A[1][2] = 2
-  { 2, 1, 4 }, // A[2][1] = 4
-  { 3, 3, 7 }, // A[3][3] = 7
-  { 4, 2, 1 }, // A[4][2] = 1
-  { 4, 4, 6 }  // A[4][4] = 6
-};`}
-              </pre>
-            </Card>
+            <div>
+              <EditorialCode
+                title="C — Triplet Array Representation"
+                language="C"
+                code={CODE_TRIPLET_STRUCT}
+              />
+            </div>
           </div>
 
-          {/* C code for sparse — two column */}
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5 mb-3 sm:mb-5">
-            <Card>
-              <CardTitle>C Code — Triplet Array</CardTitle>
-              <pre className="bg-slate-950 p-3 sm:p-4 rounded-lg sm:rounded-xl overflow-x-auto text-green-400 text-[10px] sm:text-xs leading-5 sm:leading-6">
-{`#include <stdio.h>
-int main() {
-  int mat[5][5] = {
-    {3,0,0,5,0},{0,0,2,0,0},
-    {0,4,0,0,0},{0,0,0,7,0},
-    {0,0,1,0,6}
-  };
-  int sparse[25][3], k = 1;
-  sparse[0][0] = 5;
-  sparse[0][1] = 5;
-  for (int i = 0; i < 5; i++)
-    for (int j = 0; j < 5; j++)
-      if (mat[i][j] != 0) {
-        sparse[k][0] = i;
-        sparse[k][1] = j;
-        sparse[k][2] = mat[i][j];
-        k++;
-      }
-  sparse[0][2] = k - 1;
-  for (int i = 0; i < k; i++)
-    printf("%d %d %d\n",
-      sparse[i][0],sparse[i][1],
-      sparse[i][2]);
-  return 0;
-}`}
-              </pre>
-            </Card>
+          {/* EDITORIAL CODE SNIPPETS */}
+          <div className="w-full my-6 border-t border-slate-200 pt-6">
+            <SectionMarker>SOURCE CODE IMPLEMENTATIONS</SectionMarker>
+            <EditorialCode
+              title="C — Triplet Array Generator"
+              language="C"
+              code={CODE_TRIPLET_ARRAY}
+            />
 
-            <Card>
-              <CardTitle>C Code — Linked List Representation</CardTitle>
-              <pre className="bg-slate-950 p-3 sm:p-4 rounded-lg sm:rounded-xl overflow-x-auto text-green-400 text-[10px] sm:text-xs leading-5 sm:leading-6">
-{`struct Node {
-  int row, col, value;
-  struct Node* next;
-};
-
-struct Node* createNode(int r,int c,int v){
-  struct Node* n = malloc(sizeof(*n));
-  n->row=r; n->col=c; n->value=v;
-  n->next=NULL; return n;
-}
-
-// Build list from mat[5][5]:
-struct Node *head=NULL, *tail=NULL;
-for(int i=0;i<5;i++)
-  for(int j=0;j<5;j++)
-    if(mat[i][j]!=0){
-      struct Node* nd=createNode(i,j,mat[i][j]);
-      if(!head) head=tail=nd;
-      else { tail->next=nd; tail=nd; }
-    }`}
-              </pre>
-            </Card>
+            <EditorialCode
+              title="C — Linked List Sparse Representation"
+              language="C"
+              code={CODE_SPARSE_LL}
+            />
           </div>
 
-          {/* LL visual */}
-          <Card>
+          <EditorialCard className="mb-6">
             <CardTitle>Linked List — Visual Chain</CardTitle>
-
-            <div className="w-full overflow-hidden mb-3 sm:mb-4">
-              <div className="flex items-center justify-center gap-[2px] sm:gap-1 lg:gap-2 w-full">
-                <span className="text-cyan-400 text-[7px] sm:text-[9px] lg:text-xs font-bold shrink-0">
-                  HEAD
-                </span>
-
-                <span className="text-slate-600 text-[8px] sm:text-[10px] lg:text-sm shrink-0">
-                  →
-                </span>
-
+            <div className="w-full max-w-full overflow-x-auto py-2">
+              <div className="flex items-center justify-start sm:justify-center gap-2 min-w-max">
+                <span className="text-blue-700 text-xs font-bold shrink-0 font-mono">HEAD</span>
+                <span className="text-slate-400 text-xs shrink-0 font-bold">→</span>
                 {[
                   ["0,0", "3"],
                   ["0,3", "5"],
@@ -788,281 +1097,257 @@ for(int i=0;i<5;i++)
                   ["2,1", "4"],
                   ["...", "..."],
                 ].map(([rc, v], i, arr) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-[2px] sm:gap-1 lg:gap-2 min-w-0"
-                  >
-                    <div
-                      className="
-                        w-[36px] h-[40px]
-                        sm:w-[46px] sm:h-[48px]
-                        lg:w-[64px] lg:h-[58px]
-                        bg-slate-900
-                        border border-slate-600
-                        rounded-md sm:rounded-lg lg:rounded-xl
-                        flex flex-col items-center justify-center
-                        text-center
-                        shrink
-                      "
-                    >
-                      <div className="text-cyan-400 text-[6px] sm:text-[8px] lg:text-xs font-mono whitespace-nowrap">
-                        [{rc}]
-                      </div>
-
-                      <div className="text-green-400 text-[8px] sm:text-[10px] lg:text-sm font-bold font-mono">
-                        {v}
-                      </div>
+                  <div key={i} className="flex items-center gap-2">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl border border-slate-200 bg-white flex flex-col items-center justify-center text-center shadow-2xs">
+                      <div className="text-blue-700 text-[10px] sm:text-xs font-mono font-bold">[{rc}]</div>
+                      <div className="text-emerald-700 text-xs sm:text-sm font-bold font-mono">{v}</div>
                     </div>
-
-                    {i < arr.length - 1 && (
-                      <span className="text-slate-600 text-[8px] sm:text-[10px] lg:text-sm shrink-0">
-                        →
-                      </span>
-                    )}
+                    {i < arr.length - 1 && <span className="text-slate-400 text-xs shrink-0 font-bold">→</span>}
                   </div>
                 ))}
-
-                <span className="text-slate-600 text-[8px] sm:text-[10px] lg:text-sm shrink-0">
-                  →
-                </span>
-
-                <span className="text-slate-400 font-mono text-[6px] sm:text-[8px] lg:text-xs shrink-0">
-                  NULL
-                </span>
+                <span className="text-slate-400 text-xs shrink-0 font-bold">→</span>
+                <span className="text-slate-600 font-mono text-xs shrink-0 font-bold">NULL</span>
               </div>
             </div>
-          </Card>
+          </EditorialCard>
 
-          {/* Comparison table */}
-          <Card>
-            <CardTitle>Array vs Linked List — Comparison</CardTitle>
-            <div className="overflow-x-auto">
+          <EditorialCard className="mb-6">
+            <CardTitle>Array (Triplet) vs Linked List — Trade-off Comparison</CardTitle>
+            <div className="w-full max-w-full overflow-x-auto">
               <table className="w-full min-w-[560px] text-xs sm:text-sm border-collapse">
                 <thead>
-                  <tr className="bg-slate-950">
-                    <th className="text-left p-3 text-cyan-400 border-b border-slate-700">Feature</th>
-                    <th className="text-center p-3 text-yellow-400 border-b border-slate-700">Array (Triplet)</th>
-                    <th className="text-center p-3 text-green-400 border-b border-slate-700">Linked List</th>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th className="text-left p-3 text-slate-900 font-bold font-mono">Feature</th>
+                    <th className="text-center p-3 text-amber-800 font-bold font-mono">Array (Triplet)</th>
+                    <th className="text-center p-3 text-emerald-800 font-bold font-mono">Linked List</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[
-                    ["Memory",     "Fixed — pre-allocated",       "Dynamic — allocated per node"],
-                    ["Insertion",  "O(n) — shifting required",    "O(1) — append to tail"],
-                    ["Deletion",   "O(n) — shifting required",    "O(n) — find the node"],
-                    ["Access",     "O(1) — direct index",         "O(n) — traverse list"],
-                    ["Extra Space","None (data only)",             "Pointer per node"],
-                    ["Complexity", "Simple to implement",         "Moderate"],
+                    ["Memory", "Fixed — pre-allocated array", "Dynamic — allocated per node"],
+                    ["Insertion", "O(n) — element shifting required", "O(1) — append to tail"],
+                    ["Deletion", "O(n) — element shifting required", "O(n) — search and unlink node"],
+                    ["Access", "O(1) — direct array index", "O(n) — sequential traversal"],
+                    ["Extra Space", "None (data values only)", "Pointer overhead per node"],
+                    ["Implementation", "Simple and cache-friendly", "Moderate (pointer management)"],
                   ].map(([f, a, l], i) => (
-                    <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-700/20 transition-colors">
-                      <td className="p-3 text-slate-300 font-semibold">{f}</td>
-                      <td className="p-3 text-center text-yellow-300 text-xs">{a}</td>
-                      <td className="p-3 text-center text-green-400 text-xs">{l}</td>
+                    <tr key={i} className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
+                      <td className="p-3 text-slate-900 font-semibold">{f}</td>
+                      <td className="p-3 text-center text-amber-800 font-bold text-xs font-mono">{a}</td>
+                      <td className="p-3 text-center text-emerald-800 font-bold text-xs font-mono">{l}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </Card>
+          </EditorialCard>
 
           <TipBox>
-            <p className="text-cyan-300 font-bold text-sm mb-2">💡 AKTU / GATE Tip — Sparse Matrix</p>
+            <p className="text-blue-950 font-bold text-xs sm:text-sm mb-2 font-mono">💡 Academic Revision Points — Sparse Matrix</p>
             <ul className="space-y-1.5">
               {[
-                "Sparse when zeros > 2/3 of total elements",
-                "Triplet array uses exactly (nz + 1) × 3 integers",
-                "Linked list uses nz nodes with 4 fields each (row, col, val, next)",
-                "Array is better for static data; linked list for frequent insert/delete",
+                "Sparse when zeros > 2/3 of total elements.",
+                "Triplet array uses exactly (nz + 1) × 3 integers where row 0 stores matrix metadata (rows, cols, nz).",
+                "Linked list uses nz nodes with 4 fields each (row, col, val, next).",
+                "Array triplet is ideal for static arithmetic; linked list is superior for frequent insertions/deletions.",
               ].map((t, i) => (
-                <li key={i} className="flex items-start gap-2 text-slate-300 text-sm">
-                  <span className="text-cyan-400 shrink-0 mt-0.5">▸</span>{t}
+                <li key={i} className="flex items-start gap-2 text-slate-800 text-xs sm:text-sm font-medium">
+                  <span className="text-blue-700 font-bold shrink-0 mt-0.5">▸</span>
+                  {t}
                 </li>
               ))}
             </ul>
           </TipBox>
         </Section>
 
-        {/* ── BASIC OPERATIONS ── */}
+        {/* ── BASIC OPERATIONS COMPLEXITY ── */}
         <Section id="operations">
-          <SectionTitle>Basic Operations — Complexity</SectionTitle>
+          <SectionTitle marker="TIME COMPLEXITIES">Basic Operations — Complexity</SectionTitle>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { op: "Traversal",       tc: "O(n)",      desc: "Visit every element once" },
-              { op: "Access",          tc: "O(1)",      desc: "Direct index-based read/write" },
-              { op: "Search (Linear)", tc: "O(n)",      desc: "Scan each element sequentially" },
-              { op: "Search (Binary)", tc: "O(log n)",  desc: "Requires sorted array" },
-              { op: "Insertion",       tc: "O(n)",      desc: "Shift elements to make room" },
-              { op: "Deletion",        tc: "O(n)",      desc: "Shift elements to fill gap" },
-            ].map(({ op, tc, desc }) => (
-              <div key={op} className="bg-slate-800/60 border border-slate-700/50 rounded-xl sm:rounded-2xl p-3 sm:p-5">
-                <div className="flex justify-between items-start mb-2">
-                  <h4 className="text-white font-bold text-sm">{op}</h4>
-                  <span className="text-cyan-400 font-mono text-xs bg-slate-900 border border-slate-700 px-2 py-0.5 rounded">{tc}</span>
+            {OPERATIONS_DATA.map(([op, tc, desc]) => (
+              <EditorialCard key={op}>
+                <div className="flex justify-between items-center mb-2">
+                  <h4 className="text-slate-900 font-bold text-sm sm:text-base">{op}</h4>
+                  <span className="text-blue-700 font-mono font-bold text-xs bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
+                    {tc}
+                  </span>
                 </div>
-                <p className="text-slate-400 text-xs leading-5">{desc}</p>
-              </div>
+                <p className="text-slate-700 text-xs font-medium leading-relaxed">{desc}</p>
+              </EditorialCard>
             ))}
           </div>
         </Section>
 
-        {/* ── TRAVERSAL CODE ── */}
+        {/* ── EDITORIAL CODE SECTION ── */}
         <Section id="code">
-          <SectionTitle>Array Code (C++)</SectionTitle>
-          <div className="grid md:grid-cols-2 gap-3 sm:gap-4 lg:gap-5">
-            <Card>
-              <CardTitle>Traversal &amp; Access</CardTitle>
-              <pre className="bg-slate-950 p-3 sm:p-4 rounded-lg sm:rounded-xl overflow-x-auto text-green-400 text-[10px] sm:text-xs leading-5 sm:leading-6">
-{`#include <iostream>
-using namespace std;
+          <SectionTitle marker="IMPLEMENTATION">Array Code (C++)</SectionTitle>
+          <div className="w-full">
+            <EditorialCode
+              title="C++ — Traversal & Access"
+              language="C++"
+              code={CODE_CPP_TRAVERSAL}
+            />
 
-int main() {
-  int arr[5] = {10, 20, 30, 40, 50};
-
-  // Traversal — O(n)
-  cout << "Elements: ";
-  for (int i = 0; i < 5; i++)
-    cout << arr[i] << " ";
-  cout << endl;
-
-  // Access — O(1)
-  cout << "Index 2: " << arr[2] << endl;
-
-  return 0;
-}`}
-              </pre>
-            </Card>
-            <Card>
-              <CardTitle>Insertion &amp; Deletion</CardTitle>
-              <pre className="bg-slate-950 p-3 sm:p-4 rounded-lg sm:rounded-xl overflow-x-auto text-green-400 text-[10px] sm:text-xs leading-5 sm:leading-6">
-{`// Insert at position pos — O(n)
-void insert(int arr[], int &n,
-            int pos, int val) {
-  for (int i = n; i > pos; i--)
-    arr[i] = arr[i-1];  // shift right
-  arr[pos] = val;
-  n++;
-}
-
-// Delete at position pos — O(n)
-void deleteAt(int arr[], int &n,
-              int pos) {
-  for (int i = pos; i < n-1; i++)
-    arr[i] = arr[i+1];  // shift left
-  n--;
-}`}
-              </pre>
-            </Card>
+            <EditorialCode
+              title="C++ — Insertion & Deletion"
+              language="C++"
+              code={CODE_CPP_INSERT_DELETE}
+            />
           </div>
         </Section>
 
         {/* ── MCQ QUIZ ── */}
         <Section id="quiz">
-          <SectionTitle>Array MCQ Quiz</SectionTitle>
-          <p className="text-slate-400 text-sm mb-6">
-            Test your understanding — {questions.length} questions covering access, formulas, and complexity.
+          <SectionTitle marker="KNOWLEDGE CHECK">Array MCQ Quiz</SectionTitle>
+          <p className="text-slate-700 text-sm mb-6 leading-relaxed font-medium">
+            Test your understanding — {questions.length} questions covering access complexities, address calculation formulas, and algorithmic trade-offs.
           </p>
           <Quiz />
         </Section>
 
-        {/* ── ALGORITHMS ── */}
+        {/* ── IMPORTANT ALGORITHMS ── */}
         <Section id="algorithms">
-          <SectionTitle>Important Array Algorithms</SectionTitle>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              { name: "Prefix Sum",          use: "Range sum queries in O(1) after O(n) build" },
-              { name: "Sliding Window",       use: "Subarray with fixed or variable window" },
-              { name: "Two Pointer",          use: "Sorted pair/triplet problems in O(n)" },
-              { name: "Kadane's Algorithm",   use: "Maximum subarray sum in O(n)" },
-              { name: "Binary Search",        use: "Search in sorted arrays in O(log n)" },
-              { name: "Dutch National Flag",  use: "Sort 0s, 1s, 2s in one pass O(n)" },
-              { name: "Moore Voting",         use: "Find majority element in O(n) O(1) space" },
-              { name: "Hashing",              use: "Frequency count, duplicates, subarrays" },
-            ].map(({ name, use }) => (
-              <div key={name} className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-4">
-                <p className="text-white font-semibold text-sm mb-1">{name}</p>
-                <p className="text-slate-400 text-xs leading-5">{use}</p>
-              </div>
+          <SectionTitle marker="PATTERNS & PARADIGMS">Important Array Algorithms</SectionTitle>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {ALGORITHMS_DATA.map(([name, use]) => (
+              <EditorialCard key={name}>
+                <p className="text-slate-900 font-bold text-sm mb-1.5">{name}</p>
+                <p className="text-slate-700 text-xs font-medium leading-relaxed">{use}</p>
+              </EditorialCard>
             ))}
           </div>
         </Section>
 
         {/* ── INTERVIEW QUESTIONS ── */}
         <Section id="interview">
-          <SectionTitle>Important Interview Questions</SectionTitle>
-          <BulletList items={[
-            "Find the Largest Element in an Array",
-            "Second Largest Element (one pass)",
-            "Reverse an Array In-place",
-            "Move All Zeros to End",
-            "Two Sum (HashMap approach)",
-            "Rotate Array by K Positions (three reversal trick)",
-            "Maximum Subarray — Kadane's Algorithm",
-            "Find Majority Element — Moore's Voting",
-            "Best Time to Buy and Sell Stock",
-            "Trapping Rain Water (two pointer / prefix max)",
-          ]} />
+          <SectionTitle marker="INTERVIEW PREPARATION">Important Interview Questions</SectionTitle>
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+            {INTERVIEW_DATA.map(([num, title, slug]) => {
+              const content = (
+                <div className="flex items-center justify-between gap-3 w-full">
+                  <div className="flex items-center gap-3">
+                    <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                      {String(num).padStart(2, "0")}.
+                    </span>
+                    <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                      {title}
+                    </span>
+                  </div>
+                  {slug && (
+                    <span className="text-slate-500 text-xs font-mono group-hover:text-blue-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 font-bold">
+                      ↗
+                    </span>
+                  )}
+                </div>
+              );
+
+              return slug ? (
+                <a
+                  key={num}
+                  href={`https://leetcode.com/problems/${slug}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block"
+                >
+                  {content}
+                </a>
+              ) : (
+                <div
+                  key={num}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs"
+                >
+                  {content}
+                </div>
+              );
+            })}
+          </div>
         </Section>
 
-        {/* ── LEETCODE ── */}
+        {/* ── RECOMMENDED LEETCODE PROBLEMS ── */}
         <Section id="leetcode">
-          <SectionTitle>Recommended LeetCode Problems</SectionTitle>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              { num: 1,   title: "Two Sum",                          diff: "Easy",   tag: "Hashing" },
-              { num: 121, title: "Best Time to Buy & Sell Stock",    diff: "Easy",   tag: "Sliding Window" },
-              { num: 53,  title: "Maximum Subarray (Kadane's)",      diff: "Medium", tag: "DP / Greedy" },
-              { num: 189, title: "Rotate Array",                     diff: "Medium", tag: "Two Pointer" },
-              { num: 238, title: "Product of Array Except Self",     diff: "Medium", tag: "Prefix Product" },
-              { num: 75,  title: "Sort Colors (Dutch National Flag)", diff: "Medium", tag: "Two Pointer" },
-              { num: 42,  title: "Trapping Rain Water",              diff: "Hard",   tag: "Two Pointer" },
-              { num: 41,  title: "First Missing Positive",           diff: "Hard",   tag: "Hashing" },
-            ].map(({ num, title, diff, tag }) => (
-              <div key={num} className="bg-slate-800/60 border border-slate-700/50 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="text-slate-600 font-mono text-xs w-8 shrink-0">#{num}</span>
-                  <span className="text-white text-xs sm:text-sm font-medium">{title}</span>
+          <SectionTitle marker="PRACTICE TARGETS">Recommended LeetCode Problems</SectionTitle>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {LEETCODE_DATA.map(([num, title, diff, tag, slug]) => (
+              <a
+                key={num}
+                href={`https://leetcode.com/problems/${slug}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-xl border border-slate-200 bg-white px-4 py-3.5 flex items-center justify-between gap-3 hover:border-blue-400 hover:bg-blue-50/20 hover:shadow-xs transition-all duration-150"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-slate-600 font-mono text-xs w-9 shrink-0 font-semibold">#{num}</span>
+                  <span className="text-slate-900 text-xs sm:text-sm font-semibold truncate group-hover:text-blue-700 transition-colors">
+                    {title}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded font-mono">{tag}</span>
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                    diff === "Easy"   ? "bg-green-500/20 text-green-400" :
-                    diff === "Medium" ? "bg-yellow-500/20 text-yellow-400" :
-                                       "bg-red-500/20 text-red-400"
-                  }`}>{diff}</span>
+                  <span className="text-[11px] bg-slate-100 border border-slate-300 text-slate-700 px-2 py-0.5 rounded font-mono font-semibold">
+                    {tag}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
+                      diff === "Easy"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : diff === "Medium"
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    }`}
+                  >
+                    {diff}
+                  </span>
+                  <span className="text-slate-500 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-700 font-bold">
+                    ↗
+                  </span>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </Section>
 
-        {/* ── QUICK REVISION ── */}
-        <div className="bg-cyan-950/40 border border-cyan-500/40 p-4 sm:p-5 lg:p-7 rounded-2xl lg:rounded-3xl mb-4 sm:mb-6 lg:mb-8">
-          <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-400 mb-3 sm:mb-5">⚡ Quick Revision Notes</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5">
-            {[
-              "Array = Contiguous Memory locations",
-              "Access = O(1) — direct index arithmetic",
-              "Traversal = O(n)",
-              "Insertion/Deletion = O(n) — shifting",
-              "Linear Search = O(n) (unsorted)",
-              "Binary Search = O(log n) — sorted only",
-              "Row Major uses n2 (cols); Column Major uses n1 (rows)",
-              "Sparse: zeros > 2/3 of total elements",
-              "Build Heap from array = O(n) — NOT O(n log n)",
-              "Kadane, Sliding Window, Two Pointer, Prefix Sum = must know",
-              "Triplet stores (nz+1)×3 integers",
-              "Dynamic array doubles capacity — amortized O(1) push",
-            ].map((note, i) => (
-              <div key={i} className="flex items-start gap-2 text-slate-300 text-sm">
-                <span className="text-cyan-400 mt-0.5 shrink-0">✓</span>
+        {/* ── QUICK REVISION NOTES ── */}
+        <section className="w-full rounded-2xl border border-blue-300 bg-blue-50/60 p-6 sm:p-8 lg:p-10 mb-8 sm:mb-12 shadow-xs">
+          <SectionMarker>FINAL CHEATSHEET</SectionMarker>
+          <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mb-6 flex items-center gap-2 font-mono">
+            <span>⚡</span> Quick Revision Notes
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {REVISION_DATA.map((note, i) => (
+              <div key={i} className="flex items-start gap-2.5 text-slate-900 text-xs sm:text-sm font-medium">
+                <span className="text-blue-700 mt-0.5 shrink-0 font-bold">✓</span>
                 <span>{note}</span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
+        {/* ── BOTTOM NAVIGATION ── */}
+        <footer className="w-full pt-8 pb-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20">
+          <Link
+            to="/roadmap"
+            className="group inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors font-mono"
+          >
+            <span>← Back to Roadmap</span>
+          </Link>
 
-      </div>{/* end WRAP */}
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <Link
+              to="/quiz"
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98] font-mono"
+            >
+              <span>MCQ Simulator ↗</span>
+            </Link>
+
+            <Link
+              to="/strings"
+              onClick={() => navigate("/strings")}
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-xs active:scale-[0.98] font-mono relative z-30"
+            >
+              <span>NEXT: STRINGS →</span>
+            </Link>
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }

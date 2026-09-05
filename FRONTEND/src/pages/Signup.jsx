@@ -1,99 +1,129 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
-import {
-    Link,
-    useLocation,
-    useNavigate,
-} from "react-router-dom";
+import { useState } from "react";
+import { User, Mail, Lock, Eye, EyeOff, ArrowLeft } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import {
-    User,
-    Mail,
-    Lock,
-    Eye,
-    EyeOff,
-    ArrowRight,
-    Terminal,
-    Check,
-} from "lucide-react";
 
-const DISPLAY = "'Fraunces', serif";
-const MONO = "'Cascadia Code', monospace";
+const DISPLAY = "'Outfit', sans-serif";
+const BODY = "'Inter', sans-serif";
+const MONO = "'JetBrains Mono', monospace";
 
-// ── Type/erase effect for the hero headline ─────────────────────────────
-// A narrower, cooler palette than Login's — reads as deliberate branding
-// rather than a rainbow effect.
-const TYPE_COLORS = ["#8B7FF5", "#6C5CE7", "#38BDF8"];
+/* =========================================================
+   ALGOFORGE LOGO
+========================================================= */
 
-function useTypeErase(
-    text,
-    { typeSpeed = 80, eraseSpeed = 45, holdTime = 1600, pauseTime = 500 } = {}
-) {
-    const [display, setDisplay] = useState("");
-    const [colorIndex, setColorIndex] = useState(0);
-
-    useEffect(() => {
-        let phase = "typing"; // typing | holding | erasing | pausing
-        let charIndex = 0;
-        let timer;
-
-        const tick = () => {
-            if (phase === "typing") {
-                charIndex += 1;
-                setDisplay(text.slice(0, charIndex));
-                if (charIndex >= text.length) {
-                    phase = "holding";
-                    timer = setTimeout(tick, holdTime);
-                    return;
-                }
-                timer = setTimeout(tick, typeSpeed);
-            } else if (phase === "holding") {
-                phase = "erasing";
-                timer = setTimeout(tick, eraseSpeed);
-            } else if (phase === "erasing") {
-                charIndex -= 1;
-                setDisplay(text.slice(0, charIndex));
-                if (charIndex <= 0) {
-                    phase = "pausing";
-                    timer = setTimeout(tick, pauseTime);
-                    return;
-                }
-                timer = setTimeout(tick, eraseSpeed);
-            } else if (phase === "pausing") {
-                setColorIndex((i) => (i + 1) % TYPE_COLORS.length);
-                phase = "typing";
-                timer = setTimeout(tick, typeSpeed);
-            }
-        };
-
-        timer = setTimeout(tick, typeSpeed);
-        return () => clearTimeout(timer);
-    }, [text]);
-
-    return { display, color: TYPE_COLORS[colorIndex] };
-}
-
-function TypeEraseHeadline({ text }) {
-    const { display, color } = useTypeErase(text);
+function DsaLogo({ compact = false }) {
     return (
-        <span
-            style={{
-                color,
-                transition: "color 0.25s ease, text-shadow 0.25s ease",
-                textShadow: `0 0 12px ${color}99, 0 0 28px ${color}55, 0 0 48px ${color}33`,
-            }}
-        >
-            {display}
-            <span
-                className="inline-block w-[3px] ml-1 animate-pulse align-middle"
-                style={{
-                    backgroundColor: color,
-                    height: "0.8em",
-                    boxShadow: `0 0 10px ${color}, 0 0 20px ${color}99`,
-                }}
-            />
-        </span>
+        <div className={`flex items-center ${compact ? "gap-2.5" : "gap-3.5"}`}>
+            <div
+                className={`relative shrink-0 ${
+                    compact ? "h-[36px] w-[36px]" : "h-[44px] w-[44px]"
+                }`}
+            >
+                <svg
+                    viewBox="0 0 100 100"
+                    className="h-full w-full"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                >
+                    <path
+                        d="M18 39C23 21 39 10 50 10C61 10 77 21 82 39"
+                        stroke="#F1EFE8"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                    />
+
+                    <path
+                        d="M18 61C23 79 39 90 50 90C61 90 77 79 82 61"
+                        stroke="#F1EFE8"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                    />
+
+                    <path
+                        d="M40 31L25 50L40 69"
+                        stroke="#F1EFE8"
+                        strokeWidth="7"
+                        strokeLinecap="square"
+                        strokeLinejoin="miter"
+                    />
+
+                    <path
+                        d="M60 31L75 50L60 69"
+                        stroke="#F1EFE8"
+                        strokeWidth="7"
+                        strokeLinecap="square"
+                        strokeLinejoin="miter"
+                    />
+
+                    <path
+                        d="M57 24L43 76"
+                        stroke="#4D9CFF"
+                        strokeWidth="8"
+                        strokeLinecap="square"
+                    />
+                </svg>
+            </div>
+
+            <div className="min-w-0">
+                <div
+                    className={`flex items-baseline leading-none tracking-[-0.04em] ${
+                        compact ? "text-[16px]" : "text-[20px]"
+                    }`}
+                    style={{ fontFamily: DISPLAY }}
+                >
+                    <span className="font-bold text-[#4D9CFF]">Algo</span>
+                    <span className="font-semibold text-[#F1EFE8]">
+                        Forge
+                    </span>
+                </div>
+
+                <div
+                    className={`mt-1 flex items-center tracking-[0.22em] text-white/35 ${
+                        compact ? "text-[7px]" : "text-[8px]"
+                    }`}
+                    style={{ fontFamily: MONO }}
+                >
+                    <span>LEARN</span>
+                    <span className="mx-1.5 text-[#4D9CFF]">•</span>
+                    <span>VISUALIZE</span>
+                    <span className="mx-1.5 text-[#4D9CFF]">•</span>
+                    <span>SOLVE</span>
+                </div>
+            </div>
+        </div>
     );
 }
+
+/* =========================================================
+   GOOGLE ICON
+========================================================= */
+
+function GoogleIcon() {
+    return (
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+            <path
+                fill="#4285F4"
+                d="M21.35 12.23c0-.79-.07-1.55-.22-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.42Z"
+            />
+            <path
+                fill="#34A853"
+                d="M12 21.75c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.53A9.74 9.74 0 0 0 12 21.75Z"
+            />
+            <path
+                fill="#FBBC05"
+                d="M6.54 13.84a5.86 5.86 0 0 1 0-3.68V7.63H3.29a9.75 9.75 0 0 0 0 8.74l3.25-2.53Z"
+            />
+            <path
+                fill="#EA4335"
+                d="M12 6.13c1.43 0 2.72.49 3.73 1.46l2.8-2.8C16.84 3.17 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.71 5.38l3.25 2.53C7.31 7.85 9.46 6.13 12 6.13Z"
+            />
+        </svg>
+    );
+}
+
+/* =========================================================
+   SIGNUP PAGE
+========================================================= */
 
 function Signup() {
     const navigate = useNavigate();
@@ -116,93 +146,9 @@ function Signup() {
     const [submitting, setSubmitting] = useState(false);
     const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
-    // ── Signature background: a live traversal graph ────────────────────
-    // Purely cosmetic — a sparse node/edge network is generated once
-    // (so it never reshuffles while typing), styled to look like an
-    // algorithm quietly traversing itself: nodes pulse, edges glow,
-    // and small light-packets travel along a subset of connections.
-    // Fitting subject matter for a DSA product instead of a stock blur.
-    const graph = useMemo(() => {
-        const NODE_COUNT = 26;
-        const nodes = Array.from({ length: NODE_COUNT }, (_, i) => ({
-            id: i,
-            x: 4 + Math.random() * 92,
-            y: 4 + Math.random() * 92,
-            r: 0.55 + Math.random() * 0.55,
-            delay: Math.random() * 6,
-            duration: 3.5 + Math.random() * 4,
-        }));
-
-        const edgeMap = new Map();
-        nodes.forEach((n, i) => {
-            const nearest = nodes
-                .map((m, j) => ({
-                    j,
-                    d: i === j ? Infinity : Math.hypot(n.x - m.x, n.y - m.y),
-                }))
-                .sort((a, b) => a.d - b.d)
-                .slice(0, 2);
-
-            nearest.forEach(({ j }) => {
-                const key = i < j ? `${i}-${j}` : `${j}-${i}`;
-                if (!edgeMap.has(key)) {
-                    edgeMap.set(key, {
-                        key,
-                        from: nodes[Math.min(i, j)],
-                        to: nodes[Math.max(i, j)],
-                        delay: Math.random() * 8,
-                        duration: 5 + Math.random() * 3,
-                    });
-                }
-            });
-        });
-
-        const edges = Array.from(edgeMap.values());
-        const packets = edges
-            .filter((_, i) => i % 3 === 0)
-            .map((e, i) => ({
-                ...e,
-                key: `packet-${e.key}`,
-                dur: 3 + Math.random() * 2.5,
-                delay: Math.random() * 4,
-                color: i % 2 === 0 ? "#38BDF8" : "#8B7FF5",
-            }));
-
-        return { nodes, edges, packets };
-    }, []);
-
-    // Cursor-reactive spotlight — sets CSS vars directly on the element
-    // (no re-render) so it stays smooth while the form is being typed in.
-    const handlePointerMove = useCallback((e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * 100;
-        const y = ((e.clientY - rect.top) / rect.height) * 100;
-        e.currentTarget.style.setProperty("--pointer-x", `${x}%`);
-        e.currentTarget.style.setProperty("--pointer-y", `${y}%`);
-        // subtle parallax on the graph layer — foreground reacts more than background
-        const px = x - 50;
-        const py = y - 50;
-        e.currentTarget.style.setProperty("--parallax-x", `${px * 0.06}px`);
-        e.currentTarget.style.setProperty("--parallax-y", `${py * 0.06}px`);
-    }, []);
-
-    // Glass-card tilt on hover — separate element from the entrance
-    // animation so the two transforms never fight each other.
-    const handleCardTilt = useCallback((e) => {
-        const card = e.currentTarget;
-        const rect = card.getBoundingClientRect();
-        const px = (e.clientX - rect.left) / rect.width - 0.5;
-        const py = (e.clientY - rect.top) / rect.height - 0.5;
-        card.style.setProperty("--tilt-x", `${py * -5}deg`);
-        card.style.setProperty("--tilt-y", `${px * 5}deg`);
-        card.style.setProperty("--glow-x", `${(px + 0.5) * 100}%`);
-        card.style.setProperty("--glow-y", `${(py + 0.5) * 100}%`);
-    }, []);
-
-    const resetCardTilt = useCallback((e) => {
-        e.currentTarget.style.setProperty("--tilt-x", "0deg");
-        e.currentTarget.style.setProperty("--tilt-y", "0deg");
-    }, []);
+    /* =========================================================
+       INPUT HANDLER
+    ========================================================= */
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -216,6 +162,10 @@ function Signup() {
             setError("");
         }
     };
+
+    /* =========================================================
+       PASSWORD STRENGTH CALCULATION
+    ========================================================= */
 
     const getPasswordStrength = () => {
         const password = formData.password;
@@ -244,6 +194,10 @@ function Signup() {
     };
 
     const passwordStrength = getPasswordStrength();
+
+    /* =========================================================
+       SIGNUP SUBMISSION
+    ========================================================= */
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -277,19 +231,22 @@ function Signup() {
         try {
             await register(name, email, formData.password);
 
-            // Your current register() does not set the user
-            // in AuthContext, so sign in immediately after signup.
+            // Sign in immediately after signup
             await login(email, formData.password);
 
             navigate(destination, { replace: true });
-        } catch (error) {
-            console.error("Signup page error:", error);
+        } catch (err) {
+            console.error("Signup page error:", err);
 
-            setError(error.message || "Unable to create your account.");
+            setError(err.message || "Unable to create your account.");
         } finally {
             setSubmitting(false);
         }
     };
+
+    /* =========================================================
+       GOOGLE SIGNUP
+    ========================================================= */
 
     const handleGoogleSignup = async () => {
         setError("");
@@ -303,21 +260,32 @@ function Signup() {
             } else {
                 navigate(destination, { replace: true });
             }
-        } catch (error) {
-            console.error("Google signup error:", error);
+        } catch (err) {
+            console.error("Google signup error:", err);
 
-            setError(error.message || "Unable to sign up with Google.");
+            setError(err.message || "Unable to sign up with Google.");
         } finally {
             setGoogleSubmitting(false);
         }
     };
 
+    /* =========================================================
+       SESSION LOADING
+    ========================================================= */
+
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#0A0C11] flex items-center justify-center">
+            <div className="flex h-screen items-center justify-center bg-[#090A08] text-[#F1EFE8]">
                 <div className="text-center">
-                    <div className="w-8 h-8 border-2 border-[#232830] border-t-[#6C5CE7] rounded-full animate-spin mx-auto" />
-                    <p className="text-[#565D68] text-xs mt-4 tracking-wide" style={{ fontFamily: MONO }}>
+                    <div className="relative mx-auto mb-5 h-10 w-10">
+                        <div className="absolute inset-0 rounded-full border border-white/10" />
+                        <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-[#4D9CFF]" />
+                    </div>
+
+                    <p
+                        className="text-[10px] uppercase tracking-[0.24em] text-white/40"
+                        style={{ fontFamily: MONO }}
+                    >
                         checking_session...
                     </p>
                 </div>
@@ -327,365 +295,292 @@ function Signup() {
 
     return (
         <div
-            className="h-screen bg-[#0A0C11] text-[#E7E9EE] relative overflow-hidden"
-            style={{ fontFamily: "'Inter', sans-serif" }}
-            onMouseMove={handlePointerMove}
+            className="relative min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A08] text-[#F1EFE8] flex flex-col justify-between selection:bg-[#F1EFE8] selection:text-[#090A08]"
+            style={{ fontFamily: BODY }}
         >
-            <link
-                rel="stylesheet"
-                href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,450;9..144,560&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Cascadia+Code:wght@400;500;600&display=swap"
-            />
-
-            {/* BACKGROUND — a quiet, restrained traversal graph: one accent, small scale, text always wins */}
-            <div className="absolute inset-0 pointer-events-none overflow-hidden bg-[#0A0C11]">
-                {/* a single, muted color grade — no rainbow, no wash */}
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        background:
-                            "radial-gradient(ellipse 70% 55% at 15% 0%, rgba(91,103,199,0.14), transparent 60%), radial-gradient(ellipse 60% 50% at 100% 100%, rgba(69,94,140,0.10), transparent 60%)",
-                    }}
-                />
-                <div
-                    className="absolute -top-[25%] -left-[15%] w-[55%] h-[55%] rounded-full opacity-[0.10]"
-                    style={{ background: "#5B67C7", filter: "blur(150px)", animation: "coreBreathe 14s ease-in-out infinite" }}
-                />
-
-                {/* the signature element — a quiet network, sized like a real constellation, not a lava lamp */}
-                <svg
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="xMidYMid slice"
-                    className="absolute inset-0 w-full h-full"
-                    style={{
-                        transform: "translate(var(--parallax-x, 0px), var(--parallax-y, 0px))",
-                        transition: "transform 0.2s ease-out",
-                        maskImage: "linear-gradient(100deg, transparent 0%, rgba(0,0,0,0.5) 40%, black 62%)",
-                        WebkitMaskImage: "linear-gradient(100deg, transparent 0%, rgba(0,0,0,0.5) 40%, black 62%)",
-                    }}
-                >
-                    <defs>
-                        <filter id="softGlow" x="-300%" y="-300%" width="700%" height="700%">
-                            <feGaussianBlur stdDeviation="0.45" result="blur1" />
-                            <feMerge>
-                                <feMergeNode in="blur1" />
-                                <feMergeNode in="SourceGraphic" />
-                            </feMerge>
-                        </filter>
-                    </defs>
-
-                    {graph.edges.map((e) => (
-                        <line
-                            key={e.key}
-                            x1={e.from.x}
-                            y1={e.from.y}
-                            x2={e.to.x}
-                            y2={e.to.y}
-                            stroke="#6B76B0"
-                            strokeWidth="0.09"
-                            vectorEffect="non-scaling-stroke"
-                            style={{
-                                opacity: 0.14,
-                                animation: `edgePulse ${e.duration}s ease-in-out ${e.delay}s infinite`,
-                            }}
-                        />
-                    ))}
-
-                    {graph.packets.slice(0, Math.ceil(graph.packets.length / 2)).map((p) => (
-                        <circle key={p.key} r="0.32" fill="#8B96E0" filter="url(#softGlow)" opacity="0.8">
-                            <animateMotion
-                                dur={`${p.dur + 2}s`}
-                                begin={`${p.delay}s`}
-                                repeatCount="indefinite"
-                                path={`M ${p.from.x} ${p.from.y} L ${p.to.x} ${p.to.y}`}
-                            />
-                            <animate
-                                attributeName="opacity"
-                                values="0;0.8;0.8;0"
-                                dur={`${p.dur + 2}s`}
-                                begin={`${p.delay}s`}
-                                repeatCount="indefinite"
-                            />
-                        </circle>
-                    ))}
-
-                    {graph.nodes.map((n) => (
-                        <circle
-                            key={n.id}
-                            cx={n.x}
-                            cy={n.y}
-                            r={n.r * 0.34}
-                            fill="#AEB6EA"
-                            filter="url(#softGlow)"
-                            style={{
-                                transformOrigin: `${n.x}px ${n.y}px`,
-                                animation: `nodeCorePulse ${n.duration}s ease-in-out ${n.delay}s infinite`,
-                            }}
-                        />
-                    ))}
-                </svg>
-
-                {/* faint Big-O watermarks — a quiet nod to the subject, not decoration for its own sake */}
-                <div
-                    className="absolute left-[68%] top-[18%] text-[11px] opacity-[0.09] tracking-wide"
-                    style={{ fontFamily: MONO, animation: "labelFloat 9s ease-in-out infinite" }}
-                >
-                    O(log n)
-                </div>
-                <div
-                    className="absolute left-[80%] top-[62%] text-[11px] opacity-[0.08] tracking-wide"
-                    style={{ fontFamily: MONO, animation: "labelFloat 11s ease-in-out infinite 1.5s" }}
-                >
-                    O(n)
-                </div>
-                <div
-                    className="absolute left-[72%] top-[85%] text-[11px] opacity-[0.07] tracking-wide"
-                    style={{ fontFamily: MONO, animation: "labelFloat 10s ease-in-out infinite 3s" }}
-                >
-                    O(1)
-                </div>
-
-                {/* film grain — quiet texture so the dark base doesn't read as a flat fill */}
-                <svg className="absolute inset-0 w-full h-full opacity-[0.045] mix-blend-overlay">
-                    <filter id="grain">
-                        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
-                    </filter>
-                    <rect width="100%" height="100%" filter="url(#grain)" />
-                </svg>
-
-                {/* cursor-reactive spotlight — subtle, not neon */}
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        background:
-                            "radial-gradient(600px circle at var(--pointer-x, 25%) var(--pointer-y, 30%), rgba(91,103,199,0.08), transparent 60%)",
-                    }}
-                />
-
-                {/* content scrim — guarantees the copy always sits on a clean, dark, readable field */}
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        background:
-                            "linear-gradient(100deg, rgba(10,12,17,0.95) 0%, rgba(10,12,17,0.82) 38%, rgba(10,12,17,0.35) 60%, transparent 78%)",
-                    }}
-                />
-
-                {/* vignette for depth so edges recede and the card reads forward */}
-                <div
-                    className="absolute inset-0"
-                    style={{
-                        background:
-                            "radial-gradient(ellipse 90% 80% at 50% 45%, transparent 40%, #0A0C11 100%)",
-                    }}
-                />
-            </div>
             <style>{`
-                @keyframes coreBreathe {
-                    0%, 100% { opacity: 0.14; transform: scale(1); }
-                    50%      { opacity: 0.26; transform: scale(1.08); }
+                /* ===============================================
+                   GRID PATTERN (EXACT HOME.JSX MASK)
+                =============================================== */
+                .signup-grid {
+                    background-image:
+                        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+                    background-size: 56px 56px;
+                    mask-image: linear-gradient(to bottom, black 0%, rgba(0,0,0,.6) 65%, transparent 100%);
                 }
-                @keyframes nodeCorePulse {
-                    0%, 100% { opacity: 0.5; transform: scale(1); }
-                    50%      { opacity: 1;   transform: scale(1.6); }
-                }
-                @keyframes edgePulse {
-                    0%, 100% { opacity: 0.12; }
-                    50%      { opacity: 0.5; }
-                }
-                @keyframes labelFloat {
-                    0%, 100% { transform: translateY(0); opacity: 0.12; }
-                    50%      { transform: translateY(-10px); opacity: 0.24; }
-                }
-                @keyframes cardIn {
-                    0%   { opacity: 0; transform: translateY(14px) scale(0.985); }
-                    100% { opacity: 1; transform: translateY(0) scale(1); }
-                }
-                @keyframes logoIn {
-                    0%   { opacity: 0; transform: scale(0.8) rotate(-8deg); }
-                    60%  { opacity: 1; transform: scale(1.08) rotate(2deg); }
-                    100% { opacity: 1; transform: scale(1) rotate(0deg); }
-                }
-                @keyframes shimmerText {
-                    to { background-position: 200% center; }
-                }
-                .gradient-text {
-                    background: linear-gradient(90deg, #E7E9EE, #AEB6EA, #8B96E0, #E7E9EE);
-                    background-size: 250% auto;
-                    -webkit-background-clip: text;
-                    background-clip: text;
-                    color: transparent;
-                    animation: shimmerText 7s linear infinite;
-                }
-                .shine-btn { position: relative; overflow: hidden; }
-                .shine-btn::after {
-                    content: "";
+
+                /* ===============================================
+                   AMBIENT GLOWS
+                =============================================== */
+                .signup-glow-top {
                     position: absolute;
-                    top: 0; left: -150%;
-                    width: 55%; height: 100%;
-                    background: linear-gradient(115deg, transparent, rgba(255,255,255,0.4), transparent);
-                    transform: skewX(-18deg);
-                    transition: left 0.65s ease;
+                    left: 5%;
+                    top: -120px;
+                    width: 550px;
+                    height: 550px;
+                    border-radius: 999px;
+                    background: radial-gradient(circle, rgba(77,156,255,0.065) 0%, transparent 70%);
+                    filter: blur(90px);
+                    pointer-events: none;
                 }
-                .shine-btn:hover::after { left: 150%; }
+
+                .signup-glow-bottom {
+                    position: absolute;
+                    right: 0;
+                    bottom: -120px;
+                    width: 650px;
+                    height: 650px;
+                    border-radius: 999px;
+                    background: radial-gradient(circle, rgba(117,104,255,0.055) 0%, transparent 70%);
+                    filter: blur(100px);
+                    pointer-events: none;
+                }
+
+                /* ===============================================
+                   ENTRANCE ANIMATIONS
+                =============================================== */
+                .signup-card-reveal {
+                    animation: cardFadeUp 0.85s cubic-bezier(.76, 0, .24, 1) both;
+                }
+
+                .signup-side-reveal {
+                    animation: sideFadeIn 0.85s cubic-bezier(.76, 0, .24, 1) both;
+                }
+
+                @keyframes cardFadeUp {
+                    from {
+                        opacity: 0;
+                        transform: translateY(20px) scale(0.985);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0) scale(1);
+                    }
+                }
+
+                @keyframes sideFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: translateX(-16px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateX(0);
+                    }
+                }
 
                 @media (prefers-reduced-motion: reduce) {
-                    [style*="animation"] {
-                        animation-duration: 0.001ms !important;
-                        animation-iteration-count: 1 !important;
+                    .signup-card-reveal,
+                    .signup-side-reveal {
+                        animation: none;
                     }
                 }
             `}</style>
 
-            <div className="relative z-10 h-screen grid lg:grid-cols-[1fr_1fr] overflow-hidden">
-                {/* LEFT — pitch panel */}
-                <section className="hidden lg:flex relative border-r border-[#161A21] p-10 xl:p-14 flex-col justify-between overflow-hidden">
+            {/* =====================================================
+                BACKGROUND GRAPHICS
+            ====================================================== */}
+            <div className="pointer-events-none fixed inset-0 z-0">
+                <div className="signup-grid absolute inset-0 opacity-70" />
+                <div className="signup-glow-top" />
+                <div className="signup-glow-bottom" />
+            </div>
+
+            {/* =====================================================
+                HEADER NAVBAR
+            ====================================================== */}
+            <header className="relative z-20 h-[68px] sm:h-[72px] border-b border-white/[.08] px-5 sm:px-8 lg:px-14 xl:px-20">
+                <div className="mx-auto flex h-full w-full items-center justify-between">
                     <button
                         type="button"
                         onClick={() => navigate("/")}
-                        className="flex items-center gap-3 w-fit bg-transparent border-0 cursor-pointer"
+                        aria-label="Go to AlgoForge home"
+                        className="cursor-pointer border-0 bg-transparent p-0 text-left transition-opacity hover:opacity-85"
                     >
-                        <div
-                            className="w-9 h-9 rounded-md bg-[#6C5CE7] flex items-center justify-center"
-                            style={{ animation: "logoIn 0.7s cubic-bezier(0.34,1.56,0.64,1) both" }}
-                        >
-                            <Terminal size={17} strokeWidth={2.25} color="#0A0C10" />
-                        </div>
-                        <div className="text-left">
-                            <p className="text-[#E7E9EE] font-medium leading-none" style={{ fontFamily: DISPLAY }}>
-                                DSA Crash Course
-                            </p>
-                            <p className="text-[#565D68] text-[10px] mt-1 tracking-wide" style={{ fontFamily: MONO }}>
-                                learn · visualize · practice
-                            </p>
-                        </div>
+                        <DsaLogo compact />
                     </button>
 
-                    <div className="max-w-lg">
-                        
-
-                        <h1
-                            className="text-[42px] xl:text-[50px] font-medium leading-[1.1] tracking-tight mb-5"
-                            style={{ fontFamily: DISPLAY }}
+                    <div className="flex items-center gap-4 sm:gap-6">
+                        <span
+                            className="hidden text-[9px] uppercase tracking-[0.26em] text-white/30 sm:inline-block"
+                            style={{ fontFamily: MONO }}
                         >
-                            Start learning
-                            <br />
-                            <TypeEraseHeadline text="DSA visually...." />
-                        </h1>
+                            AUTHENTICATION / 02
+                        </span>
 
-                        <p className="text-[#8B92A0] text-[15px] leading-7 mb-9 max-w-md">
-                            One account, full access — interactive
-                            algorithm walkthroughs, topic quizzes, and
-                            a structured 10-day roadmap.
-                        </p>
-
-                        <div className="space-y-3">
-                            {[
-                                "Interactive DSA visualizers",
-                                "Topic-wise quizzes and practice",
-                                "Complete learning roadmap",
-                            ].map((item, index) => (
-                                <div key={item} className="flex items-center gap-3">
-                                    <div className="w-7 h-7 rounded-md bg-[#6FCF97]/10 border border-[#6FCF97]/20 flex items-center justify-center shrink-0">
-                                        <Check size={13} strokeWidth={2.5} color="#6FCF97" />
-                                    </div>
-                                    <span className="text-[#AAB1C5] text-sm">{item}</span>
-                                    <span className="text-[#3A4149] text-[10px] ml-auto" style={{ fontFamily: MONO }}>
-                                        0{index + 1}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <p className="text-[#3A4149] text-xs" style={{ fontFamily: MONO }}>
-                        free to start · built for students
-                    </p>
-                </section>
-
-                {/* RIGHT — form */}
-                <main className="h-screen flex items-center justify-center px-4 sm:px-6 py-4 overflow-hidden">
-                    <div className="w-full max-w-[480px]">
                         <button
                             type="button"
                             onClick={() => navigate("/")}
-                            className="lg:hidden flex items-center gap-2.5 mx-auto mb-4 bg-transparent border-0 cursor-pointer"
+                            className="group flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/[.03] px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-white/60 transition-all duration-300 hover:border-white/25 hover:bg-white/[.08] hover:text-white"
+                            style={{ fontFamily: MONO }}
                         >
-                            <div className="w-8 h-8 rounded-md bg-[#6C5CE7] flex items-center justify-center">
-                                <Terminal size={15} strokeWidth={2.25} color="#0A0C10" />
-                            </div>
-                            <span className="text-[#E7E9EE] font-medium" style={{ fontFamily: DISPLAY }}>
-                                DSA Crash Course
-                            </span>
-                        </button>
-
-                        <div style={{ animation: "cardIn 0.6s cubic-bezier(0.16,1,0.3,1) both" }}>
-                        <div
-                            onMouseMove={handleCardTilt}
-                            onMouseLeave={resetCardTilt}
-                            style={{
-                                background:
-                                    "linear-gradient(155deg, rgba(139,150,224,0.4), rgba(91,103,199,0.12) 45%, rgba(107,118,176,0.28))",
-                                borderRadius: "14px",
-                                padding: "1px",
-                                transform:
-                                    "perspective(1200px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))",
-                                transition: "transform 0.2s ease-out",
-                                boxShadow:
-                                    "0 30px 60px -20px rgba(0,0,0,0.75), 0 0 60px -12px rgba(108,92,231,0.35), 0 0 100px -25px rgba(56,189,248,0.25)",
-                            }}
-                        >
-                        <div
-                            className="rounded-[13px] p-5 sm:p-6 relative overflow-hidden"
-                            style={{
-                                background: "rgba(11,13,20,0.92)",
-                                backdropFilter: "blur(20px)",
-                            }}
-                        >
-                            {/* glow that tracks the cursor within the card, giving it a glass-catching-light feel */}
-                            <div
-                                className="absolute inset-0 pointer-events-none opacity-70"
-                                style={{
-                                    background:
-                                        "radial-gradient(320px circle at var(--glow-x, 50%) var(--glow-y, 20%), rgba(139,127,245,0.16), transparent 65%)",
-                                }}
+                            <ArrowLeft
+                                size={13}
+                                strokeWidth={2}
+                                className="transition-transform duration-300 group-hover:-translate-x-1 text-[#4D9CFF]"
                             />
-                            <div className="relative">
-                            <div className="mb-4">
-                                <p
-                                className="text-[30px] mb-3 tracking-[0.08em] font-semibold
-                                            bg-gradient-to-r from-[#A78BFA] via-[#8B7FF5] to-[#C4B5FD]
-                                            bg-clip-text text-transparent
-                                            drop-shadow-[0_0_18px_rgba(139,127,245,0.35)]"
+                            Back Home
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            {/* =====================================================
+                MAIN CONTENT (SPLIT HERO + SIGNUP CARD)
+            ====================================================== */}
+            <main className="relative z-10 mx-auto flex w-full flex-1 items-center px-5 sm:px-8 lg:px-14 xl:px-20 py-6 sm:py-8 lg:py-0">
+                <div className="grid w-full items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] xl:grid-cols-[1.15fr_0.85fr] xl:gap-16 2xl:gap-24">
+
+                    {/* =================================================
+                        LEFT SHOWCASE (Desktop)
+                    ================================================== */}
+                    <div className="signup-side-reveal hidden flex-col justify-center lg:flex">
+                        {/* Section Marker */}
+                        <div
+                            className="flex items-center gap-3 text-[10px] uppercase tracking-[0.28em] text-white/35"
+                            style={{ fontFamily: MONO }}
+                        >
+                            <span className="h-px w-8 bg-white/30" />
+                            JOIN THE PLATFORM
+                        </div>
+
+                        {/* Title matching Home.jsx outline aesthetic */}
+                        <h1
+                            className="mt-5 text-[clamp(44px,5.2vw,74px)] font-semibold uppercase leading-[0.88] tracking-[-0.065em]"
+                            style={{ fontFamily: DISPLAY }}
+                        >
+                            <span className="block text-[#F1EFE8]">Start.</span>
+                            <span className="block text-[#F1EFE8]">Practice.</span>
+                            <span
+                                className="block text-transparent"
+                                style={{
+                                    WebkitTextStroke: "1px rgba(241,239,232,0.6)",
+                                    textShadow: "0 0 28px rgba(241,239,232,0.04)",
+                                }}
+                            >
+                                Master.
+                            </span>
+                        </h1>
+
+                        <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/45 md:text-[15px]">
+                            Create your free student account for full access to 20+ topic deep-dives, interactive visualizers, curated problem sets, and GATE mock tests.
+                        </p>
+
+                        {/* Complexity & Topic Badges */}
+                        <div className="mt-6 flex flex-wrap items-center gap-2">
+                            <span
+                                className="rounded-md border border-[#4D9CFF]/30 bg-[#4D9CFF]/10 px-2.5 py-1 text-[10px] font-semibold text-[#4D9CFF]"
                                 style={{ fontFamily: MONO }}
+                            >
+                                FULL ACCESS
+                            </span>
+
+                            <span
+                                className="rounded-md border border-[#8BE35C]/30 bg-[#8BE35C]/10 px-2.5 py-1 text-[10px] font-semibold text-[#9AE866]"
+                                style={{ fontFamily: MONO }}
+                            >
+                                PROGRESS SYNC
+                            </span>
+
+                            <span
+                                className="rounded-md border border-[#7568FF]/30 bg-[#7568FF]/10 px-2.5 py-1 text-[10px] font-semibold text-[#A78BFA]"
+                                style={{ fontFamily: MONO }}
+                            >
+                                LEETCODE ROADMAP
+                            </span>
+
+                            <span
+                                className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/60"
+                                style={{ fontFamily: MONO }}
+                            >
+                                QUIZ ENGINE
+                            </span>
+                        </div>
+
+                        {/* Step Sequence Footnote */}
+                        <div className="mt-8 border-t border-white/[.08] pt-5">
+                            <div
+                                className="flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] text-white/35"
+                                style={{ fontFamily: MONO }}
+                            >
+                                <span className="font-semibold text-[#4D9CFF]">01</span> REGISTER
+                                <span className="text-white/20">→</span>
+                                <span className="font-semibold text-[#4D9CFF]">02</span> EXPLORE
+                                <span className="text-white/20">→</span>
+                                <span className="font-semibold text-[#4D9CFF]">03</span> CRACK IT
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* =================================================
+                        RIGHT / SIGNUP CARD (Home.jsx Card Aesthetic)
+                    ================================================== */}
+                    <div className="signup-card-reveal mx-auto w-full max-w-[480px] xl:max-w-[500px]">
+                        <div className="relative overflow-hidden border border-white/10 bg-[#0d0e0e] p-6 sm:p-7 xl:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.55)] transition-all duration-500 hover:border-white/20">
+
+                            {/* Card Ambient Glow Highlight */}
+                            <div className="pointer-events-none absolute -top-24 left-1/2 h-36 w-64 -translate-x-1/2 rounded-full bg-[#4D9CFF]/10 blur-2xl" />
+
+                            {/* Top System Tag */}
+                            <div className="relative z-10 mb-4 flex items-center justify-between">
+                                <div
+                                    className="flex items-center gap-2 text-[9px] uppercase tracking-[0.24em] text-[#4D9CFF]"
+                                    style={{ fontFamily: MONO }}
                                 >
-                                Start_learning
-                                </p>
-                                <h2 className="gradient-text text-[24px] sm:text-[26px] font-medium" style={{ fontFamily: DISPLAY }}>
-                                    Join the journey
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#4D9CFF]" />
+                                    NEW ACCOUNT
+                                </div>
+
+                                <span
+                                    className="text-[8px] uppercase tracking-[0.22em] text-white/30"
+                                    style={{ fontFamily: MONO }}
+                                >
+                                    AUTH / 02
+                                </span>
+                            </div>
+
+                            {/* Header */}
+                            <div className="relative z-10 mb-5">
+                                <h2
+                                    className="text-2xl sm:text-3xl font-semibold uppercase leading-[0.95] tracking-[-0.045em] text-[#F1EFE8]"
+                                    style={{ fontFamily: DISPLAY }}
+                                >
+                                    Create <span className="text-[#4D9CFF]">Account</span>
                                 </h2>
-                                <p className="text-[#6B7383] text-sm mt-1.5">
-                                    Create your account and start learning.
+
+                                <p className="mt-1.5 text-xs sm:text-[13px] text-white/40 leading-relaxed">
+                                    Join AlgoForge and start mastering algorithms.
                                 </p>
                             </div>
 
+                            {/* Error Banner */}
                             {error && (
-                                <div className="mb-4 bg-[#E2726E]/[0.08] border border-[#E2726E]/25 rounded-lg px-3.5 py-2.5">
-                                    <p className="text-[#E2726E] text-sm leading-5">{error}</p>
+                                <div className="relative z-10 mb-4 border border-[#FF6464]/30 bg-[#FF6464]/[0.08] p-2.5 text-xs text-red-200">
+                                    <div className="flex items-start gap-2">
+                                        <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF6464]" />
+                                        <p className="leading-relaxed">{error}</p>
+                                    </div>
                                 </div>
                             )}
 
-                            <form onSubmit={handleSubmit} className="space-y-3.5">
-                                {/* NAME + EMAIL — stacked, single column */}
+                            {/* Signup Form */}
+                            <form onSubmit={handleSubmit} className="relative z-10 space-y-3.5">
+                                {/* Name Field */}
                                 <div>
                                     <label
                                         htmlFor="name"
-                                        className="block text-[#8B92A0] text-[11px] font-medium mb-1.5 tracking-wide"
+                                        className="mb-1 block text-[9px] font-medium uppercase tracking-[0.2em] text-white/40"
                                         style={{ fontFamily: MONO }}
                                     >
-                                        FULL NAME
+                                        01 Full Name
                                     </label>
+
                                     <div className="relative">
-                                        <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#565D68] pointer-events-none" />
+                                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-white/30">
+                                            <User size={15} strokeWidth={1.8} />
+                                        </div>
+
                                         <input
                                             id="name"
                                             type="text"
@@ -695,25 +590,26 @@ function Signup() {
                                             required
                                             autoComplete="name"
                                             placeholder="Your full name"
-                                            className="w-full bg-[#0A0C10] border border-[#232830] rounded-lg pl-10 pr-4 py-2.5
-                                                       text-sm text-[#E7E9EE] placeholder:text-[#3A4149]
-                                                       outline-none focus:border-[#6C5CE7]
-                                                       focus:shadow-[0_0_0_3px_rgba(232,163,61,0.15),0_0_16px_rgba(232,163,61,0.25)]
-                                                       transition-all duration-300"
+                                            className="w-full border border-white/10 bg-[#141615]/80 py-2 pl-10 pr-3.5 text-sm text-[#F1EFE8] placeholder-white/20 outline-none transition-all duration-200 focus:border-[#4D9CFF] focus:bg-black/60 focus:ring-1 focus:ring-[#4D9CFF]/30"
                                         />
                                     </div>
                                 </div>
 
+                                {/* Email Field */}
                                 <div>
                                     <label
                                         htmlFor="email"
-                                        className="block text-[#8B92A0] text-[11px] font-medium mb-1.5 tracking-wide"
+                                        className="mb-1 block text-[9px] font-medium uppercase tracking-[0.2em] text-white/40"
                                         style={{ fontFamily: MONO }}
                                     >
-                                        EMAIL
+                                        02 Email Address
                                     </label>
+
                                     <div className="relative">
-                                        <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#565D68] pointer-events-none" />
+                                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-white/30">
+                                            <Mail size={15} strokeWidth={1.8} />
+                                        </div>
+
                                         <input
                                             id="email"
                                             type="email"
@@ -723,27 +619,28 @@ function Signup() {
                                             required
                                             autoComplete="email"
                                             placeholder="you@example.com"
-                                            className="w-full bg-[#0A0C10] border border-[#232830] rounded-lg pl-10 pr-4 py-2.5
-                                                       text-sm text-[#E7E9EE] placeholder:text-[#3A4149]
-                                                       outline-none focus:border-[#6C5CE7]
-                                                       focus:shadow-[0_0_0_3px_rgba(232,163,61,0.15),0_0_16px_rgba(232,163,61,0.25)]
-                                                       transition-all duration-300"
+                                            className="w-full border border-white/10 bg-[#141615]/80 py-2 pl-10 pr-3.5 text-sm text-[#F1EFE8] placeholder-white/20 outline-none transition-all duration-200 focus:border-[#4D9CFF] focus:bg-black/60 focus:ring-1 focus:ring-[#4D9CFF]/30"
                                         />
                                     </div>
                                 </div>
 
-                                {/* PASSWORD + CONFIRM — side by side to save vertical space */}
-                                <div className="grid grid-cols-2 gap-3">
+                                {/* Password + Confirm Password in Grid */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {/* Password */}
                                     <div>
                                         <label
                                             htmlFor="password"
-                                            className="block text-[#8B92A0] text-[11px] font-medium mb-1.5 tracking-wide"
+                                            className="mb-1 block text-[9px] font-medium uppercase tracking-[0.2em] text-white/40"
                                             style={{ fontFamily: MONO }}
                                         >
-                                            PASSWORD
+                                            03 Password
                                         </label>
+
                                         <div className="relative">
-                                            <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#565D68] pointer-events-none" />
+                                            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-white/30">
+                                                <Lock size={14} strokeWidth={1.8} />
+                                            </div>
+
                                             <input
                                                 id="password"
                                                 type={showPassword ? "text" : "password"}
@@ -753,35 +650,35 @@ function Signup() {
                                                 required
                                                 autoComplete="new-password"
                                                 placeholder="6+ chars"
-                                                className="w-full bg-[#0A0C10] border border-[#232830] rounded-lg pl-9 pr-9 py-2.5
-                                                           text-sm text-[#E7E9EE] placeholder:text-[#3A4149]
-                                                           outline-none focus:border-[#6C5CE7]
-                                                           focus:shadow-[0_0_0_3px_rgba(232,163,61,0.15),0_0_16px_rgba(232,163,61,0.25)]
-                                                           transition-all duration-300"
+                                                className="w-full border border-white/10 bg-[#141615]/80 py-2 pl-9 pr-9 text-sm text-[#F1EFE8] placeholder-white/20 outline-none transition-all duration-200 focus:border-[#4D9CFF] focus:bg-black/60 focus:ring-1 focus:ring-[#4D9CFF]/30"
                                             />
+
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword((prev) => !prev)}
                                                 aria-label={showPassword ? "Hide password" : "Show password"}
-                                                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7
-                                                           flex items-center justify-center text-[#8B92A0] hover:text-[#E7E9EE]
-                                                           hover:bg-[#161A21] rounded-md transition-colors cursor-pointer"
+                                                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-white/30 transition-colors hover:text-white cursor-pointer"
                                             >
                                                 {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                                             </button>
                                         </div>
                                     </div>
 
+                                    {/* Confirm Password */}
                                     <div>
                                         <label
                                             htmlFor="confirmPassword"
-                                            className="block text-[#8B92A0] text-[11px] font-medium mb-1.5 tracking-wide"
+                                            className="mb-1 block text-[9px] font-medium uppercase tracking-[0.2em] text-white/40"
                                             style={{ fontFamily: MONO }}
                                         >
-                                            CONFIRM
+                                            04 Confirm
                                         </label>
+
                                         <div className="relative">
-                                            <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#565D68] pointer-events-none" />
+                                            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-white/30">
+                                                <Lock size={14} strokeWidth={1.8} />
+                                            </div>
+
                                             <input
                                                 id="confirmPassword"
                                                 type={showConfirmPassword ? "text" : "password"}
@@ -791,19 +688,14 @@ function Signup() {
                                                 required
                                                 autoComplete="new-password"
                                                 placeholder="Re-enter"
-                                                className="w-full bg-[#0A0C10] border border-[#232830] rounded-lg pl-9 pr-9 py-2.5
-                                                           text-sm text-[#E7E9EE] placeholder:text-[#3A4149]
-                                                           outline-none focus:border-[#6C5CE7]
-                                                           focus:shadow-[0_0_0_3px_rgba(232,163,61,0.15),0_0_16px_rgba(232,163,61,0.25)]
-                                                           transition-all duration-300"
+                                                className="w-full border border-white/10 bg-[#141615]/80 py-2 pl-9 pr-9 text-sm text-[#F1EFE8] placeholder-white/20 outline-none transition-all duration-200 focus:border-[#4D9CFF] focus:bg-black/60 focus:ring-1 focus:ring-[#4D9CFF]/30"
                                             />
+
                                             <button
                                                 type="button"
                                                 onClick={() => setShowConfirmPassword((prev) => !prev)}
                                                 aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                                                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7
-                                                           flex items-center justify-center text-[#8B92A0] hover:text-[#E7E9EE]
-                                                           hover:bg-[#161A21] rounded-md transition-colors cursor-pointer"
+                                                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-white/30 transition-colors hover:text-white cursor-pointer"
                                             >
                                                 {showConfirmPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                                             </button>
@@ -811,24 +703,24 @@ function Signup() {
                                     </div>
                                 </div>
 
-                                {/* STRENGTH + MATCH — compact single row under the pair */}
-                                <div>
+                                {/* Password Strength & Match Bar */}
+                                <div className="pt-0.5">
                                     <div className="flex gap-1.5">
                                         {[1, 2, 3, 4, 5].map((level) => (
                                             <div
                                                 key={level}
-                                                className="h-1 flex-1 rounded-full transition-all"
+                                                className="h-1 flex-1 rounded-full transition-all duration-300"
                                                 style={{
                                                     backgroundColor:
                                                         level <= passwordStrength.score
                                                             ? passwordStrength.color
-                                                            : "#1F232B",
+                                                            : "rgba(255,255,255,0.08)",
                                                 }}
                                             />
                                         ))}
                                     </div>
 
-                                    <div className="flex justify-between mt-1.5">
+                                    <div className="flex items-center justify-between mt-1.5">
                                         <span
                                             className="text-[10px]"
                                             style={{
@@ -836,16 +728,16 @@ function Signup() {
                                                 color:
                                                     formData.confirmPassword.length > 0
                                                         ? formData.password === formData.confirmPassword
-                                                            ? "#6FCF97"
-                                                            : "#E2726E"
-                                                        : "#4E5560",
+                                                            ? "#8BE35C"
+                                                            : "#FF6464"
+                                                        : "rgba(255,255,255,0.35)",
                                             }}
                                         >
                                             {formData.confirmPassword.length > 0
                                                 ? formData.password === formData.confirmPassword
-                                                    ? "✓ passwords match"
-                                                    : "✕ no match"
-                                                : "8+ chars, a number & symbol"}
+                                                    ? "✓ Passwords match"
+                                                    : "✕ Passwords do not match"
+                                                : "Min 6+ chars required"}
                                         </span>
 
                                         <span
@@ -857,145 +749,148 @@ function Signup() {
                                     </div>
                                 </div>
 
-                                <button
-                                    type="submit"
-                                    disabled={submitting || googleSubmitting}
-                                    className="
-                                        shine-btn
-                                        w-full
-                                        bg-[#0A0C10]
-                                        border border-[#232830]
-                                        text-[#E7E9EE]
-                                        font-semibold
-                                        py-2.5
-                                        rounded-lg
-                                        flex items-center justify-center gap-2
-                                        cursor-pointer
-                                        outline-none
+                                {/* Sign Up Button — EXACT HOME.JSX PRIMARY BUTTON STYLE */}
+                                <div className="pt-1.5">
+                                    <button
+                                        type="submit"
+                                        disabled={submitting || googleSubmitting}
+                                        className="
+                                            group cursor-pointer relative isolate inline-flex h-12 w-full items-center justify-between
+                                            overflow-hidden
+                                            bg-[#F1EFE8] px-5
+                                            text-sm font-semibold text-black
+                                            [clip-path:polygon(0_0,100%_0,100%_78%,96%_100%,0_100%)]
+                                            transition-all duration-300
+                                            hover:shadow-[0_0_25px_rgba(241,239,232,0.15)]
+                                            disabled:cursor-not-allowed disabled:opacity-50
+                                        "
+                                    >
+                                        {/* BLACK LIQUID FILL */}
+                                        <span
+                                            className="
+                                                pointer-events-none absolute
+                                                left-1/2 top-1/2
+                                                z-0 h-5 w-5
+                                                -translate-x-1/2 -translate-y-1/2
+                                                scale-0 rounded-full
+                                                bg-black
+                                                transition-transform duration-700
+                                                ease-[cubic-bezier(.76,0,.24,1)]
+                                                group-hover:scale-[25]
+                                            "
+                                        />
 
-                                        transition-all duration-300
+                                        <span className="relative z-10 font-bold transition-colors duration-300 group-hover:text-white">
+                                            {submitting ? "Creating Account..." : "Create Account"}
+                                        </span>
 
-                                        hover:border-[#6C5CE7]
-                                        hover:bg-[#10121A]
-
-                                        hover:shadow-[0_0_0_3px_rgba(108,92,231,0.15),0_0_16px_rgba(108,92,231,0.25)]
-
-                                        hover:-translate-y-0.5
-
-                                        focus:border-[#6C5CE7]
-                                        focus:shadow-[0_0_0_3px_rgba(108,92,231,0.15),0_0_16px_rgba(108,92,231,0.25)]
-
-                                        active:translate-y-0
-                                        active:shadow-[0_0_0_3px_rgba(108,92,231,0.15)]
-
-                                        disabled:opacity-50
-                                        disabled:cursor-not-allowed
-                                    "
-                                >
-                                    {submitting ? (
-                                        <>
-                                            <span className="w-4 h-4 border-2 border-[#6C5CE7]/30 border-t-[#6C5CE7] rounded-full animate-spin" />
-                                            Creating account...
-                                        </>
-                                    ) : (
-                                        <>
-                                            Create account
-                                            <ArrowRight size={16} strokeWidth={2.5} />
-                                        </>
-                                    )}
-                                </button>
+                                        <span
+                                            className="
+                                                relative z-10
+                                                flex h-6 w-6 items-center justify-center
+                                                bg-[#4D9CFF] text-white text-xs font-bold
+                                                transition-transform duration-300
+                                                group-hover:translate-x-1
+                                            "
+                                        >
+                                            {submitting ? (
+                                                <span className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
+                                            ) : (
+                                                "↗"
+                                            )}
+                                        </span>
+                                    </button>
+                                </div>
                             </form>
 
-                            <div className="flex items-center gap-3 my-4">
-                                <div className="h-px flex-1 bg-[#1F232B]" />
-                                <span className="text-[#3A4149] text-[10px] tracking-wide" style={{ fontFamily: MONO }}>
+                            {/* Divider */}
+                            <div className="relative z-10 my-3 flex items-center gap-3">
+                                <div className="h-px flex-1 bg-white/10" />
+                                <span
+                                    className="text-[8px] uppercase tracking-[0.24em] text-white/30"
+                                    style={{ fontFamily: MONO }}
+                                >
                                     OR
                                 </span>
-                                <div className="h-px flex-1 bg-[#1F232B]" />
+                                <div className="h-px flex-1 bg-white/10" />
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={handleGoogleSignup}
-                                disabled={submitting || googleSubmitting}
-                                className="
-                                    shine-btn
-                                    w-full
-                                    flex items-center justify-center gap-3
-                                    py-2.5
-                                    rounded-lg
-                                    bg-[#0A0C10]
-                                    border border-[#232830]
-                                    text-[#E7E9EE]
-                                    font-medium text-sm
+                            {/* Google Sign In Button — EXACT HOME.JSX SECONDARY BUTTON STYLE */}
+                            <div className="relative z-10">
+                                <button
+                                    type="button"
+                                    onClick={handleGoogleSignup}
+                                    disabled={submitting || googleSubmitting}
+                                    className="
+                                        group cursor-pointer relative isolate inline-flex h-11 w-full items-center justify-center gap-3
+                                        overflow-hidden
+                                        bg-[#11110F] px-5
+                                        text-xs font-semibold text-white/90
+                                        border border-white/10
+                                        [clip-path:polygon(0_0,100%_0,100%_78%,96%_100%,0_100%)]
+                                        transition-all duration-300
+                                        hover:border-white/25
+                                        disabled:cursor-not-allowed disabled:opacity-50
+                                    "
+                                >
+                                    {/* WHITE/CREAM LIQUID FILL */}
+                                    <span
+                                        className="
+                                            pointer-events-none absolute
+                                            left-1/2 top-1/2
+                                            z-0 h-5 w-5
+                                            -translate-x-1/2 -translate-y-1/2
+                                            scale-0 rounded-full
+                                            bg-[#F1EFE8]
+                                            transition-transform duration-700
+                                            ease-[cubic-bezier(.76,0,.24,1)]
+                                            group-hover:scale-[25]
+                                        "
+                                    />
 
-                                    transition-all duration-300
+                                    <span className="relative z-10 flex items-center gap-2.5 transition-colors duration-300 group-hover:text-black">
+                                        <GoogleIcon />
+                                        <span>Continue with Google</span>
+                                    </span>
+                                </button>
+                            </div>
 
-                                    hover:border-[#6C5CE7]
-                                    hover:bg-[#10121A]
-                                    hover:shadow-[0_0_0_3px_rgba(108,92,231,0.15),0_0_16px_rgba(108,92,231,0.25)]
-                                    hover:-translate-y-0.5
-
-                                    focus:outline-none
-                                    focus:border-[#6C5CE7]
-                                    focus:shadow-[0_0_0_3px_rgba(108,92,231,0.15),0_0_16px_rgba(108,92,231,0.25)]
-
-                                    active:translate-y-0
-
-                                    disabled:opacity-50
-                                    disabled:cursor-not-allowed
-                                "
-                            >
-                                {googleSubmitting ? (
-                                    <span className="w-4 h-4 border-2 border-[#6C5CE7]/30 border-t-[#6C5CE7] rounded-full animate-spin" />
-                                ) : (
-                                    <svg width="17" height="17" viewBox="0 0 24 24">
-                                        <path
-                                            fill="#4285F4"
-                                            d="M21.35 12.23c0-.79-.07-1.55-.22-2.27H12v4.3h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.42Z"
-                                        />
-                                        <path
-                                            fill="#34A853"
-                                            d="M12 21.75c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.53A9.74 9.74 0 0 0 12 21.75Z"
-                                        />
-                                        <path
-                                            fill="#FBBC05"
-                                            d="M6.54 13.84a5.86 5.86 0 0 1 0-3.68V7.63H3.29a9.75 9.75 0 0 0 0 8.74l3.25-2.53Z"
-                                        />
-                                        <path
-                                            fill="#EA4335"
-                                            d="M12 6.13c1.43 0 2.72.49 3.73 1.46l2.8-2.8C16.84 3.17 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.71 5.38l3.25 2.53C7.31 7.85 9.46 6.13 12 6.13Z"
-                                        />
-                                    </svg>
-                                )}
-                                {googleSubmitting ? "Signing up..." : "Continue with Google"}
-                            </button>
-
-                            <p className="text-center text-[#6B7383] text-sm mt-4">
+                            {/* Sign In Link */}
+                            <div className="relative z-10 mt-4 text-center text-xs text-white/40">
                                 Already have an account?{" "}
                                 <Link
                                     to="/login"
                                     state={{ from: destination }}
-                                    className="text-[#6C5CE7] hover:text-[#F2B65A] font-medium no-underline transition-colors"
+                                    className="font-medium text-[#4D9CFF] no-underline transition-colors hover:text-white"
                                 >
-                                    Sign in
+                                    Sign in ↗
                                 </Link>
-                            </p>
                             </div>
                         </div>
-                        </div>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => navigate("/")}
-                            className="flex items-center gap-2 mx-auto mt-4 text-[#6B7383] hover:text-[#AAB1C5] text-sm transition-colors cursor-pointer bg-transparent border-0"
-                        >
-                            ← Back to home
-                        </button>
                     </div>
-                </main>
-            </div>
+                </div>
+            </main>
+
+            {/* =====================================================
+                BOTTOM MINIMAL FOOTER
+            ====================================================== */}
+            <footer className="relative z-20 border-t border-white/[.08] py-3 px-5 sm:px-8 lg:px-14 xl:px-20">
+                <div className="mx-auto flex w-full items-center justify-between">
+                    <p
+                        className="text-[9px] uppercase tracking-[0.22em] text-white/25"
+                        style={{ fontFamily: MONO }}
+                    >
+                        © 2026 AlgoForge
+                    </p>
+
+                    <p
+                        className="hidden sm:block text-[9px] uppercase tracking-[0.22em] text-white/20"
+                        style={{ fontFamily: MONO }}
+                    >
+                        LEARN · VISUALIZE · SOLVE
+                    </p>
+                </div>
+            </footer>
         </div>
     );
 }

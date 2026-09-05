@@ -1,1681 +1,4391 @@
-
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 
-/* ─────────────────────────────────────────
-   Reusable primitives
-───────────────────────────────────────── */
-function SectionTitle({ children }) {
-    return <h2 className="text-xl sm:text-2xl lg:text-4xl font-bold text-cyan-400 mb-3 sm:mb-5">{children}</h2>;
-}
-function Card({ children, className = "" }) {
-    return <div className={`bg-slate-800 p-3 sm:p-4 lg:p-6 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 ${className}`}>{children}</div>;
-}
-function CardTitle({ children }) {
-    return <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-300 mb-3 sm:mb-4">{children}</h3>;
-}
-function NoteBox({ children }) {
-    return <div className="bg-yellow-500/10 border border-yellow-500 p-5 rounded-2xl mb-6">{children}</div>;
-}
-function TipBox({ children }) {
-    return <div className="bg-cyan-500/10 border border-cyan-500 p-6 rounded-2xl">{children}</div>;
-}
-function BulletList({ items }) {
+/* ── LIGHT THEME SYNTAX HIGHLIGHTING & EDITORIAL CODE ── */
+
+const KW_LIST =
+  "int|void|char|bool|string|vector|queue|stack|unordered_map|set|struct|class|public|private|for|while|if|else|return|using|namespace|NULL|nullptr|true|false|malloc|free|sizeof|printf|scanf|cout|cin|endl|define|include";
+const KW = new RegExp(`^(?:${KW_LIST})$`);
+const TOKEN_SPLIT = new RegExp(
+  `(#include\\s*<[^>]+>|"[^"]*"|'[^']*'|\\b(?:${KW_LIST}|\\d+)\\b)`,
+  "g"
+);
+
+function highlightTokens(text) {
+  if (!text) return null;
+  return text.split(TOKEN_SPLIT).map((p, i) => {
+    if (!p) return null;
+    const c = p[0];
+    const cls =
+      c === "#"
+        ? "text-blue-700 font-semibold"
+        : c === '"' || c === "'"
+        ? "text-emerald-700 font-semibold"
+        : /\d/.test(c)
+        ? "text-amber-800 font-semibold"
+        : KW.test(p)
+        ? "text-blue-700 font-semibold"
+        : "text-slate-900";
     return (
-        <ul className="list-disc pl-5 sm:pl-8 text-slate-300 space-y-2 sm:space-y-3 text-[9px] min-[380px]:text-[10px] sm:text-sm lg:text-lg">
-            {items.map((item, i) => <li key={i}>{item}</li>)}
-        </ul>
+      <span key={i} className={cls}>
+        {p}
+      </span>
     );
+  });
 }
-function Section({ children, id }) {
+
+function highlightLine(line) {
+  if (!line) return "\u00A0";
+  const c = line.indexOf("//");
+  if (c !== -1) {
     return (
-        <div id={id} className="bg-slate-900 p-3 sm:p-5 lg:p-8 rounded-xl sm:rounded-2xl lg:rounded-3xl mb-5 sm:mb-10 scroll-mt-6 min-w-0">
-            {children}
+      <>
+        {highlightTokens(line.slice(0, c))}
+        <span className="text-slate-500 italic font-medium">{line.slice(c)}</span>
+      </>
+    );
+  }
+  return highlightTokens(line);
+}
+
+function EditorialCode({ title, language = "C++", code }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+
+  const lines = code.trim().split("\n");
+
+  return (
+    <div className="w-full pt-4 pb-2 border-t border-slate-200 first:border-t-0 first:pt-0 my-4">
+      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+            {language}
+          </span>
+          <span className="text-slate-400 text-xs">/</span>
+          <h4 className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 tracking-tight font-mono">
+            {title}
+          </h4>
         </div>
-    );
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+        >
+          <span>{copied ? "✓ Copied" : "Copy"}</span>
+          <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">
+            ↗
+          </span>
+        </button>
+      </div>
+
+      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-hidden">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex items-start hover:bg-slate-100/70 py-[1px] -mx-2 px-2 rounded transition-colors"
+          >
+            <span className="text-slate-400 text-xs font-mono select-none w-7 sm:w-8 shrink-0 text-right pr-3 sm:pr-4 pt-0.5 font-medium">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <span className="text-slate-900 whitespace-pre-wrap break-words flex-1 font-mono">
+              {highlightLine(line)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
-function ComplexityBar({ traversal, search, height, space, structure }) {
-    return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            {[
-                { label: "Traversal", val: traversal, color: "text-green-400", bg: "bg-green-500/10 border-green-600" },
-                { label: "Search (unsorted)", val: search, color: "text-yellow-300", bg: "bg-yellow-500/10 border-yellow-600" },
-                { label: "Height/Depth", val: height, color: "text-cyan-400", bg: "bg-cyan-500/10 border-cyan-600" },
-                { label: "Space (recursion)", val: space, color: "text-purple-300", bg: "bg-purple-500/10 border-purple-600" },
-            ].map(({ label, val, color, bg }) => (
-                <div key={label} className={`border rounded-xl p-3 text-center ${bg}`}>
-                    <p className="text-slate-400 text-xs mb-1">{label}</p>
-                    <p className={`font-bold font-mono text-sm ${color}`}>{val}</p>
-                </div>
-            ))}
-            {structure && (
-                <div className="col-span-2 sm:col-span-4 border rounded-xl p-3 text-center bg-slate-700/40 border-slate-600">
-                    <p className="text-slate-400 text-xs mb-1">Underlying Structure</p>
-                    <p className="font-bold font-mono text-sm text-white">{structure}</p>
-                </div>
-            )}
-        </div>
-    );
+
+/* ── LIGHT THEME PRIMITIVES & EDITORIAL HELPERS ── */
+
+function SectionMarker({ children }) {
+  return (
+    <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-2.5 font-mono font-bold">
+      <span className="h-px w-8 bg-slate-400" />
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section
+      id={id}
+      className={`w-full py-10 sm:py-14 border-t border-slate-200/90 first:border-t-0 first:pt-0 scroll-mt-20 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function SectionTitle({ children, marker }) {
+  return (
+    <div className="mb-6 sm:mb-8">
+      {marker && <SectionMarker>{marker}</SectionMarker>}
+      <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+function NoteBox({ children, className = "" }) {
+  return (
+    <div
+      className={`rounded-xl border border-amber-300 bg-amber-50/80 p-4 sm:p-5 mb-5 text-amber-950 shadow-2xs ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function TipBox({ children, className = "" }) {
+  return (
+    <div
+      className={`rounded-xl border border-blue-300 bg-blue-50/80 p-4 sm:p-5 mb-5 text-blue-950 shadow-2xs ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Badge({ children, color = "cyan" }) {
+  const colors = {
+    cyan: "bg-blue-50 text-blue-700 border-blue-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    green: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    red: "bg-rose-50 text-rose-700 border-rose-200",
+  };
+  return (
+    <span
+      className={`text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-md border ${
+        colors[color] || colors.cyan
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function ComplexityBar({ traversal, search, height, space }) {
+  return (
+    <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-6">
+      <div className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs">
+        <span className="text-slate-800 text-xs font-semibold">Traversal</span>
+        <Badge color="green">{traversal}</Badge>
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs">
+        <span className="text-slate-800 text-xs font-semibold">Search (Unsorted)</span>
+        <Badge color="yellow">{search}</Badge>
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs">
+        <span className="text-slate-800 text-xs font-semibold">Height / Depth</span>
+        <Badge color="cyan">{height}</Badge>
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs">
+        <span className="text-slate-800 text-xs font-semibold">Stack Space</span>
+        <Badge color="cyan">{space}</Badge>
+      </div>
+    </div>
+  );
+}
+
+function VisualizerButtons({ onStart, onNext, onAuto, onPause, onReset, running, done, autoPlay }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-4 mt-3 border-t border-slate-200">
+      <button
+        type="button"
+        onClick={onStart}
+        disabled={running && !done}
+        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs sm:text-sm font-semibold text-white shadow-2xs transition-all hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed font-mono active:scale-[0.98]"
+      >
+        ▶ Start
+      </button>
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={!running || autoPlay || done}
+        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-mono active:scale-[0.98]"
+      >
+        ❯ Next Step
+      </button>
+      <button
+        type="button"
+        onClick={onAuto}
+        disabled={!running || done || autoPlay}
+        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50/70 px-4 text-xs sm:text-sm font-semibold text-blue-900 shadow-2xs transition-all hover:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed font-mono active:scale-[0.98]"
+      >
+        ⏵ Auto Play
+      </button>
+      <button
+        type="button"
+        onClick={onPause}
+        disabled={!autoPlay}
+        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/70 px-4 text-xs sm:text-sm font-semibold text-amber-900 shadow-2xs transition-all hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed font-mono active:scale-[0.98]"
+      >
+        ⏸ Pause
+      </button>
+      <button
+        type="button"
+        onClick={onReset}
+        className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-100 font-mono active:scale-[0.98]"
+      >
+        ↺ Reset
+      </button>
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────
-   Tree Traversal Visualizer (original)
+   1. Tree Traversal Visualizer (Light Theme)
 ───────────────────────────────────────── */
-function TreeVisualizer() {
-    const NODES = [
-        { id: 1, val: 1, x: 350, y: 40 }, { id: 2, val: 2, x: 175, y: 150 },
-        { id: 3, val: 3, x: 525, y: 150 }, { id: 4, val: 4, x: 87, y: 260 },
-        { id: 5, val: 5, x: 262, y: 260 }, { id: 6, val: 6, x: 437, y: 260 },
-        { id: 7, val: 7, x: 612, y: 260 },
-    ];
-    const EDGES = [[1,2],[1,3],[2,4],[2,5],[3,6],[3,7]];
-    const ORDERS = {
-        preorder: [1,2,4,5,3,6,7], inorder: [4,2,5,1,6,3,7],
-        postorder: [4,5,2,6,7,3,1], levelorder: [1,2,3,4,5,6,7],
-    };
-    const labels = {
-        preorder: "Preorder — Root → Left → Right", inorder: "Inorder — Left → Root → Right",
-        postorder: "Postorder — Left → Right → Root", levelorder: "Level Order (BFS) — level by level, left to right",
-    };
-    const [traversal, setTraversal] = useState("preorder");
-    const [visited, setVisited] = useState([]);
-    const [current, setCurrent] = useState(null);
-    const [running, setRunning] = useState(false);
-    const stopRef = useRef(false);
-    const delay = ms => new Promise(r => setTimeout(r, ms));
-    const run = async () => {
-        stopRef.current = false; setRunning(true); setVisited([]); setCurrent(null);
-        for (const id of ORDERS[traversal]) {
-            if (stopRef.current) break;
-            setCurrent(id); await delay(550); setVisited(v => [...v, id]); await delay(80);
-        }
-        setCurrent(null); setRunning(false);
-    };
-    const reset = () => { stopRef.current = true; setVisited([]); setCurrent(null); setRunning(false); };
-    const selectTraversal = key => { reset(); setTraversal(key); };
-    return (
-        <Card>
-            <CardTitle>Tree Traversal — Live Visualizer</CardTitle>
-            <div className="flex gap-2 mb-6 flex-wrap">
-                {Object.keys(ORDERS).map(key => (
-                    <button key={key} onClick={() => selectTraversal(key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${traversal === key ? "bg-cyan-500 text-black" : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`}>
-                        {key === "levelorder" ? "Level Order" : key.charAt(0).toUpperCase() + key.slice(1)}
-                    </button>
-                ))}
-            </div>
-            <svg viewBox="0 0 700 320" className="w-full h-auto mb-4">
-                {EDGES.map(([a,b], i) => {
-                    const na = NODES.find(n => n.id === a), nb = NODES.find(n => n.id === b);
-                    return <line key={i} x1={na.x} y1={na.y} x2={nb.x} y2={nb.y} stroke="#475569" strokeWidth="2" />;
-                })}
-                {NODES.map(n => {
-                    const isVisited = visited.includes(n.id), isCurrent = current === n.id;
-                    return (
-                        <g key={n.id}>
-                            <circle cx={n.x} cy={n.y} r="26"
-                                fill={isCurrent ? "#facc15" : isVisited ? "rgba(34,197,94,0.18)" : "#1e293b"}
-                                stroke={isCurrent ? "#facc15" : isVisited ? "#22c55e" : "#475569"} strokeWidth="3" />
-                            <text x={n.x} y={n.y+6} textAnchor="middle" fontSize="18" fontWeight="bold"
-                                fill={isCurrent ? "#000000" : isVisited ? "#86efac" : "#cbd5e1"} fontFamily="monospace">{n.val}</text>
-                        </g>
-                    );
-                })}
+const TRAV_NODES = [
+  { id: 1, val: 1, x: 260, y: 35, level: 0 },
+  { id: 2, val: 2, x: 130, y: 110, level: 1 },
+  { id: 3, val: 3, x: 390, y: 110, level: 1 },
+  { id: 4, val: 4, x: 65, y: 195, level: 2 },
+  { id: 5, val: 5, x: 195, y: 195, level: 2 },
+  { id: 6, val: 6, x: 325, y: 195, level: 2 },
+  { id: 7, val: 7, x: 455, y: 195, level: 2 },
+];
+const TRAV_EDGES = [
+  [1, 2],
+  [1, 3],
+  [2, 4],
+  [2, 5],
+  [3, 6],
+  [3, 7],
+];
+const TRAV_ORDERS = {
+  preorder: [1, 2, 4, 5, 3, 6, 7],
+  inorder: [4, 2, 5, 1, 6, 3, 7],
+  postorder: [4, 5, 2, 6, 7, 3, 1],
+  levelorder: [1, 2, 3, 4, 5, 6, 7],
+};
+const TRAV_DESCS = {
+  preorder: "ROOT → LEFT → RIGHT: Processes root before recursing into children.",
+  inorder: "LEFT → ROOT → RIGHT: Visits left subtree, then root, then right subtree (yields sorted sequence in BST).",
+  postorder: "LEFT → RIGHT → ROOT: Evaluates children first before processing root (ideal for tree deletion and bottom-up evaluation).",
+  levelorder: "LEVEL BY LEVEL: Breadth-first search using an explicit FIFO queue, left to right.",
+};
+
+function TreeTraversalVisualizer() {
+  const [traversal, setTraversal] = useState("preorder");
+  const [stepIdx, setStepIdx] = useState(-1);
+  const [running, setRunning] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(false);
+  const timerRef = useRef(null);
+
+  const order = TRAV_ORDERS[traversal];
+  const done = stepIdx >= order.length - 1;
+  const currentId = stepIdx >= 0 ? order[stepIdx] : null;
+  const visited = stepIdx >= 0 ? order.slice(0, stepIdx + 1) : [];
+
+  const start = () => {
+    setStepIdx(0);
+    setRunning(true);
+  };
+
+  const next = () => {
+    if (stepIdx < order.length - 1) {
+      setStepIdx((p) => p + 1);
+    }
+  };
+
+  const reset = () => {
+    clearInterval(timerRef.current);
+    setStepIdx(-1);
+    setRunning(false);
+    setAutoPlay(false);
+  };
+
+  const selectTraversal = (key) => {
+    reset();
+    setTraversal(key);
+  };
+
+  useEffect(() => {
+    if (autoPlay && running) {
+      timerRef.current = setInterval(() => {
+        setStepIdx((p) => {
+          if (p >= order.length - 1) {
+            clearInterval(timerRef.current);
+            setAutoPlay(false);
+            return p;
+          }
+          return p + 1;
+        });
+      }, 600);
+    } else clearInterval(timerRef.current);
+    return () => clearInterval(timerRef.current);
+  }, [autoPlay, running, order]);
+
+  return (
+    <div className="w-full my-6">
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            🌳 Interactive Tree Traversals (DFS & BFS)
+          </h3>
+          <p className="text-xs text-slate-500 font-mono mt-0.5">
+            {TRAV_DESCS[traversal]}
+          </p>
+        </div>
+
+        {/* Traversal Selector Tabs */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {Object.keys(TRAV_ORDERS).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => selectTraversal(key)}
+              className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                traversal === key
+                  ? "bg-slate-900 text-white shadow-2xs"
+                  : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {key === "levelorder"
+                ? "Level Order (BFS)"
+                : key.charAt(0).toUpperCase() + key.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0 w-full items-start">
+        {/* Left: SVG Tree Visualizer */}
+        <div className="lg:col-span-7 flex flex-col items-center sm:items-start">
+          <div className="w-full bg-slate-50/70 border border-slate-200 rounded-xl p-3 sm:p-4 overflow-x-auto">
+            <svg viewBox="0 0 520 250" className="w-full min-w-[340px] max-w-[500px] mx-auto">
+              {/* Edges */}
+              {TRAV_EDGES.map(([a, b]) => {
+                const na = TRAV_NODES.find((n) => n.id === a);
+                const nb = TRAV_NODES.find((n) => n.id === b);
+                const isEdgeVisited = visited.includes(a) && visited.includes(b);
+                const isEdgeActive = currentId === b && visited.includes(a);
+
+                return (
+                  <line
+                    key={`${a}-${b}`}
+                    x1={na.x}
+                    y1={na.y}
+                    x2={nb.x}
+                    y2={nb.y}
+                    stroke={isEdgeActive ? "#2563eb" : isEdgeVisited ? "#22c55e" : "#cbd5e1"}
+                    strokeWidth={isEdgeActive ? "2.5" : "1.5"}
+                  />
+                );
+              })}
+
+              {/* Nodes */}
+              {TRAV_NODES.map((n) => {
+                const isCurrent = currentId === n.id;
+                const isVisited = visited.includes(n.id);
+
+                let fill = "#ffffff";
+                let stroke = "#cbd5e1";
+                let text = "#334155";
+
+                if (isCurrent) {
+                  fill = "#eff6ff";
+                  stroke = "#2563eb";
+                  text = "#1e40af";
+                } else if (isVisited) {
+                  fill = "#f0fdf4";
+                  stroke = "#22c55e";
+                  text = "#15803d";
+                }
+
+                return (
+                  <g key={n.id}>
+                    {isCurrent && (
+                      <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r="23"
+                        fill="none"
+                        stroke="#3b82f6"
+                        strokeWidth="2.5"
+                        strokeDasharray="4 3"
+                      />
+                    )}
+                    <circle
+                      cx={n.x}
+                      cy={n.y}
+                      r="19"
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={n.x}
+                      y={n.y + 5}
+                      textAnchor="middle"
+                      fontSize="13"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                      fill={text}
+                    >
+                      {n.val}
+                    </text>
+                  </g>
+                );
+              })}
             </svg>
-            <p className="text-cyan-400 text-sm font-semibold mb-2">{labels[traversal]}</p>
-            <div className="bg-slate-950 border border-slate-700 rounded-xl p-4 mb-4 min-h-[56px] flex items-center flex-wrap gap-2">
-                {visited.length === 0 && <span className="text-slate-500 text-sm">Output will appear here as nodes are visited...</span>}
-                {visited.map((id, i) => (
-                    <span key={i} className="bg-green-500/20 border border-green-500 text-green-300 font-mono font-bold px-3 py-1 rounded-lg text-sm">
-                        {NODES.find(n => n.id === id).val}
-                    </span>
-                ))}
+          </div>
+
+          {/* Legend */}
+          <div className="flex gap-3 sm:gap-5 mt-3 text-[11px] text-slate-600 flex-wrap font-medium">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" /> Current Node
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Visited Node
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full border border-slate-400 bg-white inline-block" /> Unvisited
+            </span>
+          </div>
+        </div>
+
+        {/* Right: State & Output Sequence */}
+        <div className="lg:col-span-5 space-y-3 w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-y border-slate-200 text-xs font-mono">
+            <div>
+              <span className="text-slate-500">STEP:</span>{" "}
+              <span className="font-bold text-blue-700">
+                {Math.max(0, stepIdx + 1)} / {order.length}
+              </span>
             </div>
-            <div className="flex gap-3">
-                <button onClick={run} disabled={running}
-                    className="bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-600 text-black disabled:text-slate-400 px-5 py-2 rounded-xl font-bold text-sm transition-all">
-                    {running ? "Traversing..." : "▶ Run Traversal"}
-                </button>
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-5 py-2 rounded-xl font-bold text-sm transition-all">Reset</button>
+            <div>
+              <span className="text-slate-500">CURRENT NODE:</span>{" "}
+              <span className="font-bold text-slate-900">{currentId ?? "None"}</span>
             </div>
-        </Card>
-    );
+            <div>
+              <span className="text-slate-500">STATUS:</span>{" "}
+              <span className="font-bold text-emerald-700">
+                {done ? "COMPLETE" : running ? "TRAVERSING" : "IDLE"}
+              </span>
+            </div>
+          </div>
+
+          {/* Traversal Output Sequence */}
+          <div className="py-2 border-b border-slate-200">
+            <span className="text-slate-500 text-xs font-mono uppercase tracking-wider block mb-1.5">
+              Output Sequence ({visited.length} visited):
+            </span>
+            <div className="flex items-center gap-1.5 flex-wrap min-h-8">
+              {visited.length === 0 ? (
+                <span className="text-slate-400 text-xs font-mono italic">
+                  Press Start to begin traversal...
+                </span>
+              ) : (
+                visited.map((v, i) => (
+                  <span
+                    key={i}
+                    className="flex items-center gap-1 font-mono text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded"
+                  >
+                    {v}
+                    {i < visited.length - 1 && (
+                      <span className="text-slate-400 font-normal">→</span>
+                    )}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Call Stack / Queue State */}
+          <div className="py-2 border-b border-slate-200">
+            <span className="text-slate-500 text-xs font-mono uppercase tracking-wider block mb-1">
+              {traversal === "levelorder" ? "BFS Queue State:" : "DFS Recursion Call Chain:"}
+            </span>
+            <div className="font-mono text-xs text-slate-700 bg-slate-50 p-2 rounded border border-slate-200">
+              {currentId ? (
+                <span>
+                  {traversal === "levelorder"
+                    ? `Queue front dequeued: Node(${currentId}). Enqueuing available children.`
+                    : `Active stack frame: visit(node = ${currentId})`}
+                </span>
+              ) : (
+                <span className="text-slate-400 italic">Call stack idle.</span>
+              )}
+            </div>
+          </div>
+
+          {/* Explanation Callout */}
+          {currentId && (
+            <div className="p-3 rounded-r-lg border-l-4 border-blue-600 bg-blue-50/70 text-xs sm:text-[13px] font-mono leading-relaxed text-blue-950">
+              Step {stepIdx + 1}: Visited Node <span className="font-bold">{currentId}</span>.{" "}
+              {TRAV_NODES.find((n) => n.id === currentId)?.level === 2
+                ? "Reached a leaf node."
+                : "Internal node processed, advancing according to traversal order."}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <VisualizerButtons
+        onStart={start}
+        onNext={next}
+        onAuto={() => setAutoPlay(true)}
+        onPause={() => setAutoPlay(false)}
+        onReset={reset}
+        running={running}
+        done={done}
+        autoPlay={autoPlay}
+      />
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────
-   NEW: Tree Construction Visualizer
+   2. Tree Types Structural SVG Diagrams
+───────────────────────────────────────── */
+function TreeTypesVisualizer() {
+  const [selectedType, setSelectedType] = useState("full");
+
+  const types = {
+    full: {
+      name: "Full Binary Tree (Strict / Proper)",
+      desc: "Every node has exactly 0 or 2 children. No node ever has exactly 1 child.",
+      formula: "Leaves = Internal Nodes + 1 (L = I + 1)",
+      nodes: [
+        { id: 1, val: "1", x: 150, y: 30 },
+        { id: 2, val: "2", x: 80, y: 90 },
+        { id: 3, val: "3", x: 220, y: 90 },
+        { id: 4, val: "4", x: 40, y: 150 },
+        { id: 5, val: "5", x: 120, y: 150 },
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+        [2, 4],
+        [2, 5],
+      ],
+      note: "Node 1 has 2 children, Node 2 has 2 children, Node 3, 4, 5 have 0 children.",
+    },
+    complete: {
+      name: "Complete Binary Tree",
+      desc: "All levels are completely filled except possibly the last level, which is filled from left to right with no gaps.",
+      formula: "Enables compact 0-indexed array representation: left=2i+1, right=2i+2",
+      nodes: [
+        { id: 1, val: "1", x: 150, y: 30 },
+        { id: 2, val: "2", x: 80, y: 90 },
+        { id: 3, val: "3", x: 220, y: 90 },
+        { id: 4, val: "4", x: 40, y: 150 },
+        { id: 5, val: "5", x: 120, y: 150 },
+        { id: 6, val: "6", x: 180, y: 150 },
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+        [2, 4],
+        [2, 5],
+        [3, 6],
+      ],
+      note: "Last level has nodes 4, 5, 6 packed to the left with no gap before 6.",
+    },
+    perfect: {
+      name: "Perfect Binary Tree",
+      desc: "All internal nodes have exactly 2 children, and all leaf nodes reside at the exact same depth.",
+      formula: "Total Nodes = 2^(h+1) - 1, Total Leaves = 2^h",
+      nodes: [
+        { id: 1, val: "1", x: 150, y: 30 },
+        { id: 2, val: "2", x: 80, y: 90 },
+        { id: 3, val: "3", x: 220, y: 90 },
+        { id: 4, val: "4", x: 45, y: 150 },
+        { id: 5, val: "5", x: 115, y: 150 },
+        { id: 6, val: "6", x: 185, y: 150 },
+        { id: 7, val: "7", x: 255, y: 150 },
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+        [2, 4],
+        [2, 5],
+        [3, 6],
+        [3, 7],
+      ],
+      note: "Height 2 tree with exactly 2^(2+1) - 1 = 7 nodes and all 4 leaves at depth 2.",
+    },
+    balanced: {
+      name: "Balanced Binary Tree (AVL Property)",
+      desc: "For every node, the height difference between its left and right subtrees is at most 1 (|h_left - h_right| ≤ 1).",
+      formula: "Guarantees logarithmic height: Height = O(log n)",
+      nodes: [
+        { id: 1, val: "1", x: 150, y: 30 },
+        { id: 2, val: "2", x: 80, y: 90 },
+        { id: 3, val: "3", x: 220, y: 90 },
+        { id: 4, val: "4", x: 45, y: 150 },
+        { id: 5, val: "5", x: 115, y: 150 },
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+        [2, 4],
+        [2, 5],
+      ],
+      note: "At Root 1: left height is 2, right height is 1 (|2-1| = 1 ≤ 1). Balanced!",
+    },
+    skewed: {
+      name: "Skewed / Degenerate Binary Tree",
+      desc: "Every internal node has only one child. The tree leans entirely to the left or right, behaving like a linked list.",
+      formula: "Worst case search complexity degrades to linear time: O(n)",
+      nodes: [
+        { id: 1, val: "1", x: 60, y: 30 },
+        { id: 2, val: "2", x: 110, y: 75 },
+        { id: 3, val: "3", x: 160, y: 120 },
+        { id: 4, val: "4", x: 210, y: 165 },
+      ],
+      edges: [
+        [1, 2],
+        [2, 3],
+        [3, 4],
+      ],
+      note: "Right-skewed tree: height = n - 1 = 3. Search behaves as linear pointer chase.",
+    },
+  };
+
+  const cur = types[selectedType];
+
+  return (
+    <div className="w-full my-6">
+      {/* Category selector */}
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        {Object.entries(types).map(([k, t]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setSelectedType(k)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+              selectedType === k
+                ? "bg-slate-900 text-white shadow-2xs"
+                : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {t.name.split(" ")[0]} Tree
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        {/* SVG Drawing */}
+        <div className="md:col-span-6 flex justify-center bg-slate-50/70 border border-slate-200 rounded-xl p-4">
+          <svg viewBox="0 0 300 190" className="w-full max-w-[280px]">
+            {cur.edges.map(([a, b]) => {
+              const na = cur.nodes.find((n) => n.id === a);
+              const nb = cur.nodes.find((n) => n.id === b);
+              return (
+                <line
+                  key={`${a}-${b}`}
+                  x1={na.x}
+                  y1={na.y}
+                  x2={nb.x}
+                  y2={nb.y}
+                  stroke="#94a3b8"
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+            {cur.nodes.map((n) => (
+              <g key={n.id}>
+                <circle cx={n.x} cy={n.y} r="16" fill="#ffffff" stroke="#3b82f6" strokeWidth="2" />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                  fill="#1e3a8a"
+                >
+                  {n.val}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+
+        {/* Text Description */}
+        <div className="md:col-span-6 space-y-2">
+          <h4 className="text-base font-bold text-slate-900 font-mono">{cur.name}</h4>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+            {cur.desc}
+          </p>
+          <div className="border-l-2 border-blue-600 pl-3 py-1 font-mono text-xs text-blue-950 font-semibold">
+            Formula: {cur.formula}
+          </div>
+          <p className="text-xs text-slate-500 font-mono italic mt-1">
+            Note: {cur.note}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   3. Interactive BST Operations Visualizer
+───────────────────────────────────────── */
+function BSTVisualizer() {
+  const INITIAL_BST = [
+    { val: 50, x: 250, y: 35, left: 30, right: 70 },
+    { val: 30, x: 130, y: 105, left: 20, right: 40 },
+    { val: 70, x: 370, y: 105, left: 60, right: 80 },
+    { val: 20, x: 70, y: 175, left: null, right: null },
+    { val: 40, x: 190, y: 175, left: null, right: null },
+    { val: 60, x: 310, y: 175, left: null, right: null },
+    { val: 80, x: 430, y: 175, left: null, right: null },
+  ];
+
+  const [nodes, setNodes] = useState(INITIAL_BST);
+  const [inputVal, setInputVal] = useState("40");
+  const [activePath, setActivePath] = useState([]);
+  const [successorVal, setSuccessorVal] = useState(null);
+  const [statusMsg, setStatusMsg] = useState("Enter a key or choose an operation below.");
+  const [statusType, setStatusType] = useState("idle");
+
+  const search = (targetOverride) => {
+    const target = targetOverride !== undefined ? targetOverride : parseInt(inputVal, 10);
+    if (isNaN(target)) return;
+
+    const rootNode = nodes.find((n) => !nodes.some((p) => p.left === n.val || p.right === n.val));
+    if (!rootNode) return;
+
+    const path = [];
+    let cur = rootNode.val;
+    let found = false;
+
+    while (cur !== null && cur !== undefined) {
+      path.push(cur);
+      const node = nodes.find((n) => n.val === cur);
+      if (!node) break;
+      if (target === cur) {
+        found = true;
+        break;
+      }
+      cur = target < cur ? node.left : node.right;
+    }
+
+    setActivePath(path);
+    setSuccessorVal(null);
+    if (found) {
+      setStatusType("success");
+      setStatusMsg(`✓ Value ${target} FOUND! Search path traversed: ${path.join(" → ")}.`);
+    } else {
+      setStatusType("fail");
+      setStatusMsg(`✗ Value ${target} NOT FOUND. Traversed search path: ${path.join(" → ")}.`);
+    }
+  };
+
+  const insert = (valOverride) => {
+    const val = valOverride !== undefined ? valOverride : parseInt(inputVal, 10);
+    if (isNaN(val)) return;
+
+    if (nodes.find((n) => n.val === val)) {
+      setStatusType("fail");
+      setStatusMsg(`Duplicate key ${val} rejected — Binary Search Trees require strictly unique keys.`);
+      return;
+    }
+
+    if (nodes.length >= 10) {
+      setStatusType("info");
+      setStatusMsg("Visualizer capacity reached (max 10 nodes for clean spacing). Reset to continue.");
+      return;
+    }
+
+    // Standard insertions with designated coordinates
+    if (val === 65) {
+      const updated = nodes.map((n) => (n.val === 60 ? { ...n, right: 65 } : n));
+      updated.push({ val: 65, x: 345, y: 225, left: null, right: null });
+      setNodes(updated);
+      setActivePath([50, 70, 60, 65]);
+      setSuccessorVal(null);
+      setStatusType("success");
+      setStatusMsg(`✓ Inserted 65: Traversed 50 → 70 (left) → 60 (right). Attached 65 as right leaf!`);
+    } else if (val === 25) {
+      const updated = nodes.map((n) => (n.val === 20 ? { ...n, right: 25 } : n));
+      updated.push({ val: 25, x: 100, y: 225, left: null, right: null });
+      setNodes(updated);
+      setActivePath([50, 30, 20, 25]);
+      setSuccessorVal(null);
+      setStatusType("success");
+      setStatusMsg(`✓ Inserted 25: Traversed 50 → 30 → 20 (right). Attached 25 as right leaf!`);
+    } else if (val === 85) {
+      const updated = nodes.map((n) => (n.val === 80 ? { ...n, right: 85 } : n));
+      updated.push({ val: 85, x: 460, y: 225, left: null, right: null });
+      setNodes(updated);
+      setActivePath([50, 70, 80, 85]);
+      setSuccessorVal(null);
+      setStatusType("success");
+      setStatusMsg(`✓ Inserted 85: Traversed 50 → 70 → 80 (right). Attached 85 as right leaf!`);
+    } else {
+      setStatusType("info");
+      setStatusMsg(`Try inserting preset values 25, 65, or 85 to see live leaf attachments!`);
+    }
+  };
+
+  const deleteNode = (targetOverride) => {
+    const target = targetOverride !== undefined ? targetOverride : parseInt(inputVal, 10);
+    if (isNaN(target)) return;
+
+    const targetNode = nodes.find((n) => n.val === target);
+    if (!targetNode) {
+      setStatusType("fail");
+      setStatusMsg(`Cannot delete ${target}: Node does not exist in current BST.`);
+      return;
+    }
+
+    const hasLeft = targetNode.left !== null;
+    const hasRight = targetNode.right !== null;
+
+    // CASE 1: Leaf Node (0 children)
+    if (!hasLeft && !hasRight) {
+      const updated = nodes
+        .filter((n) => n.val !== target)
+        .map((n) => ({
+          ...n,
+          left: n.left === target ? null : n.left,
+          right: n.right === target ? null : n.right,
+        }));
+      setNodes(updated);
+      setActivePath([target]);
+      setSuccessorVal(null);
+      setStatusType("success");
+      setStatusMsg(`CASE 1 (Leaf Deletion): Removed node ${target}. Parent pointer set to null in O(1).`);
+      return;
+    }
+
+    // CASE 2: Node with 1 Child
+    if ((hasLeft && !hasRight) || (!hasLeft && hasRight)) {
+      const childVal = hasLeft ? targetNode.left : targetNode.right;
+      const childNode = nodes.find((n) => n.val === childVal);
+
+      const updated = nodes
+        .filter((n) => n.val !== target)
+        .map((n) => {
+          if (n.val === childVal) {
+            return { ...n, x: targetNode.x, y: targetNode.y };
+          }
+          return {
+            ...n,
+            left: n.left === target ? childVal : n.left,
+            right: n.right === target ? childVal : n.right,
+          };
+        });
+      setNodes(updated);
+      setActivePath([childVal]);
+      setSuccessorVal(null);
+      setStatusType("success");
+      setStatusMsg(`CASE 2 (1 Child): Removed node ${target}. Promoted child node ${childVal} to take its position.`);
+      return;
+    }
+
+    // CASE 3: Node with 2 Children
+    if (hasLeft && hasRight) {
+      // Inorder Successor: smallest in right subtree
+      let succ = targetNode.right;
+      let succNode = nodes.find((n) => n.val === succ);
+      while (succNode && succNode.left !== null) {
+        succ = succNode.left;
+        succNode = nodes.find((n) => n.val === succ);
+      }
+
+      const succVal = succ;
+      const succRightChild = succNode ? succNode.right : null;
+
+      // Replace targetNode with succVal, and delete succNode from right subtree
+      const updated = nodes
+        .filter((n) => n.val !== succVal)
+        .map((n) => {
+          if (n.val === target) {
+            return { ...n, val: succVal };
+          }
+          if (n.val === targetNode.right && succVal === targetNode.right) {
+            // Successor was immediate right child
+            return { ...n, right: succRightChild };
+          }
+          return {
+            ...n,
+            left: n.left === succVal ? succRightChild : n.left,
+            right: n.right === succVal ? succRightChild : n.right,
+          };
+        });
+
+      setNodes(updated);
+      setActivePath([targetNode.val]);
+      setSuccessorVal(succVal);
+      setStatusType("success");
+      setStatusMsg(`CASE 3 (2 Children): Deleted ${target} by copying Inorder Successor (${succVal}), then removing successor leaf.`);
+    }
+  };
+
+  const resetTree = () => {
+    setNodes(INITIAL_BST);
+    setActivePath([]);
+    setSuccessorVal(null);
+    setStatusType("idle");
+    setStatusMsg("BST reset to standard 7-node balanced configuration.");
+  };
+
+  return (
+    <div className="w-full my-6">
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            🔍 Interactive BST Operations (Search, Insert, Delete)
+          </h3>
+          <p className="text-xs text-slate-500 font-mono mt-0.5">
+            Key Invariant: Left Subtree &lt; Node &lt; Right Subtree
+          </p>
+        </div>
+
+        {/* Input & Primary Action Controls */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            type="number"
+            value={inputVal}
+            onChange={(e) => setInputVal(e.target.value)}
+            className="w-16 sm:w-20 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900 focus:border-blue-500 focus:outline-none shadow-2xs"
+            placeholder="Key"
+          />
+          <button
+            type="button"
+            onClick={() => search()}
+            className="px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 text-white shadow-2xs hover:bg-black transition-all cursor-pointer"
+          >
+            Search
+          </button>
+          <button
+            type="button"
+            onClick={() => insert()}
+            className="px-3 py-1 rounded-lg text-xs font-mono font-bold border border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100 transition-all cursor-pointer shadow-2xs"
+          >
+            + Insert
+          </button>
+          <button
+            type="button"
+            onClick={() => deleteNode()}
+            className="px-3 py-1 rounded-lg text-xs font-mono font-bold border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 transition-all cursor-pointer shadow-2xs"
+          >
+            − Delete
+          </button>
+          <button
+            type="button"
+            onClick={resetTree}
+            className="px-3 py-1 rounded-lg text-xs font-mono font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-all cursor-pointer shadow-2xs"
+          >
+            ↺ Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Quick Interactive Presets for 3 Deletion Cases */}
+      <div className="flex items-center gap-2 mb-4 flex-wrap text-xs font-mono">
+        <span className="text-slate-500 font-bold uppercase tracking-wider text-[11px]">Quick Tests:</span>
+        <button
+          type="button"
+          onClick={() => { setInputVal("20"); deleteNode(20); }}
+          className="px-2.5 py-0.5 rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+        >
+          Case 1: Del Leaf (20)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            insert(65);
+            setTimeout(() => { deleteNode(60); }, 700);
+          }}
+          className="px-2.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+        >
+          Case 2: Del 1-Child (60)
+        </button>
+        <button
+          type="button"
+          onClick={() => { setInputVal("30"); deleteNode(30); }}
+          className="px-2.5 py-0.5 rounded border border-purple-300 bg-purple-50 text-purple-900 hover:bg-purple-100 transition-colors cursor-pointer"
+        >
+          Case 3: Del 2-Children (30)
+        </button>
+        <button
+          type="button"
+          onClick={() => { setInputVal("50"); deleteNode(50); }}
+          className="px-2.5 py-0.5 rounded border border-purple-300 bg-purple-50 text-purple-900 hover:bg-purple-100 transition-colors cursor-pointer"
+        >
+          Case 3: Del Root (50)
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0 w-full items-start">
+        {/* SVG Drawing */}
+        <div className="lg:col-span-7 flex flex-col items-center sm:items-start">
+          <div className="w-full bg-slate-50/70 border border-slate-200 rounded-xl p-3 sm:p-4 overflow-x-auto">
+            <svg viewBox="0 0 500 255" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+              {/* Edges */}
+              {nodes.map((n) => {
+                const childL = nodes.find((c) => c.val === n.left);
+                const childR = nodes.find((c) => c.val === n.right);
+                return (
+                  <g key={`edges-${n.val}`}>
+                    {childL && (
+                      <line
+                        x1={n.x}
+                        y1={n.y}
+                        x2={childL.x}
+                        y2={childL.y}
+                        stroke={
+                          activePath.includes(n.val) && activePath.includes(childL.val)
+                            ? "#2563eb"
+                            : "#cbd5e1"
+                        }
+                        strokeWidth={
+                          activePath.includes(n.val) && activePath.includes(childL.val)
+                            ? "2.5"
+                            : "1.5"
+                        }
+                      />
+                    )}
+                    {childR && (
+                      <line
+                        x1={n.x}
+                        y1={n.y}
+                        x2={childR.x}
+                        y2={childR.y}
+                        stroke={
+                          activePath.includes(n.val) && activePath.includes(childR.val)
+                            ? "#2563eb"
+                            : "#cbd5e1"
+                        }
+                        strokeWidth={
+                          activePath.includes(n.val) && activePath.includes(childR.val)
+                            ? "2.5"
+                            : "1.5"
+                        }
+                      />
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Nodes */}
+              {nodes.map((n) => {
+                const isActive = activePath.includes(n.val);
+                const isTarget = activePath[activePath.length - 1] === n.val;
+                const isSuccessor = successorVal === n.val;
+
+                let fill = "#ffffff";
+                let stroke = "#cbd5e1";
+                let text = "#334155";
+
+                if (isSuccessor) {
+                  fill = "#fef3c7";
+                  stroke = "#f59e0b";
+                  text = "#92400e";
+                } else if (isTarget && statusType === "success") {
+                  fill = "#f0fdf4";
+                  stroke = "#22c55e";
+                  text = "#15803d";
+                } else if (isActive) {
+                  fill = "#eff6ff";
+                  stroke = "#2563eb";
+                  text = "#1e40af";
+                }
+
+                return (
+                  <g key={n.val}>
+                    {isActive && (
+                      <circle
+                        cx={n.x}
+                        cy={n.y}
+                        r="22"
+                        fill="none"
+                        stroke="#3b82f6"
+                        strokeWidth="2"
+                        strokeDasharray="3 3"
+                      />
+                    )}
+                    <circle cx={n.x} cy={n.y} r="18" fill={fill} stroke={stroke} strokeWidth="2" />
+                    <text
+                      x={n.x}
+                      y={n.y + 5}
+                      textAnchor="middle"
+                      fontSize="12"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                      fill={text}
+                    >
+                      {n.val}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+
+        {/* Operation Readout & Details */}
+        <div className="lg:col-span-5 space-y-3">
+          <div className="border-y border-slate-200 py-2.5 text-xs font-mono flex items-center justify-between">
+            <span className="text-slate-500">TOTAL NODES:</span>
+            <span className="font-bold text-slate-900">{nodes.length}</span>
+            <span className="text-slate-500">SEARCH TIME:</span>
+            <span className="font-bold text-blue-700">O(h) → O(log n)</span>
+          </div>
+
+          <div
+            className={`p-3 rounded-r-lg border-l-4 text-xs sm:text-[13px] font-mono leading-relaxed ${
+              statusType === "success"
+                ? "border-emerald-600 bg-emerald-50/70 text-emerald-950"
+                : statusType === "fail"
+                ? "border-rose-600 bg-rose-50/70 text-rose-950"
+                : "border-blue-600 bg-blue-50/70 text-blue-950"
+            }`}
+          >
+            {statusMsg}
+          </div>
+
+          {/* Three Deletion Cases Summary */}
+          <div className="border-t border-slate-200 pt-3 text-xs space-y-2">
+            <p className="font-mono font-bold text-slate-800 uppercase tracking-wider">
+              BST Deletion Cases:
+            </p>
+            <div className="border-l-2 border-slate-400 pl-3">
+              <span className="font-bold text-slate-900">Case 1: Leaf Node</span> — Remove node and set parent pointer to null (O(1)).
+            </div>
+            <div className="border-l-2 border-amber-500 pl-3">
+              <span className="font-bold text-slate-900">Case 2: Node with 1 Child</span> — Bypass node by pointing parent directly to the single child.
+            </div>
+            <div className="border-l-2 border-purple-600 pl-3">
+              <span className="font-bold text-slate-900">Case 3: Node with 2 Children</span> — Replace node value with its Inorder Successor (min of right subtree), then delete successor.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   4. Tree Height, Depth & Diameter Visualizer
+───────────────────────────────────────── */
+function HeightDepthVisualizer() {
+  const [hoveredNode, setHoveredNode] = useState(null);
+
+  const treeNodes = [
+    { id: 1, val: 1, x: 250, y: 35, level: 0, depth: 0, height: 2 },
+    { id: 2, val: 2, x: 130, y: 110, level: 1, depth: 1, height: 1 },
+    { id: 3, val: 3, x: 370, y: 110, level: 1, depth: 1, height: 1 },
+    { id: 4, val: 4, x: 70, y: 185, level: 2, depth: 2, height: 0 },
+    { id: 5, val: 5, x: 190, y: 185, level: 2, depth: 2, height: 0 },
+    { id: 6, val: 6, x: 310, y: 185, level: 2, depth: 2, height: 0 },
+    { id: 7, val: 7, x: 430, y: 185, level: 2, depth: 2, height: 0 },
+  ];
+
+  const edges = [
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [2, 5],
+    [3, 6],
+    [3, 7],
+  ];
+
+  const sel = hoveredNode ? treeNodes.find((n) => n.id === hoveredNode) : treeNodes[0];
+
+  return (
+    <div className="w-full my-6">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        {/* SVG with Level Lines */}
+        <div className="md:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+          <svg viewBox="0 0 500 220" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+            {/* Horizontal Level Guides */}
+            <line x1="10" y1="35" x2="490" y2="35" stroke="#e2e8f0" strokeDasharray="3 3" />
+            <text x="15" y="30" fill="#94a3b8" fontSize="9" fontFamily="monospace">
+              Level 0 (Depth 0)
+            </text>
+
+            <line x1="10" y1="110" x2="490" y2="110" stroke="#e2e8f0" strokeDasharray="3 3" />
+            <text x="15" y="105" fill="#94a3b8" fontSize="9" fontFamily="monospace">
+              Level 1 (Depth 1)
+            </text>
+
+            <line x1="10" y1="185" x2="490" y2="185" stroke="#e2e8f0" strokeDasharray="3 3" />
+            <text x="15" y="180" fill="#94a3b8" fontSize="9" fontFamily="monospace">
+              Level 2 (Depth 2)
+            </text>
+
+            {/* Edges */}
+            {edges.map(([a, b]) => {
+              const na = treeNodes.find((n) => n.id === a);
+              const nb = treeNodes.find((n) => n.id === b);
+              return (
+                <line
+                  key={`${a}-${b}`}
+                  x1={na.x}
+                  y1={na.y}
+                  x2={nb.x}
+                  y2={nb.y}
+                  stroke="#cbd5e1"
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+
+            {/* Nodes */}
+            {treeNodes.map((n) => (
+              <g
+                key={n.id}
+                onMouseEnter={() => setHoveredNode(n.id)}
+                className="cursor-pointer"
+              >
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r="18"
+                  fill={sel?.id === n.id ? "#eff6ff" : "#ffffff"}
+                  stroke={sel?.id === n.id ? "#2563eb" : "#94a3b8"}
+                  strokeWidth={sel?.id === n.id ? "2.5" : "1.5"}
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                  fill="#1e293b"
+                >
+                  {n.val}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+
+        {/* Node Metrics Inspection Card */}
+        <div className="md:col-span-5 space-y-2">
+          <h4 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-500">
+            Hover Node to Inspect Metrics:
+          </h4>
+          <div className="border-l-2 border-blue-600 pl-4 py-1 space-y-1 text-xs sm:text-sm font-mono">
+            <p>
+              Node Value: <span className="font-bold text-blue-700">{sel.val}</span>
+            </p>
+            <p>
+              Depth (Edges from Root): <span className="font-bold text-slate-900">{sel.depth}</span>
+            </p>
+            <p>
+              Height (Edges to Deepest Leaf):{" "}
+              <span className="font-bold text-slate-900">{sel.height}</span>
+            </p>
+            <p>
+              Level: <span className="font-bold text-slate-900">{sel.level}</span>
+            </p>
+          </div>
+          <p className="text-xs text-slate-500 font-mono mt-2">
+            Key Invariant: Tree Height = Height(Root) = 2.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   5. Tree Diameter & Lowest Common Ancestor (LCA)
+───────────────────────────────────────── */
+function LCADiameterVisualizer() {
+  const [mode, setMode] = useState("diameter");
+
+  // Diameter path: 4 → 2 → 1 → 3 → 7 (edges = 4, nodes = 5)
+  const diameterNodes = [4, 2, 1, 3, 7];
+  // LCA of (4, 5) = 2; LCA of (4, 7) = 1
+  const lcaCase = { a: 4, b: 7, lca: 1 };
+
+  const nodes = [
+    { id: 1, val: 1, x: 250, y: 35 },
+    { id: 2, val: 2, x: 130, y: 110 },
+    { id: 3, val: 3, x: 370, y: 110 },
+    { id: 4, val: 4, x: 70, y: 185 },
+    { id: 5, val: 5, x: 190, y: 185 },
+    { id: 6, val: 6, x: 310, y: 185 },
+    { id: 7, val: 7, x: 430, y: 185 },
+  ];
+  const edges = [
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [2, 5],
+    [3, 6],
+    [3, 7],
+  ];
+
+  return (
+    <div className="w-full my-6">
+      <div className="flex items-center gap-2 mb-4">
+        <button
+          type="button"
+          onClick={() => setMode("diameter")}
+          className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer transition-all ${
+            mode === "diameter"
+              ? "bg-slate-900 text-white shadow-2xs"
+              : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Tree Diameter Path
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("lca")}
+          className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer transition-all ${
+            mode === "lca"
+              ? "bg-slate-900 text-white shadow-2xs"
+              : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Lowest Common Ancestor (LCA)
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="md:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+          <svg viewBox="0 0 500 220" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+            {edges.map(([a, b]) => {
+              const na = nodes.find((n) => n.id === a);
+              const nb = nodes.find((n) => n.id === b);
+              const isHighlightEdge =
+                mode === "diameter"
+                  ? (a === 1 && b === 2) ||
+                    (a === 1 && b === 3) ||
+                    (a === 2 && b === 4) ||
+                    (a === 3 && b === 7)
+                  : (a === 1 && b === 2) ||
+                    (a === 2 && b === 4) ||
+                    (a === 1 && b === 3) ||
+                    (a === 3 && b === 7);
+
+              return (
+                <line
+                  key={`${a}-${b}`}
+                  x1={na.x}
+                  y1={na.y}
+                  x2={nb.x}
+                  y2={nb.y}
+                  stroke={isHighlightEdge ? (mode === "diameter" ? "#f59e0b" : "#2563eb") : "#cbd5e1"}
+                  strokeWidth={isHighlightEdge ? "2.5" : "1.5"}
+                />
+              );
+            })}
+
+            {nodes.map((n) => {
+              let fill = "#ffffff";
+              let stroke = "#94a3b8";
+              let text = "#1e293b";
+
+              if (mode === "diameter" && diameterNodes.includes(n.id)) {
+                fill = "#fef3c7";
+                stroke = "#d97706";
+                text = "#92400e";
+              } else if (mode === "lca") {
+                if (n.id === lcaCase.lca) {
+                  fill = "#f0fdf4";
+                  stroke = "#16a34a";
+                  text = "#15803d";
+                } else if (n.id === lcaCase.a || n.id === lcaCase.b) {
+                  fill = "#eff6ff";
+                  stroke = "#2563eb";
+                  text = "#1e40af";
+                }
+              }
+
+              return (
+                <g key={n.id}>
+                  <circle cx={n.x} cy={n.y} r="18" fill={fill} stroke={stroke} strokeWidth="2" />
+                  <text
+                    x={n.x}
+                    y={n.y + 4}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                    fill={text}
+                  >
+                    {n.val}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div className="md:col-span-5 space-y-2">
+          {mode === "diameter" ? (
+            <>
+              <h4 className="text-base font-bold text-slate-900 font-mono">
+                Diameter = Longest Path (4 Edges)
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Path: <span className="font-mono font-bold text-amber-800">4 → 2 → 1 → 3 → 7</span>.
+                Notice that diameter is the distance between the two farthest nodes in the tree.
+              </p>
+              <div className="border-l-2 border-amber-500 pl-3 py-1 text-xs font-mono text-amber-950 font-semibold">
+                Single-pass O(n) formula: diameter = max(left_height + right_height + 2)
+              </div>
+            </>
+          ) : (
+            <>
+              <h4 className="text-base font-bold text-slate-900 font-mono">
+                LCA(4, 7) = Node 1
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Ancestors of 4: [4, 2, 1]. Ancestors of 7: [7, 3, 1]. The deepest common ancestor
+                shared by both nodes is <span className="font-mono font-bold text-emerald-700">Node 1</span>.
+              </p>
+              <div className="border-l-2 border-emerald-600 pl-3 py-1 text-xs font-mono text-emerald-950 font-semibold">
+                LCA rule: If root matches p or q, or p and q lie in opposite subtrees, root is the LCA.
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   6. Tree Construction Visualizer (Light Theme)
 ───────────────────────────────────────── */
 function TreeConstructionVisualizer() {
-    // Preorder + Inorder → tree
-    // Tree: [1,2,4,5,3,6,7]  preorder:[1,2,4,5,3,6,7]  inorder:[4,2,5,1,6,3,7]
-    const EXAMPLES = {
-        "Pre + In → Tree": {
-            preorder: [1,2,4,5,3,6,7],
-            inorder:  [4,2,5,1,6,3,7],
-            postorder:[4,5,2,6,7,3,1],
-            steps: [
-                { highlight: 0, note: "Preorder[0] = 1 → ROOT of tree", root: 1, leftIn: [4,2,5], rightIn: [6,3,7] },
-                { highlight: 1, note: "Root=1 splits Inorder: LEFT=[4,2,5] RIGHT=[6,3,7]. Next in preorder for left subtree: 2 → ROOT of left", root: 2, leftIn: [4], rightIn: [5] },
-                { highlight: 2, note: "Root=2 splits LEFT inorder: [4] [5]. Next in preorder: 4 → left child of 2", root: 4, leftIn: [], rightIn: [] },
-                { highlight: 3, note: "4 is a leaf (nothing left of it in inorder). Next: 5 → right child of 2", root: 5, leftIn: [], rightIn: [] },
-                { highlight: 4, note: "Back to right subtree of root(1). Next in preorder: 3 → ROOT of right subtree", root: 3, leftIn: [6], rightIn: [7] },
-                { highlight: 5, note: "Root=3 splits RIGHT inorder: [6] [7]. Next preorder: 6 → left child of 3", root: 6, leftIn: [], rightIn: [] },
-                { highlight: 6, note: "Next preorder: 7 → right child of 3. Tree complete!", root: 7, leftIn: [], rightIn: [] },
-            ]
-        },
-        "Post + In → Tree": {
-            preorder: [1,2,4,5,3,6,7],
-            inorder:  [4,2,5,1,6,3,7],
-            postorder:[4,5,2,6,7,3,1],
-            steps: [
-                { highlight: 6, note: "Postorder LAST = 1 → ROOT of tree", root: 1, leftIn: [4,2,5], rightIn: [6,3,7] },
-                { highlight: 5, note: "Root=1 splits inorder. RIGHT subtree postorder last: 3 → root of right", root: 3, leftIn: [6], rightIn: [7] },
-                { highlight: 4, note: "Root=3 splits right inorder. RIGHT post last: 7 → right child of 3", root: 7, leftIn: [], rightIn: [] },
-                { highlight: 3, note: "Left of 3: postorder last in [6] = 6 → left child of 3", root: 6, leftIn: [], rightIn: [] },
-                { highlight: 2, note: "LEFT subtree of 1. Postorder last in [4,5,2] = 2 → root of left", root: 2, leftIn: [4], rightIn: [5] },
-                { highlight: 1, note: "Root=2 splits left inorder. Post last in [4,5] for left = 5 → right child of 2", root: 5, leftIn: [], rightIn: [] },
-                { highlight: 0, note: "Remaining [4] → left child of 2. Tree complete!", root: 4, leftIn: [], rightIn: [] },
-            ]
-        },
-    };
+  const STEPS = [
+    {
+      step: 1,
+      title: "Root is Preorder[0] = 1",
+      preRem: "[2, 4, 5, 3, 6, 7]",
+      inRem: "[4, 2, 5]  |  1  |  [6, 3, 7]",
+      desc: "First element of preorder is always the root. We locate '1' in inorder: left subtree consists of {4, 2, 5}, right subtree consists of {6, 3, 7}.",
+      nodes: [{ id: 1, val: 1, x: 250, y: 35, active: true }],
+      edges: [],
+    },
+    {
+      step: 2,
+      title: "Left Child of 1 is Preorder[1] = 2",
+      preRem: "[4, 5, 3, 6, 7]",
+      inRem: "[4]  |  2  |  [5]",
+      desc: "Next preorder element for left range is '2'. In inorder range [4, 2, 5], '2' splits into left child {4} and right child {5}.",
+      nodes: [
+        { id: 1, val: 1, x: 250, y: 35, active: false },
+        { id: 2, val: 2, x: 130, y: 110, active: true },
+      ],
+      edges: [[1, 2]],
+    },
+    {
+      step: 3,
+      title: "Attach Leaves 4 and 5 to Node 2",
+      preRem: "[3, 6, 7]",
+      inRem: "[6, 3, 7] for right subtree",
+      desc: "'4' and '5' are single-element ranges in inorder, terminating their recursion as leaves of Node 2.",
+      nodes: [
+        { id: 1, val: 1, x: 250, y: 35, active: false },
+        { id: 2, val: 2, x: 130, y: 110, active: false },
+        { id: 4, val: 4, x: 70, y: 185, active: true },
+        { id: 5, val: 5, x: 190, y: 185, active: true },
+      ],
+      edges: [
+        [1, 2],
+        [2, 4],
+        [2, 5],
+      ],
+    },
+    {
+      step: 4,
+      title: "Right Subtree of 1: Root is 3",
+      preRem: "[6, 7]",
+      inRem: "[6]  |  3  |  [7]",
+      desc: "Advancing preorder for right subtree gives '3'. In inorder range [6, 3, 7], '3' partitions into left child {6} and right child {7}.",
+      nodes: [
+        { id: 1, val: 1, x: 250, y: 35, active: false },
+        { id: 2, val: 2, x: 130, y: 110, active: false },
+        { id: 4, val: 4, x: 70, y: 185, active: false },
+        { id: 5, val: 5, x: 190, y: 185, active: false },
+        { id: 3, val: 3, x: 370, y: 110, active: true },
+      ],
+      edges: [
+        [1, 2],
+        [2, 4],
+        [2, 5],
+        [1, 3],
+      ],
+    },
+    {
+      step: 5,
+      title: "Attach Leaves 6 and 7 to Node 3",
+      preRem: "[] (Exhausted)",
+      inRem: "[] (All placed)",
+      desc: "'6' and '7' are placed as children of Node 3. Full unique binary tree reconstructed successfully!",
+      nodes: [
+        { id: 1, val: 1, x: 250, y: 35, active: false },
+        { id: 2, val: 2, x: 130, y: 110, active: false },
+        { id: 4, val: 4, x: 70, y: 185, active: false },
+        { id: 5, val: 5, x: 190, y: 185, active: false },
+        { id: 3, val: 3, x: 370, y: 110, active: false },
+        { id: 6, val: 6, x: 310, y: 185, active: true },
+        { id: 7, val: 7, x: 430, y: 185, active: true },
+      ],
+      edges: [
+        [1, 2],
+        [2, 4],
+        [2, 5],
+        [1, 3],
+        [3, 6],
+        [3, 7],
+      ],
+    },
+  ];
 
-    const [mode, setMode] = useState("Pre + In → Tree");
-    const [step, setStep] = useState(0);
-    const ex = EXAMPLES[mode];
-    const cur = ex.steps[step];
+  const [step, setStep] = useState(0);
+  const cur = STEPS[step];
 
-    // Fixed SVG tree positions
-    const nodes = [
-        { id: 0, val: ex.preorder[0], x: 350, y: 50 },
-        { id: 1, val: ex.preorder[1], x: 175, y: 150 },
-        { id: 2, val: ex.preorder[2], x: 87,  y: 250 },
-        { id: 3, val: ex.preorder[3], x: 262, y: 250 },
-        { id: 4, val: ex.preorder[4], x: 525, y: 150 },
-        { id: 5, val: ex.preorder[5], x: 437, y: 250 },
-        { id: 6, val: ex.preorder[6], x: 612, y: 250 },
-    ];
-    const edges = [[0,1],[0,4],[1,2],[1,3],[4,5],[4,6]];
+  return (
+    <div className="w-full my-6">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        {/* SVG Reconstructed Tree */}
+        <div className="md:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+          <svg viewBox="0 0 500 220" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+            {cur.edges.map(([a, b]) => {
+              const na = cur.nodes.find((n) => n.id === a);
+              const nb = cur.nodes.find((n) => n.id === b);
+              return (
+                <line
+                  key={`${a}-${b}`}
+                  x1={na.x}
+                  y1={na.y}
+                  x2={nb.x}
+                  y2={nb.y}
+                  stroke="#94a3b8"
+                  strokeWidth="1.5"
+                />
+              );
+            })}
+            {cur.nodes.map((n) => (
+              <g key={n.id}>
+                {n.active && (
+                  <circle
+                    cx={n.x}
+                    cy={n.y}
+                    r="22"
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="2"
+                    strokeDasharray="3 3"
+                  />
+                )}
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r="18"
+                  fill={n.active ? "#eff6ff" : "#ffffff"}
+                  stroke={n.active ? "#2563eb" : "#94a3b8"}
+                  strokeWidth="2"
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 5}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                  fill="#1e293b"
+                >
+                  {n.val}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
 
-    return (
-        <Card>
-            <CardTitle>Tree Construction — Step-by-Step Visualizer</CardTitle>
-            <div className="flex gap-2 mb-5 flex-wrap">
-                {Object.keys(EXAMPLES).map(k => (
-                    <button key={k} onClick={() => { setMode(k); setStep(0); }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${mode === k ? "bg-cyan-500 text-black" : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`}>{k}</button>
-                ))}
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4 mb-4">
-                {/* Arrays */}
-                <div className="space-y-3">
-                    {["preorder","inorder","postorder"].map(arr => (
-                        <div key={arr}>
-                            <p className="text-xs text-slate-400 font-mono mb-1 capitalize">{arr}:</p>
-                            <div className="flex gap-1 flex-wrap">
-                                {ex[arr].map((v, i) => {
-                                    const isHighlight = arr === (mode.startsWith("Pre") ? "preorder" : "postorder") && i === cur.highlight;
-                                    return (
-                                        <div key={i} className={`w-8 h-8 flex items-center justify-center rounded border font-bold text-sm font-mono transition-all
-                                            ${isHighlight ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 scale-110" : "border-slate-600 bg-slate-900 text-slate-300"}`}>{v}</div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    ))}
-                    <div className="bg-slate-950 border border-slate-700 rounded-xl p-3 min-h-[60px]">
-                        <p className="text-cyan-300 text-xs font-mono leading-5">Step {step+1}/{ex.steps.length}: {cur.note}</p>
-                        {cur.leftIn.length > 0 && <p className="text-green-400 text-xs font-mono mt-1">Left partition: [{cur.leftIn.join(",")}]</p>}
-                        {cur.rightIn.length > 0 && <p className="text-purple-400 text-xs font-mono">Right partition: [{cur.rightIn.join(",")}]</p>}
-                    </div>
-                    <div className="flex gap-2">
-                        <button onClick={() => setStep(s => Math.max(0, s-1))} disabled={step===0}
-                            className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white rounded-lg text-xs font-bold">← Prev</button>
-                        <button onClick={() => setStep(s => Math.min(ex.steps.length-1, s+1))} disabled={step===ex.steps.length-1}
-                            className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white rounded-lg text-xs font-bold">Next →</button>
-                        <button onClick={() => setStep(0)} className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-bold">↺ Reset</button>
-                    </div>
-                </div>
-                {/* Tree SVG */}
-                <div>
-                    <p className="text-xs text-slate-400 font-mono mb-1">Constructed tree:</p>
-                    <svg viewBox="0 0 700 320" className="w-full h-auto">
-                        {edges.map(([a,b], i) => {
-                            const na = nodes[a], nb = nodes[b];
-                            const revealed = b <= step;
-                            return revealed ? <line key={i} x1={na.x} y1={na.y} x2={nb.x} y2={nb.y} stroke="#475569" strokeWidth="2" /> : null;
-                        })}
-                        {nodes.map((n, i) => {
-                            const revealed = i <= step;
-                            const isCurrent = i === step;
-                            if (!revealed) return null;
-                            return (
-                                <g key={i}>
-                                    <circle cx={n.x} cy={n.y} r="26"
-                                        fill={isCurrent ? "#facc15" : "rgba(34,197,94,0.18)"}
-                                        stroke={isCurrent ? "#facc15" : "#22c55e"} strokeWidth="3" />
-                                    <text x={n.x} y={n.y+6} textAnchor="middle" fontSize="18" fontWeight="bold"
-                                        fill={isCurrent ? "#000" : "#86efac"} fontFamily="monospace">{n.val}</text>
-                                </g>
-                            );
-                        })}
-                    </svg>
-                </div>
-            </div>
-        </Card>
-    );
-}
+        {/* Step details & controls */}
+        <div className="md:col-span-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2 text-xs font-mono">
+            <span className="font-bold text-blue-700">STEP 0{cur.step} / 05</span>
+            <span className="text-slate-500 font-semibold">{cur.title}</span>
+          </div>
 
-/* ─────────────────────────────────────────
-   NEW: AVL Tree Visualizer
-───────────────────────────────────────── */
-// Minimal AVL node
-function avlHeight(node) { return node ? node.h : 0; }
-function avlBf(node) { return node ? avlHeight(node.left) - avlHeight(node.right) : 0; }
-function avlUpdate(node) {
-    if (!node) return;
-    node.h = 1 + Math.max(avlHeight(node.left), avlHeight(node.right));
-}
-function rotateRight(y) {
-    const x = y.left, T2 = x.right;
-    x.right = y; y.left = T2;
-    avlUpdate(y); avlUpdate(x);
-    return x;
-}
-function rotateLeft(x) {
-    const y = x.right, T2 = y.left;
-    y.left = x; x.right = T2;
-    avlUpdate(x); avlUpdate(y);
-    return y;
-}
-function avlInsert(node, key, log) {
-    if (!node) { log.push(`Insert ${key} as new node`); return { key, left: null, right: null, h: 1 }; }
-    if (key < node.key) { node.left = avlInsert(node.left, key, log); }
-    else if (key > node.key) { node.right = avlInsert(node.right, key, log); }
-    else { log.push(`${key} already exists`); return node; }
-    avlUpdate(node);
-    const bf = avlBf(node);
-    if (bf > 1 && key < node.left.key) {
-        log.push(`BF(${node.key})=${bf} → Left-Left case → Right Rotate at ${node.key}`);
-        return rotateRight(node);
-    }
-    if (bf < -1 && key > node.right.key) {
-        log.push(`BF(${node.key})=${bf} → Right-Right case → Left Rotate at ${node.key}`);
-        return rotateLeft(node);
-    }
-    if (bf > 1 && key > node.left.key) {
-        log.push(`BF(${node.key})=${bf} → Left-Right case → Left Rotate at ${node.left.key}, then Right Rotate at ${node.key}`);
-        node.left = rotateLeft(node.left); return rotateRight(node);
-    }
-    if (bf < -1 && key < node.right.key) {
-        log.push(`BF(${node.key})=${bf} → Right-Left case → Right Rotate at ${node.right.key}, then Left Rotate at ${node.key}`);
-        node.right = rotateRight(node.right); return rotateLeft(node);
-    }
-    return node;
-}
-function avlMinNode(node) { let cur = node; while (cur.left) cur = cur.left; return cur; }
-function avlDelete(node, key, log) {
-    if (!node) { log.push(`${key} not found`); return null; }
-    if (key < node.key) node.left = avlDelete(node.left, key, log);
-    else if (key > node.key) node.right = avlDelete(node.right, key, log);
-    else {
-        log.push(`Found ${key} — deleting`);
-        if (!node.left || !node.right) {
-            const tmp = node.left || node.right;
-            if (!tmp) { log.push(`Leaf node — simply remove`); return null; }
-            log.push(`One child — replace with child`);
-            node = tmp;
-        } else {
-            const successor = avlMinNode(node.right);
-            log.push(`Two children — replace with inorder successor ${successor.key}`);
-            node.key = successor.key;
-            node.right = avlDelete(node.right, successor.key, log);
-        }
-    }
-    avlUpdate(node);
-    const bf = avlBf(node);
-    if (bf > 1 && avlBf(node.left) >= 0) { log.push(`Rebalance: LL → Right Rotate at ${node.key}`); return rotateRight(node); }
-    if (bf > 1 && avlBf(node.left) < 0) { log.push(`Rebalance: LR → Left Rotate at ${node.left.key} then Right Rotate at ${node.key}`); node.left = rotateLeft(node.left); return rotateRight(node); }
-    if (bf < -1 && avlBf(node.right) <= 0) { log.push(`Rebalance: RR → Left Rotate at ${node.key}`); return rotateLeft(node); }
-    if (bf < -1 && avlBf(node.right) > 0) { log.push(`Rebalance: RL → Right Rotate at ${node.right.key} then Left Rotate at ${node.key}`); node.right = rotateRight(node.right); return rotateLeft(node); }
-    return node;
-}
+          <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed">{cur.desc}</p>
 
-function flattenAVL(node, x, y, dx) {
-    if (!node) return [];
-    const self = { key: node.key, x, y, bf: avlBf(node), h: node.h };
-    const ndx = dx / 2;
-    return [
-        self,
-        ...flattenAVL(node.left,  x - dx, y + 80, ndx),
-        ...flattenAVL(node.right, x + dx, y + 80, ndx),
-    ];
-}
-function flattenEdges(node, x, y, dx, px, py) {
-    if (!node) return [];
-    const edges = px !== null ? [{ x1: px, y1: py, x2: x, y2: y }] : [];
-    const ndx = dx / 2;
-    return [
-        ...edges,
-        ...flattenEdges(node.left,  x - dx, y + 80, ndx, x, y),
-        ...flattenEdges(node.right, x + dx, y + 80, ndx, x, y),
-    ];
-}
-
-function AVLVisualizer() {
-    const [root, setRoot] = useState(null);
-    const [inputVal, setInputVal] = useState("");
-    const [log, setLog] = useState([]);
-    const [mode, setMode] = useState("insert");
-
-    const doInsert = () => {
-        const v = parseInt(inputVal); if (isNaN(v)) return;
-        const l = []; const newRoot = avlInsert(root ? JSON.parse(JSON.stringify(root)) : null, v, l);
-        setRoot(newRoot); setLog(l); setInputVal("");
-    };
-    const doDelete = () => {
-        const v = parseInt(inputVal); if (isNaN(v)) return;
-        const l = []; const newRoot = avlDelete(root ? JSON.parse(JSON.stringify(root)) : null, v, l);
-        setRoot(newRoot); setLog(l); setInputVal("");
-    };
-    const doReset = () => { setRoot(null); setLog([]); setInputVal(""); };
-
-    const nodes = root ? flattenAVL(root, 350, 40, 140) : [];
-    const edges = root ? flattenEdges(root, 350, 40, 140, null, null) : [];
-    const svgH = nodes.length > 0 ? Math.max(...nodes.map(n => n.y)) + 60 : 100;
-    const bfColor = bf => bf > 1 || bf < -1 ? "#ef4444" : bf === 0 ? "#22c55e" : "#facc15";
-
-    return (
-        <Card>
-            <CardTitle>AVL Tree — Interactive Insert &amp; Delete</CardTitle>
-            <p className="text-slate-400 text-sm mb-4">Each node shows its <span className="text-cyan-400">value</span> and <span className="text-yellow-400">Balance Factor (BF = leftH − rightH)</span>. BF must stay in {"{-1, 0, 1}"}.</p>
-            <div className="flex gap-2 mb-3 flex-wrap">
-                {["insert","delete"].map(m => (
-                    <button key={m} onClick={() => setMode(m)}
-                        className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${mode===m ? (m==="insert"?"bg-green-600 text-white":"bg-red-700 text-white") : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`}>
-                        {m === "insert" ? "Insert" : "Delete"}
-                    </button>
-                ))}
-            </div>
-            <div className="flex gap-2 mb-4 flex-wrap">
-                <input value={inputVal} onChange={e => setInputVal(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && (mode==="insert" ? doInsert() : doDelete())}
-                    placeholder="Enter integer…"
-                    className="bg-slate-950 border border-slate-600 rounded-xl px-4 py-2 text-white font-mono text-sm focus:outline-none focus:border-cyan-500 w-40" />
-                <button onClick={mode==="insert" ? doInsert : doDelete}
-                    className={`px-4 py-2 rounded-xl font-bold text-sm text-white transition-all ${mode==="insert"?"bg-green-600 hover:bg-green-500":"bg-red-700 hover:bg-red-600"}`}>
-                    {mode==="insert" ? "▶ Insert" : "▶ Delete"}
-                </button>
-                <button onClick={doReset} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold text-sm">↺ Reset</button>
-            </div>
-            {/* Quick presets */}
-            <div className="flex gap-2 mb-4 flex-wrap">
-                <span className="text-xs text-slate-500">Quick build:</span>
-                <button onClick={() => { let r = null; for (const v of [30,20,40,10,25,35,50]) { const l=[]; r = avlInsert(r,v,l); } setRoot(r); setLog(["Loaded: 30,20,40,10,25,35,50"]); }}
-                    className="text-xs px-3 py-1 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg">Load example</button>
-                <button onClick={() => { let r = null; for (const v of [10,20,30]) { const l=[]; r = avlInsert(r,v,l); } setRoot(r); setLog(["Loaded 10,20,30 → triggers LL case → RR rotation"]); }}
-                    className="text-xs px-3 py-1 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg">LL case demo</button>
-            </div>
-            {/* Legend */}
-            <div className="flex flex-wrap gap-3 mb-3 text-xs">
-                {[["BF=0","text-green-400","balanced"],["BF=±1","text-yellow-400","slight lean"],["BF>1 or <-1","text-red-400","VIOLATION → rotate"]].map(([l,c,d]) => (
-                    <span key={l} className="flex items-center gap-1"><span className={`font-mono font-bold ${c}`}>{l}</span><span className="text-slate-500">{d}</span></span>
-                ))}
-            </div>
-            {/* SVG */}
-            <div className="bg-slate-950 rounded-xl overflow-auto">
-                <svg viewBox={`0 0 700 ${Math.max(svgH,120)}`} className="w-full" style={{minHeight: 120}}>
-                    {edges.map((e, i) => <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="#475569" strokeWidth="2" />)}
-                    {nodes.map((n, i) => (
-                        <g key={i}>
-                            <circle cx={n.x} cy={n.y} r="24" fill="#1e293b" stroke="#22c55e" strokeWidth="2.5" />
-                            <text x={n.x} y={n.y+5} textAnchor="middle" fontSize="14" fontWeight="bold" fill="#86efac" fontFamily="monospace">{n.key}</text>
-                            <text x={n.x} y={n.y+38} textAnchor="middle" fontSize="10" fill={bfColor(n.bf)} fontFamily="monospace">BF={n.bf}</text>
-                        </g>
-                    ))}
-                    {nodes.length === 0 && <text x="350" y="60" textAnchor="middle" fill="#475569" fontSize="14">Insert values to build AVL tree</text>}
-                </svg>
-            </div>
-            {/* Log */}
-            {log.length > 0 && (
-                <div className="mt-3 bg-slate-950 border border-slate-700 rounded-xl p-3 max-h-36 overflow-y-auto">
-                    {log.map((l, i) => (
-                        <p key={i} className={`text-xs font-mono mb-0.5 ${l.includes("Rotate")||l.includes("Rebalance") ? "text-yellow-400" : l.includes("Insert") || l.includes("Found") ? "text-green-400" : "text-slate-400"}`}>▶ {l}</p>
-                    ))}
-                </div>
-            )}
-        </Card>
-    );
-}
-
-/* ─────────────────────────────────────────
-   NEW: B-Tree Visualizer
-───────────────────────────────────────── */
-// B-Tree of order t (min degree): each node has [t-1, 2t-1] keys
-// Simplified visual-only B-Tree for t=2 (2-3-4 tree)
-function BTreeVisualizer() {
-    // We simulate a B-Tree of order 3 (max 2 keys per node, max 3 children)
-    // Simple state-based: store as a list of levels for display
-    const ORDER = 3; // max keys = ORDER-1 = 2
-
-    // Full B-tree implementation
-    function newBNode(leaf = true) { return { keys: [], children: [], leaf }; }
-
-    function btSearch(node, k) {
-        let i = 0;
-        while (i < node.keys.length && k > node.keys[i]) i++;
-        if (i < node.keys.length && node.keys[i] === k) return true;
-        if (node.leaf) return false;
-        return btSearch(node.children[i], k);
-    }
-
-    function btSplitChild(parent, i) {
-        const t = Math.floor(ORDER / 2);
-        const full = parent.children[i];
-        const newNode = newBNode(full.leaf);
-        const mid = t - 1 + (ORDER % 2 === 0 ? 0 : 0);
-        const midKey = full.keys[t - 1];
-        newNode.keys = full.keys.splice(t);
-        if (!full.leaf) newNode.children = full.children.splice(t);
-        full.keys.pop(); // remove mid from full
-        parent.keys.splice(i, 0, midKey);
-        parent.children.splice(i + 1, 0, newNode);
-    }
-
-    function btInsertNonFull(node, k) {
-        let i = node.keys.length - 1;
-        if (node.leaf) {
-            while (i >= 0 && k < node.keys[i]) i--;
-            node.keys.splice(i + 1, 0, k);
-        } else {
-            while (i >= 0 && k < node.keys[i]) i--;
-            i++;
-            if (node.children[i].keys.length === ORDER - 1) {
-                btSplitChild(node, i);
-                if (k > node.keys[i]) i++;
-            }
-            btInsertNonFull(node.children[i], k);
-        }
-    }
-
-    function btInsert(root, k, log) {
-        if (btSearch(root, k)) { log.push(`${k} already exists`); return root; }
-        if (root.keys.length === ORDER - 1) {
-            log.push(`Root is full (${ORDER-1} keys) → split root → tree grows in height`);
-            const newRoot = newBNode(false);
-            newRoot.children = [root];
-            btSplitChild(newRoot, 0);
-            btInsertNonFull(newRoot, k);
-            log.push(`Inserted ${k} after root split`);
-            return newRoot;
-        }
-        log.push(`Insert ${k} into non-full node`);
-        btInsertNonFull(root, k);
-        return root;
-    }
-
-    // Flatten B-tree for SVG
-    function flattenBTree(node, x, y, dx) {
-        if (!node) return { nodes: [], edges: [] };
-        const self = { keys: [...node.keys], x, y, leaf: node.leaf };
-        let allNodes = [self], allEdges = [];
-        const numChildren = node.children.length;
-        if (numChildren > 0) {
-            const startX = x - (dx * (numChildren - 1)) / 2;
-            node.children.forEach((child, ci) => {
-                const cx = startX + ci * dx;
-                const cy = y + 90;
-                allEdges.push({ x1: x, y1: y + 20, x2: cx, y2: cy - 20 });
-                const sub = flattenBTree(child, cx, cy, Math.max(dx / numChildren, 60));
-                allNodes = [...allNodes, ...sub.nodes];
-                allEdges = [...allEdges, ...sub.edges];
-            });
-        }
-        return { nodes: allNodes, edges: allEdges };
-    }
-
-    const [btRoot, setBtRoot] = useState(newBNode(true));
-    const [inputVal, setInputVal] = useState("");
-    const [log, setLog] = useState([]);
-
-    const doInsert = () => {
-        const v = parseInt(inputVal); if (isNaN(v)) return;
-        const l = [];
-        const newRoot = btInsert(JSON.parse(JSON.stringify(btRoot)), v, l);
-        setBtRoot(newRoot); setLog(l); setInputVal("");
-    };
-    const doReset = () => { setBtRoot(newBNode(true)); setLog([]); setInputVal(""); };
-
-    const { nodes, edges } = flattenBTree(btRoot, 350, 50, 200);
-    const svgH = nodes.length > 0 ? Math.max(...nodes.map(n => n.y)) + 60 : 100;
-
-    return (
-        <Card>
-            <CardTitle>B-Tree (Order 3) — Interactive Visualizer</CardTitle>
-            <p className="text-slate-400 text-sm mb-4">
-                Order 3 → max <span className="text-cyan-400 font-bold">2 keys</span> per node, max <span className="text-cyan-400 font-bold">3 children</span>.
-                When a node overflows (hits 2 keys), it <span className="text-yellow-400 font-bold">splits</span> — the median key moves up to the parent.
+          <div className="bg-slate-100 p-2.5 rounded border border-slate-200 text-xs font-mono space-y-1">
+            <p>
+              <span className="text-slate-500">Preorder remaining:</span> {cur.preRem}
             </p>
-            <div className="flex gap-2 mb-4 flex-wrap">
-                <input value={inputVal} onChange={e => setInputVal(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && doInsert()}
-                    placeholder="Insert value…"
-                    className="bg-slate-950 border border-slate-600 rounded-xl px-4 py-2 text-white font-mono text-sm focus:outline-none focus:border-cyan-500 w-40" />
-                <button onClick={doInsert} className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-sm">▶ Insert</button>
-                <button onClick={doReset} className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold text-sm">↺ Reset</button>
-                <button onClick={() => { let r = newBNode(true); for (const v of [10,20,5,6,12,30,7,17]) { const l=[]; r = btInsert(JSON.parse(JSON.stringify(r)),v,l); } setBtRoot(r); setLog(["Loaded: 10,20,5,6,12,30,7,17"]); }}
-                    className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg">Load example</button>
-            </div>
-            <div className="bg-slate-950 rounded-xl overflow-auto">
-                <svg viewBox={`0 0 700 ${Math.max(svgH, 100)}`} className="w-full" style={{minHeight: 100}}>
-                    {edges.map((e,i) => <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="#6366f1" strokeWidth="1.5" />)}
-                    {nodes.map((n, i) => {
-                        const w = Math.max(50, n.keys.length * 36 + 20);
-                        return (
-                            <g key={i}>
-                                <rect x={n.x - w/2} y={n.y - 18} width={w} height={36} rx="8"
-                                    fill="#1e1b4b" stroke="#6366f1" strokeWidth="2" />
-                                {n.keys.map((k, ki) => (
-                                    <g key={ki}>
-                                        {ki > 0 && <line x1={n.x - w/2 + ki*36} y1={n.y-18} x2={n.x - w/2 + ki*36} y2={n.y+18} stroke="#6366f1" strokeWidth="1" />}
-                                        <text x={n.x - w/2 + ki*36 + 18} y={n.y+5} textAnchor="middle" fontSize="13" fontWeight="bold" fill="#a5b4fc" fontFamily="monospace">{k}</text>
-                                    </g>
-                                ))}
-                                {n.keys.length === 0 && <text x={n.x} y={n.y+5} textAnchor="middle" fontSize="11" fill="#475569" fontFamily="monospace">empty</text>}
-                            </g>
-                        );
-                    })}
-                    {nodes.length === 0 && <text x="350" y="50" textAnchor="middle" fill="#475569" fontSize="14">Insert values to build B-Tree</text>}
-                </svg>
-            </div>
-            {log.length > 0 && (
-                <div className="mt-3 bg-slate-950 border border-slate-700 rounded-xl p-3 max-h-28 overflow-y-auto">
-                    {log.map((l, i) => (
-                        <p key={i} className={`text-xs font-mono mb-0.5 ${l.includes("split") || l.includes("split") ? "text-yellow-400" : "text-purple-300"}`}>▶ {l}</p>
-                    ))}
-                </div>
-            )}
-        </Card>
-    );
+            <p>
+              <span className="text-slate-500">Inorder partition:</span> {cur.inRem}
+            </p>
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setStep((p) => Math.max(0, p - 1))}
+              disabled={step === 0}
+              className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-800 disabled:opacity-40 cursor-pointer"
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep((p) => Math.min(STEPS.length - 1, p + 1))}
+              disabled={step === STEPS.length - 1}
+              className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-slate-900 text-white disabled:opacity-40 cursor-pointer"
+            >
+              Next →
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(0)}
+              className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────
-   Quiz (extended)
+   7. AVL Tree Visualizer (Interactive Rotations)
+───────────────────────────────────────── */
+function AVLVisualizer() {
+  const [rotationType, setRotationType] = useState("LL");
+  const [step, setStep] = useState(0);
+
+  const ROTATIONS = {
+    LL: {
+      name: "LL Rotation (Right Rotation)",
+      cause: "Insertion into Left Subtree of Left Child.",
+      steps: [
+        {
+          title: "Imbalance Created (BF = +2 at Node 30)",
+          desc: "Key 10 inserted into left of 20 (left of 30). Node 30 has left height 2, right height 0. Balance Factor = +2 violates AVL invariant (|BF| ≤ 1).",
+          bf: { 30: "+2", 20: "+1", 10: "0" },
+          nodes: [
+            { val: 30, x: 280, y: 35, status: "violating", bf: "+2" },
+            { val: 20, x: 190, y: 105, status: "pivot", bf: "+1" },
+            { val: 10, x: 110, y: 175, status: "inserted", bf: "0" },
+          ],
+          edges: [
+            [30, 20],
+            [20, 10],
+          ],
+        },
+        {
+          title: "Applying Right Rotation on Node 30",
+          desc: "Pivot is Node 20. Node 20 is pulled UP to become new root. Node 30 rotates DOWN to become 20's right child.",
+          bf: { 30: "rot", 20: "pivot", 10: "0" },
+          nodes: [
+            { val: 30, x: 330, y: 85, status: "moving", bf: "down" },
+            { val: 20, x: 250, y: 55, status: "pivot", bf: "up" },
+            { val: 10, x: 150, y: 145, status: "normal", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+        {
+          title: "Rebalanced State (All |BF| ≤ 1)",
+          desc: "Node 20 is now root. Left child is 10, right child is 30. All balance factors are 0. AVL balance restored in O(1) time!",
+          bf: { 20: "0", 10: "0", 30: "0" },
+          nodes: [
+            { val: 20, x: 250, y: 40, status: "balanced", bf: "0" },
+            { val: 10, x: 150, y: 125, status: "balanced", bf: "0" },
+            { val: 30, x: 350, y: 125, status: "balanced", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+      ],
+    },
+    RR: {
+      name: "RR Rotation (Left Rotation)",
+      cause: "Insertion into Right Subtree of Right Child.",
+      steps: [
+        {
+          title: "Imbalance Created (BF = -2 at Node 10)",
+          desc: "Key 30 inserted into right of 20 (right of 10). Node 10 has left height 0, right height 2. Balance Factor = -2 violates AVL invariant.",
+          bf: { 10: "-2", 20: "-1", 30: "0" },
+          nodes: [
+            { val: 10, x: 180, y: 35, status: "violating", bf: "-2" },
+            { val: 20, x: 270, y: 105, status: "pivot", bf: "-1" },
+            { val: 30, x: 360, y: 175, status: "inserted", bf: "0" },
+          ],
+          edges: [
+            [10, 20],
+            [20, 30],
+          ],
+        },
+        {
+          title: "Applying Left Rotation on Node 10",
+          desc: "Pivot is Node 20. Node 20 is pulled UP to become new root. Node 10 rotates DOWN to become 20's left child.",
+          bf: { 10: "rot", 20: "pivot", 30: "0" },
+          nodes: [
+            { val: 10, x: 150, y: 85, status: "moving", bf: "down" },
+            { val: 20, x: 250, y: 55, status: "pivot", bf: "up" },
+            { val: 30, x: 350, y: 145, status: "normal", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+        {
+          title: "Rebalanced State (All |BF| ≤ 1)",
+          desc: "Node 20 is root with children 10 and 30. Height is 2. Perfectly balanced AVL tree!",
+          bf: { 20: "0", 10: "0", 30: "0" },
+          nodes: [
+            { val: 20, x: 250, y: 40, status: "balanced", bf: "0" },
+            { val: 10, x: 150, y: 125, status: "balanced", bf: "0" },
+            { val: 30, x: 350, y: 125, status: "balanced", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+      ],
+    },
+    LR: {
+      name: "LR Rotation (Left-Right Double Rotation)",
+      cause: "Insertion into Right Subtree of Left Child.",
+      steps: [
+        {
+          title: "Imbalance Created (BF = +2 at Node 30, BF = -1 at Node 10)",
+          desc: "Key 20 inserted into right of 10. Node 30 has left-leaning imbalance with a right-leaning child (LR shape). Single rotation cannot resolve this.",
+          bf: { 30: "+2", 10: "-1", 20: "0" },
+          nodes: [
+            { val: 30, x: 280, y: 35, status: "violating", bf: "+2" },
+            { val: 10, x: 180, y: 105, status: "pivot", bf: "-1" },
+            { val: 20, x: 250, y: 175, status: "inserted", bf: "0" },
+          ],
+          edges: [
+            [30, 10],
+            [10, 20],
+          ],
+        },
+        {
+          title: "Step 1: Left-Rotate Left Child (Node 10)",
+          desc: "Left-rotate around Node 10. Node 20 ascends to become 30's left child, pushing 10 to 20's left. Converts LR case into standard LL case!",
+          bf: { 30: "+2", 20: "+1", 10: "0" },
+          nodes: [
+            { val: 30, x: 280, y: 35, status: "violating", bf: "+2" },
+            { val: 20, x: 190, y: 105, status: "pivot", bf: "+1" },
+            { val: 10, x: 110, y: 175, status: "normal", bf: "0" },
+          ],
+          edges: [
+            [30, 20],
+            [20, 10],
+          ],
+        },
+        {
+          title: "Step 2: Right-Rotate Parent (Node 30)",
+          desc: "Right-rotate around Node 30. Node 20 becomes new root with children 10 and 30. All balance factors restored to 0!",
+          bf: { 20: "0", 10: "0", 30: "0" },
+          nodes: [
+            { val: 20, x: 250, y: 40, status: "balanced", bf: "0" },
+            { val: 10, x: 150, y: 125, status: "balanced", bf: "0" },
+            { val: 30, x: 350, y: 125, status: "balanced", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+      ],
+    },
+    RL: {
+      name: "RL Rotation (Right-Left Double Rotation)",
+      cause: "Insertion into Left Subtree of Right Child.",
+      steps: [
+        {
+          title: "Imbalance Created (BF = -2 at Node 10, BF = +1 at Node 30)",
+          desc: "Key 20 inserted into left of 30. Node 10 has right-leaning imbalance with a left-leaning child (RL shape).",
+          bf: { 10: "-2", 30: "+1", 20: "0" },
+          nodes: [
+            { val: 10, x: 180, y: 35, status: "violating", bf: "-2" },
+            { val: 30, x: 280, y: 105, status: "pivot", bf: "+1" },
+            { val: 20, x: 210, y: 175, status: "inserted", bf: "0" },
+          ],
+          edges: [
+            [10, 30],
+            [30, 20],
+          ],
+        },
+        {
+          title: "Step 1: Right-Rotate Right Child (Node 30)",
+          desc: "Right-rotate around Node 30. Node 20 ascends to become 10's right child, pushing 30 to 20's right. Converts RL into standard RR case!",
+          bf: { 10: "-2", 20: "-1", 30: "0" },
+          nodes: [
+            { val: 10, x: 180, y: 35, status: "violating", bf: "-2" },
+            { val: 20, x: 270, y: 105, status: "pivot", bf: "-1" },
+            { val: 30, x: 360, y: 175, status: "normal", bf: "0" },
+          ],
+          edges: [
+            [10, 20],
+            [20, 30],
+          ],
+        },
+        {
+          title: "Step 2: Left-Rotate Parent (Node 10)",
+          desc: "Left-rotate around Node 10. Node 20 becomes new root with children 10 and 30. Perfectly balanced AVL tree!",
+          bf: { 20: "0", 10: "0", 30: "0" },
+          nodes: [
+            { val: 20, x: 250, y: 40, status: "balanced", bf: "0" },
+            { val: 10, x: 150, y: 125, status: "balanced", bf: "0" },
+            { val: 30, x: 350, y: 125, status: "balanced", bf: "0" },
+          ],
+          edges: [
+            [20, 10],
+            [20, 30],
+          ],
+        },
+      ],
+    },
+  };
+
+  const currentRotation = ROTATIONS[rotationType];
+  const curStep = currentRotation.steps[step];
+
+  const handleSelectRotation = (type) => {
+    setRotationType(type);
+    setStep(0);
+  };
+
+  return (
+    <div className="w-full my-6">
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            ⚖️ AVL Tree Rotations Workbench
+          </h3>
+          <p className="text-xs text-slate-500 font-mono mt-0.5">
+            Balance Factor (BF) = Height(Left) − Height(Right) ∈ {"{-1, 0, 1}"}
+          </p>
+        </div>
+
+        {/* 4 Rotation Tabs */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {["LL", "RR", "LR", "RL"].map((type) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => handleSelectRotation(type)}
+              className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                rotationType === type
+                  ? "bg-slate-900 text-white shadow-2xs"
+                  : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {type} Rotation
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* SVG Rebalancing Canvas */}
+        <div className="lg:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+          <svg viewBox="0 0 500 230" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+            {/* Edges */}
+            {curStep.edges.map(([a, b]) => {
+              const na = curStep.nodes.find((n) => n.val === a);
+              const nb = curStep.nodes.find((n) => n.val === b);
+              if (!na || !nb) return null;
+              return (
+                <line
+                  key={`${a}-${b}`}
+                  x1={na.x}
+                  y1={na.y}
+                  x2={nb.x}
+                  y2={nb.y}
+                  stroke="#94a3b8"
+                  strokeWidth="2"
+                />
+              );
+            })}
+
+            {/* Nodes */}
+            {curStep.nodes.map((n) => {
+              let stroke = "#94a3b8";
+              let fill = "#ffffff";
+              let text = "#1e293b";
+
+              if (n.status === "violating") {
+                stroke = "#e11d48";
+                fill = "#ffe4e6";
+                text = "#9f1239";
+              } else if (n.status === "pivot") {
+                stroke = "#d97706";
+                fill = "#fef3c7";
+                text = "#92400e";
+              } else if (n.status === "balanced") {
+                stroke = "#16a34a";
+                fill = "#dcfce7";
+                text = "#15803d";
+              } else if (n.status === "inserted") {
+                stroke = "#2563eb";
+                fill = "#eff6ff";
+                text = "#1e40af";
+              }
+
+              return (
+                <g key={n.val}>
+                  {n.status === "violating" && (
+                    <circle
+                      cx={n.x}
+                      cy={n.y}
+                      r="24"
+                      fill="none"
+                      stroke="#f43f5e"
+                      strokeWidth="2"
+                      strokeDasharray="4 3"
+                    />
+                  )}
+                  <circle cx={n.x} cy={n.y} r="19" fill={fill} stroke={stroke} strokeWidth="2.5" />
+                  <text
+                    x={n.x}
+                    y={n.y + 5}
+                    textAnchor="middle"
+                    fontSize="13"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                    fill={text}
+                  >
+                    {n.val}
+                  </text>
+                  <text
+                    x={n.x + 24}
+                    y={n.y - 4}
+                    fontSize="10"
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                    fill={n.status === "violating" ? "#e11d48" : "#475569"}
+                  >
+                    BF:{n.bf}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* SVG Legend */}
+          <div className="flex items-center gap-4 mt-3 text-[11px] font-mono font-medium text-slate-600 flex-wrap justify-center sm:justify-start">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-200 border border-rose-600 inline-block" /> Violating Node (|BF|&gt;1)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-200 border border-amber-600 inline-block" /> Pivot
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-200 border border-emerald-600 inline-block" /> Balanced (|BF|≤1)
+            </span>
+          </div>
+        </div>
+
+        {/* Step Details & Interactive Controls */}
+        <div className="lg:col-span-5 space-y-3.5">
+          <div className="border-b border-slate-200 pb-2.5">
+            <span className="text-xs font-mono font-bold text-blue-700 uppercase tracking-wider block mb-1">
+              {currentRotation.name}
+            </span>
+            <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              {curStep.title}
+            </h4>
+          </div>
+
+          <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed font-medium">
+            {curStep.desc}
+          </p>
+
+          <div className="border-l-2 border-blue-600 pl-3 py-1 bg-blue-50/50 text-xs font-mono text-blue-950">
+            <span className="font-bold">Cause: </span>
+            {currentRotation.cause}
+          </div>
+
+          {/* Step Navigator */}
+          <div className="flex items-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setStep((p) => Math.max(0, p - 1))}
+              disabled={step === 0}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-800 disabled:opacity-40 cursor-pointer shadow-2xs"
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep((p) => Math.min(currentRotation.steps.length - 1, p + 1))}
+              disabled={step === currentRotation.steps.length - 1}
+              className="px-3.5 py-1.5 rounded-lg border border-slate-900 text-xs font-mono font-bold bg-slate-900 text-white disabled:opacity-40 cursor-pointer shadow-2xs hover:bg-black"
+            >
+              Next Step →
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(0)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
+            >
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   8. B-Tree Multiway Visualizer (Interactive)
+───────────────────────────────────────── */
+function BTreeVisualizer() {
+  const [activeKey, setActiveKey] = useState(null);
+  const [searchLog, setSearchLog] = useState("Click a key to trace multiway branching search.");
+  const [splitStep, setSplitStep] = useState(0);
+  const [mode, setMode] = useState("search"); // 'search' | 'split'
+
+  const handleSearch = (target) => {
+    setActiveKey(target);
+    if (target === 30) {
+      setSearchLog(`Key 30 compared against Root [30] → EQUAL! Found at root in 1 disk I/O.`);
+    } else if (target === 10 || target === 20) {
+      setSearchLog(`Key ${target} < 30 → Follow left child pointer to [10 | 20]. Found in 2 disk I/O operations.`);
+    } else if (target === 40 || target === 50) {
+      setSearchLog(`Key ${target} > 30 → Follow right child pointer to [40 | 50]. Found in 2 disk I/O operations.`);
+    } else {
+      setSearchLog(`Key ${target} not found after checking root [30] and matching child node.`);
+    }
+  };
+
+  return (
+    <div className="w-full my-6">
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            📚 B-Tree Multiway Search &amp; Node Splitting
+          </h3>
+          <p className="text-xs text-slate-500 font-mono mt-0.5">
+            Order t = 2 (2-3-4 Tree): Max keys per node = 2t−1 = 3, Max children = 2t = 4.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMode("search")}
+            className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+              mode === "search"
+                ? "bg-slate-900 text-white shadow-2xs"
+                : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            Multiway Search
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("split")}
+            className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+              mode === "split"
+                ? "bg-slate-900 text-white shadow-2xs"
+                : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            Node Splitting Demo
+          </button>
+        </div>
+      </div>
+
+      {mode === "search" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* SVG Multiway B-Tree */}
+          <div className="lg:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+            <svg viewBox="0 0 500 190" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+              {/* Edges from Root */}
+              <line
+                x1="250"
+                y1="45"
+                x2="120"
+                y2="120"
+                stroke={activeKey !== null && activeKey < 30 ? "#2563eb" : "#94a3b8"}
+                strokeWidth={activeKey !== null && activeKey < 30 ? "2.5" : "1.5"}
+              />
+              <line
+                x1="250"
+                y1="45"
+                x2="380"
+                y2="120"
+                stroke={activeKey !== null && activeKey > 30 ? "#2563eb" : "#94a3b8"}
+                strokeWidth={activeKey !== null && activeKey > 30 ? "2.5" : "1.5"}
+              />
+
+              {/* Root Node [ 30 ] */}
+              <rect
+                x="220"
+                y="20"
+                width="60"
+                height="30"
+                rx="6"
+                fill={activeKey === 30 ? "#dbeafe" : "#ffffff"}
+                stroke={activeKey === 30 ? "#2563eb" : "#64748b"}
+                strokeWidth={activeKey === 30 ? "2.5" : "1.5"}
+              />
+              <text
+                x="250"
+                y="40"
+                textAnchor="middle"
+                fontSize="13"
+                fontFamily="monospace"
+                fontWeight="bold"
+                fill={activeKey === 30 ? "#1d4ed8" : "#1e293b"}
+              >
+                30
+              </text>
+
+              {/* Left Child [ 10 | 20 ] */}
+              <g>
+                <rect
+                  x="70"
+                  y="120"
+                  width="100"
+                  height="30"
+                  rx="6"
+                  fill={activeKey !== null && activeKey < 30 ? "#eff6ff" : "#ffffff"}
+                  stroke={activeKey !== null && activeKey < 30 ? "#2563eb" : "#64748b"}
+                  strokeWidth="1.5"
+                />
+                <line x1="120" y1="120" x2="120" y2="150" stroke="#cbd5e1" strokeWidth="1" />
+                <text
+                  x="95"
+                  y="140"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  fill={activeKey === 10 ? "#1d4ed8" : "#1e293b"}
+                >
+                  10
+                </text>
+                <text
+                  x="145"
+                  y="140"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  fill={activeKey === 20 ? "#1d4ed8" : "#1e293b"}
+                >
+                  20
+                </text>
+              </g>
+
+              {/* Right Child [ 40 | 50 ] */}
+              <g>
+                <rect
+                  x="330"
+                  y="120"
+                  width="100"
+                  height="30"
+                  rx="6"
+                  fill={activeKey !== null && activeKey > 30 ? "#eff6ff" : "#ffffff"}
+                  stroke={activeKey !== null && activeKey > 30 ? "#2563eb" : "#64748b"}
+                  strokeWidth="1.5"
+                />
+                <line x1="380" y1="120" x2="380" y2="150" stroke="#cbd5e1" strokeWidth="1" />
+                <text
+                  x="355"
+                  y="140"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  fill={activeKey === 40 ? "#1d4ed8" : "#1e293b"}
+                >
+                  40
+                </text>
+                <text
+                  x="405"
+                  y="140"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  fill={activeKey === 50 ? "#1d4ed8" : "#1e293b"}
+                >
+                  50
+                </text>
+              </g>
+            </svg>
+          </div>
+
+          {/* Search Controls & Details */}
+          <div className="lg:col-span-5 space-y-3 font-mono text-xs">
+            <span className="text-slate-500 font-bold uppercase tracking-wider block">
+              Test Multiway Search Keys:
+            </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              {[10, 20, 30, 40, 50, 45].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => handleSearch(k)}
+                  className={`px-3 py-1 rounded-lg border font-bold transition-all cursor-pointer ${
+                    activeKey === k
+                      ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
+                      : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"
+                  }`}
+                >
+                  Find {k}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-3 rounded-r-lg border-l-4 border-blue-600 bg-blue-50/70 text-slate-900 leading-relaxed">
+              {searchLog}
+            </div>
+
+            <p className="text-slate-500 text-[11px] leading-relaxed">
+              In secondary storage, every node corresponds to a disk block (page). Multiway fanout ensures lookups complete in O(log_t n) disk accesses!
+            </p>
+          </div>
+        </div>
+      ) : (
+        /* Mode 2: Node Splitting Demo */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 bg-slate-50/70 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+            <svg viewBox="0 0 500 190" className="w-full min-w-[340px] max-w-[480px] mx-auto">
+              {splitStep === 0 && (
+                <g>
+                  <text x="250" y="50" textAnchor="middle" fontSize="12" fontFamily="monospace" fill="#64748b">
+                    Full Leaf Node (Capacity: 3 keys)
+                  </text>
+                  <rect x="160" y="80" width="180" height="36" rx="6" fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
+                  <line x1="220" y1="80" x2="220" y2="116" stroke="#cbd5e1" strokeWidth="1" />
+                  <line x1="280" y1="80" x2="280" y2="116" stroke="#cbd5e1" strokeWidth="1" />
+                  <text x="190" y="103" textAnchor="middle" fontSize="14" fontFamily="monospace" fontWeight="bold">10</text>
+                  <text x="250" y="103" textAnchor="middle" fontSize="14" fontFamily="monospace" fontWeight="bold">20</text>
+                  <text x="310" y="103" textAnchor="middle" fontSize="14" fontFamily="monospace" fontWeight="bold">25</text>
+                </g>
+              )}
+
+              {splitStep === 1 && (
+                <g>
+                  <text x="250" y="45" textAnchor="middle" fontSize="12" fontFamily="monospace" fill="#e11d48" fontWeight="bold">
+                    Overflow: Inserted Key 15 (4 keys &gt; 2t−1)
+                  </text>
+                  <rect x="130" y="80" width="240" height="36" rx="6" fill="#ffe4e6" stroke="#e11d48" strokeWidth="2" strokeDasharray="4 2" />
+                  <text x="160" y="103" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold">10</text>
+                  <text x="220" y="103" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold" fill="#2563eb">15 (new)</text>
+                  <text x="280" y="103" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold" fill="#d97706">20 (med)</text>
+                  <text x="340" y="103" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold">25</text>
+                </g>
+              )}
+
+              {splitStep === 2 && (
+                <g>
+                  {/* Edges */}
+                  <line x1="250" y1="55" x2="160" y2="120" stroke="#16a34a" strokeWidth="2" />
+                  <line x1="250" y1="55" x2="340" y2="120" stroke="#16a34a" strokeWidth="2" />
+
+                  {/* Promoted Median [ 20 ] */}
+                  <rect x="220" y="25" width="60" height="30" rx="6" fill="#dcfce7" stroke="#16a34a" strokeWidth="2" />
+                  <text x="250" y="45" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold" fill="#15803d">20</text>
+
+                  {/* Left split node [ 10 | 15 ] */}
+                  <rect x="110" y="120" width="100" height="30" rx="6" fill="#ffffff" stroke="#64748b" strokeWidth="1.5" />
+                  <text x="135" y="140" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold">10</text>
+                  <text x="185" y="140" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold">15</text>
+
+                  {/* Right split node [ 25 ] */}
+                  <rect x="310" y="120" width="60" height="30" rx="6" fill="#ffffff" stroke="#64748b" strokeWidth="1.5" />
+                  <text x="340" y="140" textAnchor="middle" fontSize="13" fontFamily="monospace" fontWeight="bold">25</text>
+                </g>
+              )}
+            </svg>
+          </div>
+
+          {/* Splitting Steps */}
+          <div className="lg:col-span-5 space-y-3 font-mono text-xs">
+            <h4 className="font-bold text-slate-900 uppercase">
+              {splitStep === 0 && "1. Full Node at Capacity (3 Keys)"}
+              {splitStep === 1 && "2. Key 15 Added → Overflow Triggered"}
+              {splitStep === 2 && "3. Median Promoted Upwards to Parent"}
+            </h4>
+
+            <p className="text-slate-700 leading-relaxed">
+              {splitStep === 0 && "Node currently contains 3 keys [10, 20, 25], which is the maximum permitted for order t = 2 (2t−1 = 3)."}
+              {splitStep === 1 && "Inserting 15 exceeds capacity (4 keys). The node must split at the median key (20) to maintain B-Tree balance invariants."}
+              {splitStep === 2 && "Median key 20 ascends to the parent node. The remaining keys divide into left [10, 15] and right [25] children. Tree grows in height strictly from the root!"}
+            </p>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSplitStep((p) => Math.max(0, p - 1))}
+                disabled={splitStep === 0}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 font-bold bg-white text-slate-800 disabled:opacity-40 cursor-pointer shadow-2xs"
+              >
+                ← Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => setSplitStep((p) => Math.min(2, p + 1))}
+                disabled={splitStep === 2}
+                className="px-3.5 py-1.5 rounded-lg border border-slate-900 font-bold bg-slate-900 text-white disabled:opacity-40 cursor-pointer shadow-2xs hover:bg-black"
+              >
+                Next Step →
+              </button>
+              <button
+                type="button"
+                onClick={() => setSplitStep(0)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 font-bold bg-white text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
+              >
+                ↺ Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   9. Tree Formulas & Reference Sheet
+───────────────────────────────────────── */
+function FormulaVariables({ vars }) {
+  return (
+    <div className="rounded-lg bg-slate-50 border-l-2 border-slate-400 px-3.5 py-2.5 mb-4 text-xs font-mono text-slate-700">
+      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+        Variables in this section:
+      </span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {vars.map(([sym, desc]) => (
+          <span key={sym} className="inline-flex items-center gap-1">
+            <strong className="text-slate-900">{sym}</strong> = <span>{desc}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TreeFormulaSheet() {
+  return (
+    <div className="w-full space-y-10 my-6">
+      {/* ── CONVENTIONS CALLOUT ── */}
+      <div className="border-l-2 border-blue-600 bg-blue-50/50 p-4 sm:p-5 rounded-r-xl">
+        <span className="text-blue-700 font-mono text-[11px] font-bold uppercase tracking-wider block mb-1">
+          STANDARD FORMULA CONVENTIONS USED ACROSS ALL EXAMS
+        </span>
+        <div className="text-xs sm:text-sm text-slate-800 space-y-1 font-medium leading-relaxed">
+          <p>
+            • <strong className="font-mono text-slate-900">Level &amp; Depth:</strong> Root is at{" "}
+            <span className="font-mono font-bold text-blue-700">Depth 0</span> (Level 0). Depth of node{" "}
+            <code className="font-mono font-bold">u</code> is the count of edges from the root to <code className="font-mono font-bold">u</code>.
+          </p>
+          <p>
+            • <strong className="font-mono text-slate-900">Height:</strong> Measured in{" "}
+            <span className="font-mono font-bold text-blue-700">edges</span> on the longest downward path to a leaf. Height of leaf ={" "}
+            <span className="font-mono font-bold">0</span>; Height of single-node root tree ={" "}
+            <span className="font-mono font-bold">0</span>; Height of empty tree ={" "}
+            <span className="font-mono font-bold">-1</span>.
+          </p>
+          <p>
+            • <strong className="font-mono text-slate-900">Height of Tree:</strong> Defined as{" "}
+            <code className="font-mono font-bold">Height(Root) = max(depth of all leaves)</code>.
+          </p>
+        </div>
+      </div>
+
+      {/* ── A. GENERAL TREE FORMULAS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION A</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            General Tree Properties &amp; Formulas
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          A tree is a connected, undirected acyclic graph. Every node except the root has exactly one parent.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total number of vertices / nodes in the tree"],
+            ["E", "total number of undirected edges"],
+            ["deg(v)", "degree of vertex v (number of incident edges)"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="border-l-2 border-blue-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Edge Count Formula
+            </span>
+            <p className="font-mono text-sm font-bold text-blue-700 mb-1">E = N - 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Every node except the single root has exactly 1 incoming parent edge.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-blue-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Node Count from Edges
+            </span>
+            <p className="font-mono text-sm font-bold text-blue-700 mb-1">N = E + 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Knowing the edge count E allows immediate calculation of total vertices.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-emerald-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Sum of Degrees (Handshaking)
+            </span>
+            <p className="font-mono text-sm font-bold text-emerald-800 mb-1">Σ deg(v) = 2(N - 1)</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Each undirected edge connects two endpoints, so sum of degrees is 2E.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-purple-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Unique Path Invariant
+            </span>
+            <p className="font-mono text-xs font-bold text-purple-900 mb-1">Unique Simple Path</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Between any two vertices u and v, there is exactly one simple path (no cycles).
+            </p>
+          </div>
+
+          <div className="border-l-2 border-rose-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Edge Removal Cut
+            </span>
+            <p className="font-mono text-xs font-bold text-rose-800 mb-1">T - e = 2 Components</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Removing any single edge disconnects the tree into exactly two disjoint subtrees.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-amber-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Edge Addition Cycle
+            </span>
+            <p className="font-mono text-xs font-bold text-amber-900 mb-1">T + e = Exactly 1 Cycle</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Adding an edge between any two non-adjacent vertices creates exactly one cycle.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── B. ROOTED BINARY TREE BOUNDS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION B</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Rooted Binary Tree Bounds (Height &amp; Levels)
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Mathematical relationships constraining binary tree capacity, depth, and height.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total number of nodes"],
+            ["H", "height of binary tree in edges (leaf has H = 0)"],
+            ["L", "level index (root is at Level 0)"],
+          ]}
+        />
+
+        <div className="w-full max-w-full min-w-0 overflow-x-auto border-t border-b border-slate-200 my-3">
+          <table className="w-full min-w-[640px] text-xs sm:text-sm border-collapse text-left">
+            <thead>
+              <tr className="border-b border-slate-300 bg-slate-100/70">
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-900">Metric / Property</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-blue-700">Formula</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-700">Short Meaning / Derivation</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-mono text-xs">
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max nodes at level L</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">2^L</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Level 0 has 2⁰=1 node, Level 1 has 2, Level 2 has 4, etc.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max nodes for height H</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">2^(H+1) - 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Sum of geometric series 1 + 2 + 4 + ... + 2^H.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Min nodes for height H</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">H + 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Occurs in a degenerate / skewed chain with 1 node per level.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max height for N nodes</td>
+                <td className="py-2.5 px-3 font-bold text-rose-700">N - 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Linear chain (left-skewed or right-skewed tree).</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Min height for N nodes</td>
+                <td className="py-2.5 px-3 font-bold text-emerald-700">⌈log₂(N + 1)⌉ - 1 = ⌊log₂ N⌋</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Achieved when all levels are maximally packed (balanced).</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max leaves for N nodes</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">⌈N / 2⌉</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Achieved when all internal nodes have 2 children.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── C. BINARY TREE DEGREE INVARIANTS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION C</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Binary Tree Child-Degree Invariants
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Invariants classifying nodes by their individual child counts (0, 1, or 2 children).
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total number of nodes"],
+            ["n0", "number of leaf nodes (0 children)"],
+            ["n1", "number of nodes with 1 child"],
+            ["n2", "number of nodes with 2 children"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 gap-3.5 my-3">
+          <div className="border border-slate-200 bg-white p-4 rounded-xl shadow-2xs">
+            <span className="text-[11px] font-mono text-purple-700 uppercase tracking-wider block mb-1 font-bold">
+              Fundamental Degree Invariant
+            </span>
+            <p className="font-mono text-base font-bold text-purple-900 mb-1">n0 = n2 + 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> In any non-empty binary tree, the number of leaves (n0) is always exactly one more than the number of nodes with two children (n2).
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-4 rounded-xl shadow-2xs">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-1 font-bold">
+              Total Node Decomposition
+            </span>
+            <p className="font-mono text-base font-bold text-slate-900 mb-1">N = n0 + n1 + n2</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Every node in a binary tree has either 0, 1, or 2 children.
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-4 rounded-xl shadow-2xs">
+            <span className="text-[11px] font-mono text-blue-700 uppercase tracking-wider block mb-1 font-bold">
+              N Expressed via Leaves (n0)
+            </span>
+            <p className="font-mono text-base font-bold text-blue-700 mb-1">N = 2n0 + n1 - 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Derived by substituting n2 = n0 - 1 into the total node equation.
+            </p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-4 rounded-xl shadow-2xs">
+            <span className="text-[11px] font-mono text-blue-700 uppercase tracking-wider block mb-1 font-bold">
+              N Expressed via 2-Child Nodes (n2)
+            </span>
+            <p className="font-mono text-base font-bold text-blue-700 mb-1">N = 2n2 + n1 + 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Derived by substituting n0 = n2 + 1 into the total node equation.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── D & E. FULL & PERFECT BINARY TREES ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION D &amp; E</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Full (Strict) &amp; Perfect Binary Tree Formulas
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Specialized formulas for strictly branched trees and fully saturated trees.
+        </p>
+
+        <div className="grid sm:grid-cols-2 gap-6 my-2">
+          {/* Full / Strict Binary Tree */}
+          <div className="border border-slate-200 bg-white rounded-xl p-4 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="font-mono font-bold text-sm text-slate-900 uppercase tracking-wider">
+                Full / Strict Binary Tree
+              </h4>
+              <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-bold">
+                n1 = 0
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mb-3">
+              Every node has either 0 or 2 children (no node ever has 1 child).
+            </p>
+
+            <FormulaVariables
+              vars={[
+                ["N", "total nodes"],
+                ["I", "internal nodes (2 children)"],
+                ["L", "leaf nodes (0 children)"],
+              ]}
+            />
+
+            <div className="space-y-2 font-mono text-xs border-t border-slate-100 pt-3">
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Leaves vs Internal Nodes:</span>
+                <span className="font-bold text-blue-700 text-sm">L = I + 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes from I:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2I + 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes from L:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2L - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Internal Nodes from N:</span>
+                <span className="font-bold text-slate-900 text-sm">I = (N - 1) / 2</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-500">Leaf Nodes from N:</span>
+                <span className="font-bold text-slate-900 text-sm">L = (N + 1) / 2</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Perfect Binary Tree */}
+          <div className="border border-slate-200 bg-white rounded-xl p-4 sm:p-5 shadow-2xs">
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="font-mono font-bold text-sm text-slate-900 uppercase tracking-wider">
+                Perfect Binary Tree
+              </h4>
+              <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded font-bold">
+                All Levels Saturated
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mb-3">
+              All internal nodes have 2 children, and all leaves reside at the exact same depth H.
+            </p>
+
+            <FormulaVariables
+              vars={[
+                ["N", "total nodes"],
+                ["H", "height measured in edges"],
+                ["L", "leaf count"],
+                ["I", "internal nodes"],
+                ["E", "total edges"],
+              ]}
+            />
+
+            <div className="space-y-2 font-mono text-xs border-t border-slate-100 pt-3">
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes (N):</span>
+                <span className="font-bold text-emerald-700 text-sm">N = 2^(H+1) - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Leaves (L):</span>
+                <span className="font-bold text-emerald-700 text-sm">L = 2^H</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Internal Nodes (I):</span>
+                <span className="font-bold text-slate-900 text-sm">I = 2^H - 1 = L - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes from Leaves:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2L - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-500">Total Edges (E):</span>
+                <span className="font-bold text-slate-900 text-sm">E = 2^(H+1) - 2 = N - 1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── F & L. COMPLETE BINARY TREE & HEAP INDEXING ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION F &amp; L</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Complete Binary Tree &amp; Heap Indexing
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          A Complete Binary Tree fills every level completely except possibly the last, packed from left to right.
+          Height is <span className="font-mono font-bold text-blue-700">H = ⌊log₂ N⌋</span>. It maps directly into flat arrays without pointer overhead.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total elements stored in array"],
+            ["H", "tree height in edges (H = ⌊log₂ N⌋)"],
+            ["i", "array index of the current node"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 gap-4 my-3">
+          <div className="border-l-2 border-blue-600 pl-4 py-2 bg-slate-50/70 border border-slate-200 rounded-r-xl">
+            <h4 className="font-mono font-bold text-xs uppercase text-blue-700 mb-1">
+              0-Based Indexing (C++, Java, Python: i ∈ [0, N-1])
+            </h4>
+            <p className="text-xs text-slate-600 mb-2 font-mono">Variables: i = 0-based node index</p>
+            <div className="space-y-1.5 font-mono text-xs text-slate-900">
+              <p>• Parent(i) = <span className="font-bold text-blue-700">⌊(i - 1) / 2⌋</span> (for i &gt; 0)</p>
+              <p>• LeftChild(i) = <span className="font-bold text-blue-700">2i + 1</span> (valid if 2i + 1 &lt; N)</p>
+              <p>• RightChild(i) = <span className="font-bold text-blue-700">2i + 2</span> (valid if 2i + 2 &lt; N)</p>
+              <p>• First Leaf Index = <span className="font-bold">⌊N / 2⌋</span></p>
+              <p>• Last Internal Node Index = <span className="font-bold">⌊N / 2⌋ - 1</span></p>
+            </div>
+          </div>
+
+          <div className="border-l-2 border-emerald-600 pl-4 py-2 bg-slate-50/70 border border-slate-200 rounded-r-xl">
+            <h4 className="font-mono font-bold text-xs uppercase text-emerald-800 mb-1">
+              1-Based Indexing (GATE, Exam Standard: i ∈ [1, N])
+            </h4>
+            <p className="text-xs text-slate-600 mb-2 font-mono">Variables: i = 1-based node index</p>
+            <div className="space-y-1.5 font-mono text-xs text-slate-900">
+              <p>• Parent(i) = <span className="font-bold text-emerald-800">⌊i / 2⌋</span> (for i &gt; 1)</p>
+              <p>• LeftChild(i) = <span className="font-bold text-emerald-800">2i</span> (valid if 2i ≤ N)</p>
+              <p>• RightChild(i) = <span className="font-bold text-emerald-800">2i + 1</span> (valid if 2i + 1 ≤ N)</p>
+              <p>• First Leaf Index = <span className="font-bold">⌊N / 2⌋ + 1</span></p>
+              <p>• Last Internal Node Index = <span className="font-bold">⌊N / 2⌋</span></p>
+            </div>
+          </div>
+        </div>
+
+        {/* Heap Operations Complexity */}
+        <div className="border-l-2 border-amber-500 pl-4 py-2.5 my-3 bg-amber-50/50 rounded-r-xl text-xs font-mono">
+          <span className="font-bold uppercase tracking-wider text-amber-900 block mb-1">
+            Binary Heap Asymptotic Bounds (N Elements):
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-slate-800">
+            <div>Build Heap: <span className="font-bold text-emerald-800">O(N)</span></div>
+            <div>Peek: <span className="font-bold text-emerald-800">O(1)</span></div>
+            <div>Insert: <span className="font-bold text-blue-700">O(log N)</span></div>
+            <div>Extract: <span className="font-bold text-blue-700">O(log N)</span></div>
+            <div>Heapify: <span className="font-bold text-blue-700">O(log N)</span></div>
+            <div>Heap Sort: <span className="font-bold text-purple-700">O(N log N)</span></div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── G & H. SKEWED VS BALANCED TREES ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION G &amp; H</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Skewed vs Balanced Trees (Complexity Asymptotics)
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Asymptotic behavior comparison between worst-case degenerate trees and balanced trees.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total number of nodes"],
+            ["H", "height in edges"],
+            ["hL, hR", "height of left and right subtrees"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 gap-4 my-2">
+          <div className="border-l-2 border-rose-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-rose-800 uppercase tracking-wider block mb-1">
+              Skewed / Degenerate Binary Tree
+            </span>
+            <div className="text-xs font-mono text-slate-800 space-y-1.5">
+              <p>• <strong className="text-slate-900">Height:</strong> <span className="font-bold text-rose-700">H = N - 1</span></p>
+              <p>• <strong className="text-slate-900">Internal Nodes:</strong> Every internal node has exactly 1 child (n1 = N - 1, n2 = 0).</p>
+              <p>• <strong className="text-slate-900">Search / Insert / Delete:</strong> Degrades to linear <span className="font-bold text-rose-700">O(N)</span> (linked-list behaviour).</p>
+            </div>
+          </div>
+
+          <div className="border-l-2 border-emerald-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+              Balanced Binary Tree (Property / Complexity)
+            </span>
+            <div className="text-xs font-mono text-slate-800 space-y-1.5">
+              <p>• <strong className="text-slate-900">Height:</strong> <span className="font-bold text-emerald-700">H ≈ O(log N)</span></p>
+              <p>• <strong className="text-slate-900">Invariant:</strong> Subtree heights differ by at most 1 (|hL - hR| ≤ 1).</p>
+              <p>• <strong className="text-slate-900">Search / Insert / Delete:</strong> Logarithmic bound guaranteed <span className="font-bold text-emerald-700">O(log N)</span>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── I. m-ARY GENERALIZED TREE FORMULAS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION I</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            m-Ary (Multiway) Tree Formulas
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          In an <span className="font-mono font-bold">m-ary tree</span>, every node has at most <span className="font-mono font-bold">m</span> children. In a full m-ary tree, every node has either 0 or m children.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["m", "maximum branching factor (max children per node, m ≥ 2)"],
+            ["H", "height measured in edges"],
+            ["L", "level index (or total leaf count in full trees)"],
+            ["I", "number of internal nodes"],
+            ["N", "total nodes in the tree"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono my-2">
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg">
+            <span className="text-slate-500 block text-[11px] mb-1">Max nodes at level L:</span>
+            <span className="font-bold text-blue-700 text-sm block mb-1">m^L</span>
+            <span className="text-[11px] text-slate-600 font-sans block">Capacity multiplies by m at each level.</span>
+          </div>
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg">
+            <span className="text-slate-500 block text-[11px] mb-1">Max nodes of height H:</span>
+            <span className="font-bold text-blue-700 text-sm block mb-1">(m^(H+1) - 1) / (m - 1)</span>
+            <span className="text-[11px] text-slate-600 font-sans block">Sum of geometric progression for m &gt; 1.</span>
+          </div>
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg">
+            <span className="text-slate-500 block text-[11px] mb-1">Full m-ary Leaves (L):</span>
+            <span className="font-bold text-emerald-700 text-sm block mb-1">L = (m - 1)I + 1</span>
+            <span className="text-[11px] text-slate-600 font-sans block">For m = 2, reduces to L = I + 1.</span>
+          </div>
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg">
+            <span className="text-slate-500 block text-[11px] mb-1">Full m-ary Total Nodes:</span>
+            <span className="font-bold text-slate-900 text-sm block mb-1">N = mI + 1 = I + L</span>
+            <span className="text-[11px] text-slate-600 font-sans block">Root plus m children per internal node.</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── J & K. BST & AVL SELF-BALANCING FORMULAS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION J &amp; K</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            BST &amp; AVL Self-Balancing Formulas
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Ordering constraints, balance factor definitions, and height-node recurrences.
+        </p>
+
+        <div className="grid sm:grid-cols-2 gap-6 my-2">
+          {/* BST */}
+          <div className="border-l-2 border-blue-600 pl-3.5 py-2 bg-white border border-slate-200 rounded-r-lg">
+            <h4 className="font-mono font-bold text-xs text-slate-900 uppercase tracking-wider mb-2">
+              Binary Search Tree (BST)
+            </h4>
+            <FormulaVariables
+              vars={[
+                ["N", "total nodes / keys in BST"],
+                ["H", "height in edges (best: O(log N), worst: N - 1)"],
+              ]}
+            />
+            <div className="text-xs font-mono space-y-1.5 text-slate-800">
+              <p>• <strong className="text-slate-900">Invariant:</strong> <span className="font-bold text-blue-700">Left Subtree &lt; Node &lt; Right Subtree</span></p>
+              <p>• <strong className="text-slate-900">Inorder Traversal:</strong> Produces sorted sequence in <span className="font-bold">O(N)</span> time.</p>
+              <p>• <strong className="text-slate-900">Balanced Height:</strong> Best/Average = <span className="font-bold text-emerald-700">O(log N)</span>; Worst = <span className="font-bold text-rose-700">N - 1</span>.</p>
+              <p>• <strong className="text-slate-900">Operations:</strong> Search / Insert / Delete = Average <span className="font-bold text-emerald-700">O(log N)</span>; Worst <span className="font-bold text-rose-700">O(N)</span>.</p>
+            </div>
+          </div>
+
+          {/* AVL */}
+          <div className="border-l-2 border-emerald-600 pl-3.5 py-2 bg-white border border-slate-200 rounded-r-lg">
+            <h4 className="font-mono font-bold text-xs text-emerald-950 uppercase tracking-wider mb-2">
+              AVL Self-Balancing Tree
+            </h4>
+            <FormulaVariables
+              vars={[
+                ["BF", "balance factor of a node"],
+                ["hL, hR", "heights of left and right subtrees"],
+                ["H", "height of AVL tree in edges"],
+                ["N(H)", "minimum nodes in an AVL tree of height H"],
+              ]}
+            />
+            <div className="text-xs font-mono space-y-1.5 text-slate-800">
+              <p>• <strong className="text-slate-900">Balance Factor:</strong> <span className="font-bold text-emerald-700">BF = hL - hR</span></p>
+              <p>• <strong className="text-slate-900">Valid AVL Range:</strong> <span className="font-bold text-emerald-700">BF ∈ [-1, 0, +1]</span></p>
+              <p>• <strong className="text-slate-900">Min Nodes Recurrence:</strong> <span className="font-bold text-blue-700">N(H) = N(H-1) + N(H-2) + 1</span></p>
+              <p className="text-slate-500 pl-2">Base: N(0)=1, N(1)=2, N(2)=4, N(3)=7, N(4)=12</p>
+              <p>• <strong className="text-slate-900">Strict Height:</strong> <span className="font-bold">H &lt; 1.44 log₂(N + 2) = O(log N)</span></p>
+              <p>• <strong className="text-slate-900">Rotations:</strong> LL → Right; RR → Left; LR → Left + Right; RL → Right + Left.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── M, N, O. TRAVERSALS, DIAMETER & LEAF REFERENCE ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION M, N &amp; O</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Traversals, Diameter &amp; Node Definitions
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Algorithmic visit orders, metric definitions, and topological classifications.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total nodes in tree"],
+            ["H", "tree height in edges"],
+            ["W", "maximum level width (max nodes on any single level)"],
+            ["lh, rh", "height of left and right subtrees of a node"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-3 gap-4 text-xs font-mono my-2">
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg space-y-1.5">
+            <h4 className="font-bold text-slate-900 uppercase text-[11px] mb-1">Tree Traversals</h4>
+            <p>• <span className="text-blue-700 font-bold">Preorder:</span> Root → Left → Right</p>
+            <p>• <span className="text-blue-700 font-bold">Inorder:</span> Left → Root → Right</p>
+            <p>• <span className="text-blue-700 font-bold">Postorder:</span> Left → Right → Root</p>
+            <p>• <span className="text-blue-700 font-bold">Level Order:</span> Breadth-first (queue)</p>
+            <p className="text-slate-500 pt-1 text-[11px]">Time = O(N), Space = O(H) stack / O(W) queue</p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg space-y-1.5">
+            <h4 className="font-bold text-slate-900 uppercase text-[11px] mb-1">Tree Diameter</h4>
+            <p>• Longest simple path between any two nodes in the tree.</p>
+            <p>• Measured in <span className="font-bold text-blue-700">edges</span> (or nodes = edges + 1).</p>
+            <p>• Maximum Diameter = <span className="font-bold text-rose-700">N - 1 edges</span> (linear chain).</p>
+            <p>• Formula: <code className="font-bold">Diam(u) = lh + rh + 2</code></p>
+          </div>
+
+          <div className="border border-slate-200 bg-white p-3.5 rounded-lg space-y-1.5">
+            <h4 className="font-bold text-slate-900 uppercase text-[11px] mb-1">Node Classifications</h4>
+            <p>• <span className="text-emerald-700 font-bold">Leaf Node:</span> Degree = 0 (no children).</p>
+            <p>• <span className="text-blue-700 font-bold">Internal Node:</span> Degree ≥ 1 (at least 1 child).</p>
+            <p>• In full binary tree: <span className="font-bold text-blue-700">Leaves = Internal + 1</span>.</p>
+            <p>• Forest: Disjoint set of zero or more trees.</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── P. QUICK EXAM FORMULA TABLE ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-blue-700 font-mono text-xs font-bold">SECTION P</span>
+            <span className="text-slate-300">/</span>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+              ⚡ Most Important Tree Formulas (Quick Exam Cheat Sheet)
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2 py-0.5 rounded">
+            AKTU / GATE / Coding Interviews
+          </span>
+        </div>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total nodes"],
+            ["E", "edges"],
+            ["H", "height in edges"],
+            ["L", "leaves"],
+            ["I", "internal nodes"],
+            ["i", "array index"],
+            ["BF", "balance factor"],
+          ]}
+        />
+
+        <div className="w-full max-w-full min-w-0 overflow-x-auto border-t border-b border-slate-200 my-2">
+          <table className="w-full min-w-[700px] text-xs sm:text-sm border-collapse text-left">
+            <thead>
+              <tr className="border-b border-slate-300 bg-slate-100/70">
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-900">Concept / Topic</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-blue-700">Primary Formula</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-700">Quick Exam Tip</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-mono text-xs">
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Edges in any Tree</td>
+                <td className="py-2 px-3 font-bold text-blue-700">E = N - 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Always holds regardless of tree shape or degree.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Max nodes at level L</td>
+                <td className="py-2 px-3 font-bold text-blue-700">2^L</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Root is at Level 0 (2⁰ = 1).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Max nodes for height H</td>
+                <td className="py-2 px-3 font-bold text-blue-700">2^(H+1) - 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Height measured in edges (H=0 → 1 node; H=3 → 15 nodes).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Min nodes for height H</td>
+                <td className="py-2 px-3 font-bold text-blue-700">H + 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Occurs in a skewed / degenerate linear chain.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Perfect tree total nodes</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">N = 2^(H+1) - 1 = 2L - 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">All levels 0 to H are completely saturated.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Perfect tree leaves</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">L = 2^H</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Leaves comprise more than half the total nodes (L = (N+1)/2).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Full binary tree leaves</td>
+                <td className="py-2 px-3 font-bold text-blue-700">L = I + 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Total nodes N = 2I + 1 = 2L - 1.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Complete binary tree height</td>
+                <td className="py-2 px-3 font-bold text-blue-700">H = ⌊log₂ N⌋</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Guarantees logarithmic height without balancing operations.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">0-based Heap Parent / Children</td>
+                <td className="py-2 px-3 font-bold text-purple-700">Parent = ⌊(i-1)/2⌋, Left = 2i+1, Right = 2i+2</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Array indices 0 to N-1 (C++, Python, Java).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">1-based Heap Parent / Children</td>
+                <td className="py-2 px-3 font-bold text-purple-700">Parent = ⌊i/2⌋, Left = 2i, Right = 2i+1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Traditional GATE / algorithm textbook format.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">AVL Balance Factor</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">BF = height(L) - height(R) ∈ [-1, 0, +1]</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">|BF| &gt; 1 triggers rotation (LL, RR, LR, RL).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">AVL Min Nodes Recurrence</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">N(H) = N(H-1) + N(H-2) + 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">N(0)=1, N(1)=2, N(2)=4, N(3)=7, N(4)=12.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Full m-ary tree leaves</td>
+                <td className="py-2 px-3 font-bold text-blue-700">L = (m - 1)I + 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Total nodes N = mI + 1. For m=2, L = I + 1.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Tree Maximum Diameter</td>
+                <td className="py-2 px-3 font-bold text-rose-700">N - 1 edges</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Occurs when tree forms a single simple path graph.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   10. MCQ Quiz Data & Component (25 Questions)
 ───────────────────────────────────────── */
 const questions = [
-    // Original questions
-    { question: "What is the maximum number of children a node can have in a Binary Tree?", options: ["1","2","3","Unlimited"], answer: "2", explanation: "By definition, a Binary Tree restricts every node to at most 2 children — commonly called the 'left' and 'right' child." },
-    { question: "What do you call a node with no children in a tree?", options: ["Root","Leaf","Parent","Sibling"], answer: "Leaf", explanation: "A leaf node has no children — it sits at the bottom of a branch with nothing below it." },
-    { question: "What is the 'height' of a tree?", options: ["The total number of nodes","The number of edges on the longest path from the root to a leaf","The number of leaf nodes","The value stored at the root"], answer: "The number of edges on the longest path from the root to a leaf", explanation: "Height is measured as the longest root-to-leaf path's edge count." },
-    { question: "In which traversal order do you visit the Root BEFORE its Left and Right subtrees?", options: ["Inorder","Postorder","Preorder","Level Order"], answer: "Preorder", explanation: "Preorder follows Root → Left → Right." },
-    { question: "In which traversal order do you visit the Left subtree, then Root, then Right subtree?", options: ["Preorder","Inorder","Postorder","Level Order"], answer: "Inorder", explanation: "Inorder follows Left → Root → Right." },
-    { question: "In which traversal order is the Root visited LAST?", options: ["Preorder","Inorder","Postorder","Level Order"], answer: "Postorder", explanation: "Postorder follows Left → Right → Root." },
-    { question: "Which traversal visits nodes level by level, from top to bottom?", options: ["Preorder","Inorder","Postorder","Level Order (BFS)"], answer: "Level Order (BFS)", explanation: "Level Order (BFS) visits all nodes at each depth before moving deeper." },
-    { question: "Which data structure is used to implement Level Order traversal iteratively?", options: ["Stack","Queue","Heap","Hash Map"], answer: "Queue", explanation: "A queue's FIFO order naturally matches level-by-level visiting." },
-    { question: "Which data structure is used to implement Preorder/Inorder/Postorder traversal iteratively?", options: ["Queue","Stack","Linked List","Array only"], answer: "Stack", explanation: "DFS traversals mirror the call stack, so an explicit stack is used iteratively." },
-    { question: "What is a 'Full Binary Tree'?", options: ["Every level is completely filled","Every node has either 0 or 2 children (never exactly 1)","A tree with exactly one leaf","Any binary tree at all"], answer: "Every node has either 0 or 2 children (never exactly 1)", explanation: "In a Full Binary Tree, each node is either a leaf (0) or has both children (2)." },
-    { question: "What is a 'Complete Binary Tree'?", options: ["Every level fully filled except possibly the last, which fills left to right","Every node has exactly 2 children","A tree with no leaves","A tree with only one level"], answer: "Every level fully filled except possibly the last, which fills left to right", explanation: "A CBT fills every level except the last, where nodes fill left to right." },
-    { question: "What is a 'Perfect Binary Tree'?", options: ["All internal nodes have 2 children AND all leaves are at the same level","A tree with exactly one node","A tree where every node has a unique value","Any balanced tree"], answer: "All internal nodes have 2 children AND all leaves are at the same level", explanation: "A Perfect BT is full and has all leaves at the same depth — exactly 2^(h+1)-1 nodes." },
-    { question: "What is a 'Skewed' Binary Tree?", options: ["Every node has exactly 2 children","Every node has only one child, forming a structure like a linked list","A tree with no nodes","A perfectly balanced tree"], answer: "Every node has only one child, forming a structure like a linked list", explanation: "A skewed tree degenerates into a linked-list shape — height becomes O(n)." },
-    { question: "For a node at index i in an array-based Complete Binary Tree, what is the index of its left child?", options: ["i - 1","i / 2","2i + 1","2i + 2"], answer: "2i + 1", explanation: "In 0-indexed array representation, left child = 2i+1, right child = 2i+2." },
-    { question: "What is the time complexity of computing the height of a binary tree with n nodes?", options: ["O(1)","O(log n)","O(n)","O(n²)"], answer: "O(n)", explanation: "Computing height requires visiting every node once — O(n)." },
-    { question: "How many edges does a tree with n nodes always have?", options: ["n","n + 1","n - 1","2n"], answer: "n - 1", explanation: "A tree is a connected, acyclic graph — exactly n-1 edges connect n nodes." },
-    { question: "What is the maximum number of nodes possible in a binary tree of height h?", options: ["h + 1","2h","2^h","2^(h+1) - 1"], answer: "2^(h+1) - 1", explanation: "A Perfect BT maximizes nodes: summing geometric series gives 2^(h+1) - 1." },
-    // Construction questions
-    { question: "To reconstruct a unique binary tree, which TWO traversals are sufficient (given no duplicate values)?", options: ["Preorder + Postorder only","Inorder + Postorder OR Inorder + Preorder","Preorder + Level Order only","Any two of the four traversals"], answer: "Inorder + Postorder OR Inorder + Preorder", explanation: "Inorder is required in every valid pair because it uniquely splits the tree into left and right subtrees. Preorder + Postorder alone is NOT sufficient (ambiguous when nodes have one child)." },
-    { question: "When constructing a tree from Preorder + Inorder, how is the ROOT identified?", options: ["Last element of Preorder","First element of Inorder","First element of Preorder","Middle element of Postorder"], answer: "First element of Preorder", explanation: "Preorder visits Root first — so Preorder[0] is always the root of the (sub)tree being constructed." },
-    { question: "When constructing a tree from Postorder + Inorder, how is the ROOT identified?", options: ["First element of Postorder","Last element of Postorder","Last element of Inorder","Middle element of Inorder"], answer: "Last element of Postorder", explanation: "Postorder visits Root last — so the final element of the Postorder array is always the root of the current subtree." },
-    { question: "Given Preorder [1,2,4,5,3,6,7] and Inorder [4,2,5,1,6,3,7], what is root's left subtree's Inorder?", options: ["[4,2,5]","[1,6,3,7]","[6,3,7]","[2,4,5]"], answer: "[4,2,5]", explanation: "Root=1 found at index 3 in Inorder. Everything to the LEFT of 1 in inorder = [4,2,5] = left subtree." },
-    // AVL questions
-    { question: "What does 'AVL' stand for?", options: ["Automatic Vector Lookup","Adelson-Velsky and Landis","Adaptive Variable Length","Advanced Vector List"], answer: "Adelson-Velsky and Landis", explanation: "Named after its inventors Georgy Adelson-Velsky and Evgenii Landis who introduced it in 1962." },
-    { question: "What is the Balance Factor (BF) of a node in an AVL tree?", options: ["Right subtree height − Left subtree height","Left subtree height − Right subtree height","Height of the node itself","Number of children"], answer: "Left subtree height − Right subtree height", explanation: "BF = height(left subtree) − height(right subtree). AVL property requires BF ∈ {-1, 0, 1} for every node." },
-    { question: "Which rotation fixes a Left-Left (LL) imbalance in an AVL tree?", options: ["Single Left Rotation","Single Right Rotation","Left-Right double rotation","Right-Left double rotation"], answer: "Single Right Rotation", explanation: "LL case: BF > 1 and the new key is in the LEFT subtree of the LEFT child. Fix: single Right Rotation at the imbalanced node." },
-    { question: "Which rotation fixes a Right-Right (RR) imbalance in an AVL tree?", options: ["Single Left Rotation","Single Right Rotation","Left-Right double rotation","Right-Left double rotation"], answer: "Single Left Rotation", explanation: "RR case: BF < -1 and the new key is in the RIGHT subtree of the RIGHT child. Fix: single Left Rotation at the imbalanced node." },
-    { question: "Which rotation fixes a Left-Right (LR) imbalance in an AVL tree?", options: ["Single Right Rotation","Single Left Rotation","Left Rotate on left child, then Right Rotate on node","Right Rotate on right child, then Left Rotate on node"], answer: "Left Rotate on left child, then Right Rotate on node", explanation: "LR case: BF > 1 and new key is in the RIGHT subtree of LEFT child. Fix: Left Rotate on left child first, then Right Rotate on the unbalanced node." },
-    { question: "What is the time complexity of search, insert, and delete in an AVL tree?", options: ["O(n) for all","O(log n) for all","O(1) for all","O(n log n) for all"], answer: "O(log n) for all", explanation: "AVL trees maintain height ≤ 1.44 log₂(n), guaranteeing O(log n) for all operations — unlike unbalanced BSTs which degrade to O(n)." },
-    { question: "When deleting a node with TWO children from an AVL tree, what replaces it?", options: ["The root","The node's parent","The inorder successor (smallest in right subtree)","The largest node in left subtree"], answer: "The inorder successor (smallest in right subtree)", explanation: "Same as BST deletion: replace with inorder successor (or inorder predecessor), then delete that successor, then rebalance up the tree." },
-    // B-Tree questions
-    { question: "In a B-Tree of order t (minimum degree), what is the MAXIMUM number of keys a node can hold?", options: ["t","t-1","2t-1","2t"], answer: "2t-1", explanation: "A B-Tree node holds between t-1 (minimum) and 2t-1 (maximum) keys. When a node hits 2t-1 keys and must accept one more, it splits." },
-    { question: "What happens when a B-Tree node overflows (exceeds max keys)?", options: ["The tree is rebuilt from scratch","The node SPLITS — median key moves up to parent, node divides into two","The oldest key is deleted","The node borrows from a sibling"], answer: "The node SPLITS — median key moves up to parent, node divides into two", explanation: "On overflow, the middle (median) key is promoted to the parent, and the remaining keys split into a left and right node. If the root splits, the tree grows taller by one level." },
-    { question: "How does a B-Tree grow in height?", options: ["By adding leaves at the bottom","When the ROOT splits — new root is created one level higher","By rotating nodes","When any leaf is inserted"], answer: "When the ROOT splits — new root is created one level higher", explanation: "Unlike BSTs that grow downward, B-Trees grow UPWARD — height only increases when the root itself overflows and splits, creating a new root. All leaves always remain at the same depth." },
-    { question: "What is the time complexity of search, insert, and delete in a B-Tree with n keys and minimum degree t?", options: ["O(n)","O(log n)","O(t log_t n)","O(t²)"], answer: "O(t log_t n)", explanation: "Each node has up to 2t-1 keys, so the tree height is O(log_t n). At each level, O(t) comparisons are made → total O(t log_t n) per operation." },
-    { question: "Why are B-Trees preferred for databases and file systems over BSTs or AVL trees?", options: ["They are simpler to implement","They minimize disk I/O by storing many keys per node, reducing tree height","They never need rebalancing","They only work with integers"], answer: "They minimize disk I/O by storing many keys per node, reducing tree height", explanation: "Each disk read loads one full node (a block). B-Trees pack many keys into one node, so fewer reads (fewer levels) are needed to reach any key — critical for slow disk access in databases." },
+  {
+    question: "How many edges does an undirected tree with n vertices contain?",
+    options: ["n", "n - 1", "n + 1", "2n"],
+    answer: "n - 1",
+    explanation:
+      "A tree with n vertices is a connected acyclic graph and always contains exactly n - 1 edges.",
+  },
+  {
+    question: "Which traversal of a Binary Search Tree (BST) produces elements in strictly sorted order?",
+    options: ["Preorder", "Inorder", "Postorder", "Level Order"],
+    answer: "Inorder",
+    explanation:
+      "Inorder visits Left Subtree (< root), then Root, then Right Subtree (> root), naturally producing sorted ascending order.",
+  },
+  {
+    question: "What is the maximum number of nodes in a binary tree of height h (where a root-only tree has height 0)?",
+    options: ["2^h", "2^(h+1) - 1", "2^h - 1", "2h"],
+    answer: "2^(h+1) - 1",
+    explanation:
+      "A perfect binary tree of height h has 1 + 2 + 4 + ... + 2^h = 2^(h+1) - 1 total nodes.",
+  },
+  {
+    question: "In a complete binary tree stored in an array at index i (0-indexed), where is the left child located?",
+    options: ["2i", "2i + 1", "2i + 2", "i / 2"],
+    answer: "2i + 1",
+    explanation:
+      "In 0-indexed array representation: left child = 2i + 1, right child = 2i + 2, and parent = (i - 1) / 2.",
+  },
+  {
+    question: "Why is Inorder traversal strictly required along with Preorder or Postorder to reconstruct a unique binary tree?",
+    options: [
+      "It determines the height",
+      "It uniquely splits elements into left and right subtrees",
+      "It provides the leaf count",
+      "It identifies the root node",
+    ],
+    answer: "It uniquely splits elements into left and right subtrees",
+    explanation:
+      "Preorder/Postorder identifies the root, but only Inorder tells you which elements lie to the left vs right of that root.",
+  },
+  {
+    question: "What is the valid range for the Balance Factor in an AVL Tree?",
+    options: ["{-2, -1, 0, 1, 2}", "{-1, 0, 1}", "{0, 1}", "{-1, 1}"],
+    answer: "{-1, 0, 1}",
+    explanation:
+      "An AVL tree requires that balance factor = height(left) - height(right) must remain in {-1, 0, 1} for every node.",
+  },
+  {
+    question: "What rotation fixes an LR imbalance in an AVL tree?",
+    options: [
+      "Single Left Rotation",
+      "Single Right Rotation",
+      "Left rotate left child, then Right rotate node",
+      "Right rotate right child, then Left rotate node",
+    ],
+    answer: "Left rotate left child, then Right rotate node",
+    explanation:
+      "An LR violation requires a double rotation: first Left-rotate the left child to convert it to an LL case, then Right-rotate the parent.",
+  },
+  {
+    question: "What is the worst-case search time complexity in an unbalanced Binary Search Tree?",
+    options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+    answer: "O(n)",
+    explanation:
+      "When keys are inserted in sorted order, a standard BST degenerates into a skewed tree (linked list) with O(n) height.",
+  },
+  {
+    question: "What data structure is used to implement Level Order traversal iteratively?",
+    options: ["Stack", "Queue", "Priority Queue", "Deque"],
+    answer: "Queue",
+    explanation:
+      "Level order traversal visits nodes breadth-first, level by level, using a FIFO queue.",
+  },
+  {
+    question: "In a B-Tree of order t, all leaf nodes must reside at:",
+    options: [
+      "Any depth",
+      "The exact same depth",
+      "Depth 1 or 2",
+      "Depth proportional to t",
+    ],
+    answer: "The exact same depth",
+    explanation:
+      "A defining property of B-Trees is that all leaves stay perfectly at the exact same depth, maintained through node splitting and merging.",
+  },
+  {
+    question: "If an undirected tree has 15 vertices, what is the sum of the degrees of all vertices?",
+    options: ["14", "15", "28", "30"],
+    answer: "28",
+    explanation:
+      "By the Handshaking Lemma, sum of degrees = 2 * E = 2 * (N - 1) = 2 * (15 - 1) = 28.",
+  },
+  {
+    question: "A full (strict) binary tree contains 14 internal nodes. How many leaf nodes does it contain?",
+    options: ["13", "14", "15", "28"],
+    answer: "15",
+    explanation:
+      "For any full binary tree, the number of leaves L is related to internal nodes I by L = I + 1 = 14 + 1 = 15.",
+  },
+  {
+    question: "How many leaves does a perfect binary tree of height 4 have (assuming root is at height 0)?",
+    options: ["8", "15", "16", "31"],
+    answer: "16",
+    explanation:
+      "In a perfect binary tree of height H, the number of leaves is 2^H = 2^4 = 16.",
+  },
+  {
+    question: "In a complete binary tree stored using 1-based array indexing, at which index is the parent of node i located?",
+    options: ["(i - 1) / 2", "floor(i / 2)", "2i", "2i - 1"],
+    answer: "floor(i / 2)",
+    explanation:
+      "In 1-based indexing: Parent(i) = floor(i / 2), LeftChild(i) = 2i, and RightChild(i) = 2i + 1.",
+  },
+  {
+    question: "A perfect binary tree contains 63 nodes. What is its height measured in edges?",
+    options: ["4", "5", "6", "7"],
+    answer: "5",
+    explanation:
+      "For a perfect binary tree, N = 2^(H+1) - 1. So 63 = 2^(H+1) - 1 => 2^(H+1) = 64 = 2^6 => H = 5 edges.",
+  },
+  {
+    question: "In any non-empty binary tree, let n0 be the number of leaf nodes and n2 be the number of nodes with 2 children. Which equation always holds?",
+    options: ["n0 = n2", "n0 = n2 + 1", "n0 = 2 * n2", "n2 = n0 + 1"],
+    answer: "n0 = n2 + 1",
+    explanation:
+      "In any binary tree, equating edges from degree count and parent pointers yields the fundamental invariant n0 = n2 + 1.",
+  },
+  {
+    question: "What is the maximum possible diameter (measured in edges) of a tree containing N nodes?",
+    options: ["N / 2", "log2(N)", "N - 1", "N"],
+    answer: "N - 1",
+    explanation:
+      "When the tree is a simple linear chain (path graph), the longest path connects the two endpoint leaves with N - 1 edges.",
+  },
+  {
+    question: "What is the minimum number of nodes in an AVL tree of height 3 (measuring height in edges, where H=0 has 1 node, H=1 has 2 nodes)?",
+    options: ["5", "6", "7", "8"],
+    answer: "7",
+    explanation:
+      "The recurrence for minimum nodes is N(H) = N(H-1) + N(H-2) + 1. Here N(0)=1, N(1)=2, N(2)=2+1+1=4, N(3)=4+2+1=7.",
+  },
+  {
+    question: "A full 3-ary (ternary) tree has 6 internal nodes. How many leaf nodes does it have?",
+    options: ["12", "13", "18", "19"],
+    answer: "13",
+    explanation:
+      "For a full m-ary tree: Leaves L = (m - 1) * I + 1. For m = 3, I = 6: L = (3 - 1) * 6 + 1 = 12 + 1 = 13.",
+  },
+  {
+    question: "What is the height of a binary heap containing N elements (measured in edges)?",
+    options: ["ceil(log2 N)", "floor(log2 N)", "N / 2", "2 * log2 N"],
+    answer: "floor(log2 N)",
+    explanation:
+      "A binary heap is a complete binary tree; its height in edges is given by floor(log2 N).",
+  },
+  {
+    question: "When deleting a node with two children from a Binary Search Tree, what replaces its value?",
+    options: [
+      "Its parent node",
+      "Its Inorder Successor or Inorder Predecessor",
+      "Its left child directly",
+      "The deepest right leaf",
+    ],
+    answer: "Its Inorder Successor or Inorder Predecessor",
+    explanation:
+      "Replacing with either the Inorder Successor (min in right subtree) or Inorder Predecessor (max in left subtree) preserves the BST ordering invariant.",
+  },
+  {
+    question: "What is the maximum number of leaf nodes possible in a binary tree containing N nodes?",
+    options: ["floor(N / 2)", "ceil(N / 2)", "N - 1", "2^(N - 1)"],
+    answer: "ceil(N / 2)",
+    explanation:
+      "A binary tree has the maximum number of leaves when all internal nodes have 2 children, yielding L = ceil(N / 2) leaves.",
+  },
+  {
+    question: "What happens when an edge is added between any two non-adjacent vertices of an existing tree?",
+    options: [
+      "The tree height doubles",
+      "It creates exactly one cycle",
+      "It disconnects the tree",
+      "The tree becomes a directed graph",
+    ],
+    answer: "It creates exactly one cycle",
+    explanation:
+      "A tree is minimally connected and acyclic. Between any two vertices there is already a unique simple path; adding an edge closes exactly one cycle.",
+  },
+  {
+    question: "A complete binary tree contains 100 nodes. What is its height measured in edges?",
+    options: ["5", "6", "7", "8"],
+    answer: "6",
+    explanation:
+      "Height H = floor(log2 N) = floor(log2 100). Since 2^6 = 64 <= 100 < 128 = 2^7, the height is 6.",
+  },
+  {
+    question: "What is the time complexity to build a binary heap of N elements from an arbitrary array using Floyd's bottom-up algorithm?",
+    options: ["O(1)", "O(log N)", "O(N)", "O(N log N)"],
+    answer: "O(N)",
+    explanation:
+      "Bottom-up heap construction sums node heights: Sigma (h / 2^h) converges to a constant, completing in linear O(N) time.",
+  },
 ];
 
 function Quiz() {
-    const [current, setCurrent] = useState(0);
-    const [score, setScore] = useState(0);
-    const [selected, setSelected] = useState(null);
-    const [done, setDone] = useState(false);
-    const q = questions[current];
-    const choose = opt => { if (selected) return; setSelected(opt); if (opt === q.answer) setScore(s => s+1); };
-    const next = () => { setSelected(null); if (current+1 < questions.length) setCurrent(c=>c+1); else setDone(true); };
-    const restart = () => { setCurrent(0); setScore(0); setSelected(null); setDone(false); };
-    if (done) {
-        const pct = Math.round((score/questions.length)*100);
-        const color = pct>=80?"text-green-400":pct>=50?"text-yellow-400":"text-red-400";
-        return (
-            <div className="text-center py-6">
-                <div className="text-6xl mb-4">{pct>=80?"🏆":pct>=50?"👍":"📖"}</div>
-                <h3 className="text-3xl font-bold text-white mb-2">Quiz Complete!</h3>
-                <p className={`text-5xl font-bold mb-2 ${color}`}>{pct}%</p>
-                <p className="text-slate-400 mb-8 text-lg">{score} / {questions.length} correct</p>
-                {pct < 80 && <p className="text-slate-300 mb-6 text-sm max-w-md mx-auto">Review AVL rotations, B-Tree splits, and construction sections above — aim for 80%+!</p>}
-                <button onClick={restart} className="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black px-8 py-3 rounded-xl font-bold text-lg transition-all">Restart Quiz</button>
-            </div>
-        );
-    }
+  const [current, setCurrent] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [done, setDone] = useState(false);
+  const q = questions[current];
+
+  const choose = (opt) => {
+    if (selected) return;
+    setSelected(opt);
+    if (opt === q.answer) setScore((s) => s + 1);
+  };
+  const next = () => {
+    setSelected(null);
+    if (current + 1 < questions.length) setCurrent((c) => c + 1);
+    else setDone(true);
+  };
+  const restart = () => {
+    setCurrent(0);
+    setScore(0);
+    setSelected(null);
+    setDone(false);
+  };
+
+  if (done) {
+    const pct = Math.round((score / questions.length) * 100);
+    const color =
+      pct >= 80 ? "text-emerald-700" : pct >= 50 ? "text-amber-800" : "text-rose-700";
     return (
-        <div>
-            <div className="flex items-center gap-4 mb-6">
-                <div className="flex-1 bg-slate-800 rounded-full h-2">
-                    <div className="bg-cyan-500 h-2 rounded-full transition-all duration-500" style={{width:`${(current/questions.length)*100}%`}} />
-                </div>
-                <span className="text-slate-400 text-sm whitespace-nowrap">{current+1} / {questions.length}</span>
-            </div>
-            <p className="text-sm text-cyan-400 font-semibold mb-2 tracking-wide uppercase">Question {current+1}</p>
-            <h3 className="text-xl text-white mb-6 leading-8">{q.question}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-3">
-                {q.options.map((opt, i) => {
-                    let style = "bg-slate-800 hover:bg-slate-700 border border-transparent text-slate-200";
-                    if (selected) {
-                        if (opt === q.answer) style = "bg-green-500/20 border border-green-500 text-green-300";
-                        else if (opt === selected) style = "bg-red-500/20 border border-red-500 text-red-300";
-                        else style = "bg-slate-800 border border-transparent text-slate-500 opacity-60";
-                    }
-                    return (
-                        <button key={i} onClick={() => choose(opt)}
-                            className={`p-2 sm:p-4 rounded-lg sm:rounded-xl text-left transition-all text-[8px] min-[380px]:text-[9px] sm:text-sm font-medium ${style} ${!selected?"cursor-pointer":"cursor-default"}`}>
-                            <span className="text-slate-500 mr-3 font-mono">{String.fromCharCode(65+i)}.</span>{opt}
-                        </button>
-                    );
-                })}
-            </div>
-            {selected && (
-                <div className="bg-slate-950 border border-slate-700 rounded-xl p-4 mb-5 mt-3">
-                    <p className="text-sm text-slate-400 leading-6">
-                        <span className={`font-bold mr-2 ${selected===q.answer?"text-green-400":"text-red-400"}`}>{selected===q.answer?"✓ Correct!":"✗ Incorrect."}</span>
-                        {q.explanation}
-                    </p>
-                </div>
-            )}
-            {selected && (
-                <button onClick={next} className="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black px-6 py-2.5 rounded-xl font-bold transition-all">
-                    {current+1 < questions.length ? "Next Question →" : "See Results"}
-                </button>
-            )}
-        </div>
+      <div className="text-center py-8 sm:py-10 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div className="text-4xl sm:text-5xl mb-3">{pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📖"}</div>
+        <SectionMarker>TEST COMPLETE</SectionMarker>
+        <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 mb-2">
+          Assessment Finished!
+        </h3>
+        <p className={`text-5xl sm:text-6xl font-extrabold mb-2 ${color}`}>{pct}%</p>
+        <p className="text-slate-700 mb-6 text-sm font-mono font-semibold">
+          {score} / {questions.length} correct answers
+        </p>
+        {pct < 80 && (
+          <p className="text-slate-700 mb-6 text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium">
+            Review the sections above and retake the quiz — aim for 80%+ to master Trees!
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={restart}
+          className="cursor-pointer inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black font-mono active:scale-[0.98]"
+        >
+          <span>↻ RESTART QUIZ</span>
+        </button>
+      </div>
     );
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+      <div className="flex items-center gap-3 sm:gap-4 mb-5 sm:mb-6">
+        <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div
+            className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+            style={{ width: `${((current + 1) / questions.length) * 100}%` }}
+          />
+        </div>
+        <span className="text-slate-700 text-xs whitespace-nowrap font-mono font-semibold">
+          {current + 1} / {questions.length}
+        </span>
+      </div>
+
+      <p className="text-xs text-blue-700 font-bold mb-2 tracking-wider uppercase font-mono">
+        QUESTION {current + 1}
+      </p>
+      <h3 className="text-base sm:text-lg lg:text-xl text-slate-900 mb-5 leading-relaxed font-bold">
+        {q.question}
+      </h3>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        {q.options.map((opt, i) => {
+          let style = "border-slate-200 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/40";
+          let badgeStyle = "border-slate-300 bg-slate-100 text-slate-700";
+
+          if (selected) {
+            if (opt === q.answer) {
+              style = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-500 font-semibold";
+              badgeStyle = "border-emerald-400 bg-emerald-100 text-emerald-900";
+            } else if (opt === selected) {
+              style = "border-red-400 bg-red-50 text-red-950 ring-1 ring-red-300 font-semibold";
+              badgeStyle = "border-red-300 bg-red-100 text-red-900";
+            } else {
+              style = "border-slate-200 bg-slate-50 text-slate-500 opacity-60";
+              badgeStyle = "border-slate-200 bg-transparent text-slate-400";
+            }
+          }
+
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => choose(opt)}
+              disabled={!!selected}
+              className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 text-xs sm:text-sm font-medium min-h-[50px] ${style} ${
+                !selected ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold font-mono transition-colors ${badgeStyle}`}
+              >
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="flex-1 leading-relaxed">{opt}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-5 font-mono text-xs leading-relaxed">
+          <p className="text-slate-800">
+            <span
+              className={`font-bold mr-2 ${
+                selected === q.answer ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
+              {selected === q.answer ? "✓ Correct!" : "✗ Incorrect."}
+            </span>
+            {q.explanation}
+          </p>
+        </div>
+      )}
+
+      {selected && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={next}
+            className="cursor-pointer inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white transition-all duration-150 hover:bg-black font-mono active:scale-[0.98]"
+          >
+            <span>{current + 1 === questions.length ? "Finish Quiz →" : "Next Question →"}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────
-   Main Page
+   10. Curated C++ Code Examples
 ───────────────────────────────────────── */
-export default function Tree() {
-    return (
-        <div className="bg-slate-950 min-h-screen text-white">
-            <Navbar />
-            <div className="w-full max-w-none min-w-0 px-3 min-[480px]:px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-20 py-5 md:py-10 lg:py-16">
+const CODE_CPP_TRAVERSALS = `#include <iostream>
+#include <vector>
+#include <stack>
+#include <queue>
+using namespace std;
 
-                {/* HERO */}
-                <div className="mb-14">
-                    <p className="text-cyan-500 text-sm font-semibold tracking-widest uppercase mb-3">Data Structures</p>
-                    <h1 className="text-3xl sm:text-4xl lg:text-6xl font-bold text-white mb-3 sm:mb-6">Trees</h1>
-                    <p className="text-sm sm:text-base lg:text-xl text-slate-300 leading-6 sm:leading-7 lg:leading-9 max-w-3xl">
-                        A Tree is a hierarchical, non-linear data structure made of <span className="text-cyan-400 font-semibold">nodes</span> connected
-                        by edges, starting from a single <span className="text-cyan-400 font-semibold">root</span> node. Unlike arrays, stacks, or linked
-                        lists, trees branch — each node can have multiple children, making them perfect for representing hierarchical relationships
-                        like file systems, organization charts, and decision-making structures.
-                    </p>
-                </div>
-
-                {/* OVERVIEW */}
-                <Section id="overview">
-                    <SectionTitle>Trees — At a Glance</SectionTitle>
-                    <ComplexityBar traversal="O(n)" search="O(n)" height="O(n)" space="O(h)" structure="Linked Nodes (left/right pointers) or Array (Complete Trees)" />
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="bg-slate-800 rounded-2xl p-5">
-                            <h3 className="text-cyan-300 font-bold mb-3">🌳 Core Terminology</h3>
-                            <ul className="text-slate-300 text-sm leading-7 list-disc pl-5">
-                                <li><span className="text-cyan-400 font-semibold">Root</span> — the topmost node, has no parent</li>
-                                <li><span className="text-cyan-400 font-semibold">Parent / Child</span> — direct connection between adjacent nodes</li>
-                                <li><span className="text-cyan-400 font-semibold">Leaf</span> — a node with no children</li>
-                                <li><span className="text-cyan-400 font-semibold">Edge</span> — the connection/link between two nodes</li>
-                                <li><span className="text-cyan-400 font-semibold">Depth</span> — distance (edges) from root to a given node</li>
-                                <li><span className="text-cyan-400 font-semibold">Height</span> — longest root-to-leaf path (edges)</li>
-                                <li><span className="text-cyan-400 font-semibold">Subtree</span> — a tree formed by a node and its descendants</li>
-                            </ul>
-                        </div>
-                        <div className="bg-slate-800 rounded-2xl p-5">
-                            <h3 className="text-cyan-300 font-bold mb-3">📐 Structure Diagram</h3>
-                            <div className="bg-slate-950 p-4 rounded-xl text-sm font-mono text-slate-300 leading-6">
-                                <p className="text-cyan-400">{"          1   ← root"}</p>
-                                <p>{"        /   \\"}</p>
-                                <p>{"       2     3   ← children of root"}</p>
-                                <p>{"      / \\   / \\"}</p>
-                                <p className="text-purple-300">{"     4   5 6   7   ← leaves"}</p>
-                            </div>
-                        </div>
-                    </div>
-                </Section>
-
-                {/* LIVE VISUALIZER */}
-                <Section id="visualizer">
-                    <SectionTitle>Try It Yourself</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">Pick a traversal order and watch exactly which node gets visited when — yellow = currently processing, green = already visited.</p>
-                    <TreeVisualizer />
-                </Section>
-
-                {/* TYPES */}
-                <Section id="types">
-                    <SectionTitle>Types of Binary Trees</SectionTitle>
-                    <div className="mb-6">
-                        <table className="w-full table-fixed border-collapse border border-slate-700 text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm">
-                            <thead>
-                                <tr className="bg-slate-800">
-                                    {["Type","Definition","Key Property"].map(h => (
-                                        <th key={h} className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-cyan-400 text-left leading-tight">{h}</th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {[
-                                    ["Full Binary Tree","Every node has 0 or 2 children (never exactly 1)","No node is 'half-filled'"],
-                                    ["Complete Binary Tree","Every level filled except possibly the last, filled left to right","Enables clean array-based representation"],
-                                    ["Perfect Binary Tree","All internal nodes have 2 children, all leaves at the same depth","Exactly 2^(h+1) - 1 nodes"],
-                                    ["Balanced Binary Tree","Left/right subtree heights differ by at most a small constant","Guarantees O(log n) height"],
-                                    ["Skewed / Degenerate","Every node has only one child — leans entirely left or right","Worst case: height becomes O(n)"],
-                                ].map(([type,def,prop],i) => (
-                                    <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-800/50">
-                                        <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-white font-semibold leading-tight">{type}</td>
-                                        <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-slate-300 leading-tight">{def}</td>
-                                        <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-cyan-400 leading-tight">{prop}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <Card>
-                        <CardTitle>Visual Comparison</CardTitle>
-                        <div className="grid sm:grid-cols-2 gap-4 text-sm font-mono text-slate-300">
-                            {[
-                                ["Full Binary Tree","      1\n    /   \\\n   2     3\n  / \\\n 4   5","node 2 has 2 children, node 3 has 0 — never just 1"],
-                                ["Perfect Binary Tree","        1\n      /   \\\n     2     3\n    / \\   / \\\n   4   5 6   7","all leaves (4,5,6,7) at the same depth"],
-                                ["Complete Binary Tree","        1\n      /   \\\n     2     3\n    / \\   /\n   4   5 6","last level fills left to right — no gaps before a node"],
-                                ["Skewed (Degenerate) Tree","  1\n   \\\n    2\n     \\\n      3","behaves like a linked list — height = n-1"],
-                            ].map(([title, art, note]) => (
-                                <div key={title} className="bg-slate-950 rounded-xl p-4">
-                                    <p className="text-cyan-400 mb-2">{title}</p>
-                                    {art.split("\n").map((l,i) => <p key={i}>{l}</p>)}
-                                    <p className="text-slate-500 mt-1">{note}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
-                </Section>
-
-                {/* TRAVERSALS */}
-                <Section id="traversals">
-                    <SectionTitle>Tree Traversals — Deep Dive</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">Traversal means visiting every node exactly once in a defined order. DFS (Preorder, Inorder, Postorder) explores depth-first; BFS (Level Order) explores level by level.</p>
-                    <Card>
-                        <CardTitle>Node Structure</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`struct Node {
+struct Node {
     int data;
     Node* left;
     Node* right;
     Node(int val) : data(val), left(nullptr), right(nullptr) {}
-};`}</pre>
-                    </Card>
-                    <Card>
-                        <CardTitle>Recursive Traversals (C++)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`void preorder(Node* root) {
-    if (root == nullptr) return;
-    cout << root->data << " ";   // Root first
+};
+
+// 1. RECURSIVE PREORDER: Root -> Left -> Right
+void preorder(Node* root) {
+    if (!root) return;
+    cout << root->data << " ";
     preorder(root->left);
     preorder(root->right);
 }
+
+// 2. RECURSIVE INORDER: Left -> Root -> Right
 void inorder(Node* root) {
-    if (root == nullptr) return;
+    if (!root) return;
     inorder(root->left);
-    cout << root->data << " ";   // Root in between
+    cout << root->data << " ";
     inorder(root->right);
 }
+
+// 3. RECURSIVE POSTORDER: Left -> Right -> Root
 void postorder(Node* root) {
-    if (root == nullptr) return;
+    if (!root) return;
     postorder(root->left);
     postorder(root->right);
-    cout << root->data << " ";   // Root last
-}`}</pre>
-                    </Card>
-                    <Card>
-                        <CardTitle>Iterative Preorder (explicit Stack) + Level Order (Queue)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`// Iterative Preorder using Stack
-void preorderIterative(Node* root) {
-    if (!root) return;
-    stack<Node*> st;
-    st.push(root);
-    while (!st.empty()) {
-        Node* curr = st.top(); st.pop();
-        cout << curr->data << " ";
-        if (curr->right) st.push(curr->right); // push right FIRST (LIFO)
-        if (curr->left)  st.push(curr->left);
-    }
+    cout << root->data << " ";
 }
 
-// Level Order using Queue
+// 4. ITERATIVE LEVEL ORDER (BFS) USING QUEUE
 void levelOrder(Node* root) {
     if (!root) return;
     queue<Node*> q;
     q.push(root);
+
     while (!q.empty()) {
-        int sz = q.size();             // nodes at current level
-        for (int i = 0; i < sz; i++) {
-            Node* curr = q.front(); q.pop();
+        int levelSize = q.size();
+        for (int i = 0; i < levelSize; i++) {
+            Node* curr = q.front();
+            q.pop();
             cout << curr->data << " ";
             if (curr->left)  q.push(curr->left);
             if (curr->right) q.push(curr->right);
         }
-        cout << endl;                  // next level
+        cout << "\\n"; // Next level
     }
-}`}</pre>
-                    </Card>
-                    <NoteBox>
-                        <h3 className="text-xl font-bold text-yellow-400 mb-2">Trick to remember the 3 DFS orders</h3>
-                        <p className="text-slate-300 leading-7">
-                            The name tells you WHERE root is relative to children:<br />
-                            <span className="text-cyan-400 font-semibold">PRE</span>order → root BEFORE (Root, Left, Right)<br />
-                            <span className="text-cyan-400 font-semibold">IN</span>order → root IN BETWEEN (Left, Root, Right)<br />
-                            <span className="text-cyan-400 font-semibold">POST</span>order → root AFTER (Left, Right, Root)
-                        </p>
-                    </NoteBox>
-                </Section>
+}`;
 
-                {/* HEIGHT & DIAMETER */}
-                <Section id="height-diameter">
-                    <SectionTitle>Height &amp; Diameter</SectionTitle>
-                    <Card>
-                        <CardTitle>Height — Recursive Formula</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`int height(Node* root) {
-    if (root == nullptr) return -1;
+const CODE_CPP_HEIGHT_DIAMETER = `#include <iostream>
+#include <algorithm>
+using namespace std;
+
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
+    Node(int val) : data(val), left(nullptr), right(nullptr) {}
+};
+
+// Compute height of binary tree: O(n) time, O(h) space
+int height(Node* root) {
+    if (!root) return -1; // -1 for edges, 0 for nodes
     return 1 + max(height(root->left), height(root->right));
-}`}</pre>
-                    </Card>
-                    <Card>
-                        <CardTitle>Diameter — Efficient O(n) Single-Pass</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`int diameterResult = 0;
-int heightAndDiameter(Node* root) {
-    if (root == nullptr) return -1;
-    int lh = heightAndDiameter(root->left);
-    int rh = heightAndDiameter(root->right);
-    diameterResult = max(diameterResult, lh + rh + 2);
+}
+
+// Efficient single-pass Diameter computation: O(n) time
+int maxDiameter = 0;
+int calculateDiameter(Node* root) {
+    if (!root) return -1;
+    int lh = calculateDiameter(root->left);
+    int rh = calculateDiameter(root->right);
+
+    // Longest path passing through current node
+    maxDiameter = max(maxDiameter, lh + rh + 2);
+
     return 1 + max(lh, rh);
-}`}</pre>
-                    </Card>
-                    <NoteBox>
-                        <h3 className="text-xl font-bold text-yellow-400 mb-2">Why isn't diameter just 2 × height?</h3>
-                        <p className="text-slate-300 leading-7">The longest path doesn't have to pass through the root — it might be entirely within a subtree. The efficient algorithm checks <span className="text-cyan-400 font-semibold">every node</span> as a potential path peak.</p>
-                    </NoteBox>
-                </Section>
+}
 
-                {/* ARRAY REPRESENTATION */}
-                <Section id="array-repr">
-                    <SectionTitle>Array-Based Representation (Complete Binary Trees)</SectionTitle>
-                    <Card>
-                        <CardTitle>Index Formulas</CardTitle>
-                        <div className="bg-slate-950 p-5 rounded-xl text-sm leading-7 text-slate-300 font-mono">
-                            <p className="text-cyan-400">For node at index i (0-indexed):</p>
-                            <p>Left child  = 2i + 1</p>
-                            <p>Right child = 2i + 2</p>
-                            <p>Parent      = (i - 1) / 2  (integer division)</p>
-                        </div>
-                    </Card>
-                    <TipBox>
-                        <h3 className="text-xl font-bold text-cyan-400 mb-3">Array vs Linked-Node Representation</h3>
-                        <div className="grid sm:grid-cols-2 gap-4 text-sm text-slate-300">
-                            <div className="bg-slate-950 rounded-xl p-4">
-                                <p className="text-cyan-400 font-bold mb-2">Array-Based</p>
-                                <ul className="list-disc pl-4 space-y-1"><li>Only works cleanly for Complete BTs</li><li>No pointer overhead — memory efficient</li><li>Excellent cache locality</li><li>Used in Binary Heaps</li></ul>
-                            </div>
-                            <div className="bg-slate-950 rounded-xl p-4">
-                                <p className="text-cyan-400 font-bold mb-2">Linked-Node Based</p>
-                                <ul className="list-disc pl-4 space-y-1"><li>Works for ANY tree shape</li><li>Extra memory per node (2 pointers)</li><li>Used for BSTs, AVL trees, etc.</li><li>No wasted space for missing children</li></ul>
-                            </div>
-                        </div>
-                    </TipBox>
-                </Section>
+// Lowest Common Ancestor (LCA) in Binary Tree
+Node* lowestCommonAncestor(Node* root, Node* p, Node* q) {
+    if (!root || root == p || root == q) return root;
 
-                {/* LINKED NODE IMPLEMENTATION */}
-                <Section id="node-repr">
-                    <SectionTitle>Linked Node-Based Implementation</SectionTitle>
-                    <Card>
-                        <CardTitle>C++ — Class-Based Binary Tree</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`class BinaryTree {
-public:
-    Node* root;
-    BinaryTree() : root(nullptr) {}
+    Node* left  = lowestCommonAncestor(root->left, p, q);
+    Node* right = lowestCommonAncestor(root->right, p, q);
 
-    void preorder(Node* node) {
-        if (!node) return;
-        cout << node->data << " ";
-        preorder(node->left); preorder(node->right);
-    }
-    int height(Node* node) {
-        if (!node) return -1;
-        return 1 + max(height(node->left), height(node->right));
-    }
-    int countNodes(Node* node) {
-        if (!node) return 0;
-        return 1 + countNodes(node->left) + countNodes(node->right);
-    }
-};`}</pre>
-                    </Card>
-                </Section>
+    if (left && right) return root; // p and q in opposite subtrees
+    return left ? left : right;     // both in same subtree
+}`;
 
-                {/* ═══════════════════════════════════════════════
-                    NEW SECTION: TREE CONSTRUCTION
-                ═══════════════════════════════════════════════ */}
-                <Section id="construction">
-                    <SectionTitle>Tree Construction from Traversals</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">
-                        Given two traversal sequences, you can <span className="text-cyan-400 font-semibold">reconstruct a unique binary tree</span>
-                        — but only certain pairs work. <span className="text-yellow-400 font-semibold">Inorder is always required</span> in every valid
-                        pair because it uniquely splits the tree into left and right subtrees at each level.
-                    </p>
+const CODE_CPP_BST = `#include <iostream>
+using namespace std;
 
-                    {/* Which pairs work */}
-                    <Card>
-                        <CardTitle>Which Pairs Reconstruct a Unique Tree?</CardTitle>
-                        <div className="overflow-x-auto">
-                            <table className="w-full border-collapse text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm">
-                                <thead>
-                                    <tr className="bg-slate-700">
-                                        {["Pair","Works?","Why"].map(h => <th key={h} className="p-2 sm:p-3 border border-slate-600 text-left text-slate-300">{h}</th>)}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {[
-                                        ["Inorder + Preorder","✓ YES","Preorder gives root; Inorder splits into L/R subtrees"],
-                                        ["Inorder + Postorder","✓ YES","Postorder's last element is root; Inorder splits subtrees"],
-                                        ["Inorder + Level Order","✓ YES","Level order's first element is root; Inorder splits subtrees"],
-                                        ["Preorder + Postorder","✗ NO (ambiguous)","Cannot determine left vs right subtree when a node has one child"],
-                                    ].map(([pair, works, why], i) => (
-                                        <tr key={i} className={i%2===0?"bg-slate-900":"bg-slate-800/40"}>
-                                            <td className="p-2 sm:p-3 border border-slate-700 font-mono text-cyan-300 font-bold">{pair}</td>
-                                            <td className={`p-2 sm:p-3 border border-slate-700 font-bold ${works.startsWith("✓")?"text-green-400":"text-red-400"}`}>{works}</td>
-                                            <td className="p-2 sm:p-3 border border-slate-700 text-slate-300">{why}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
+    Node(int val) : data(val), left(nullptr), right(nullptr) {}
+};
 
-                    {/* Step-by-step visualizer */}
-                    <TreeConstructionVisualizer />
+// 1. BST SEARCH: O(h) time
+Node* bstSearch(Node* root, int key) {
+    if (!root || root->data == key) return root;
+    if (key < root->data) return bstSearch(root->left, key);
+    return bstSearch(root->right, key);
+}
 
-                    {/* All 3 construction algorithms */}
-                    <Card>
-                        <CardTitle>1. Preorder + Inorder → Tree (C++)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`// preorder = [1,2,4,5,3,6,7]  inorder = [4,2,5,1,6,3,7]
-Node* buildFromPreIn(vector<int>& pre, vector<int>& in,
-                     int preL, int preR, int inL, int inR,
-                     unordered_map<int,int>& inMap) {
-    if (preL > preR || inL > inR) return nullptr;
-
-    int rootVal = pre[preL];             // first of preorder = root
-    Node* root  = new Node(rootVal);
-
-    int inRoot  = inMap[rootVal];        // position of root in inorder
-    int leftSz  = inRoot - inL;         // size of left subtree
-
-    root->left  = buildFromPreIn(pre, in,
-                    preL+1, preL+leftSz,       // preorder left range
-                    inL, inRoot-1,             // inorder left range
-                    inMap);
-    root->right = buildFromPreIn(pre, in,
-                    preL+leftSz+1, preR,       // preorder right range
-                    inRoot+1, inR,             // inorder right range
-                    inMap);
+// 2. BST INSERTION: O(h) time
+Node* bstInsert(Node* root, int key) {
+    if (!root) return new Node(key);
+    if (key < root->data) root->left = bstInsert(root->left, key);
+    else if (key > root->data) root->right = bstInsert(root->right, key);
     return root;
 }
 
-Node* buildTree(vector<int>& preorder, vector<int>& inorder) {
-    unordered_map<int,int> inMap;
-    for (int i = 0; i < inorder.size(); i++) inMap[inorder[i]] = i;
-    return buildFromPreIn(preorder, inorder, 0, preorder.size()-1, 0, inorder.size()-1, inMap);
+// Find minimum value node in subtree (Inorder Successor helper)
+Node* findMin(Node* node) {
+    while (node && node->left) node = node->left;
+    return node;
 }
-// Time: O(n)  Space: O(n) for hash map + O(h) call stack`}</pre>
-                    </Card>
 
-                    <Card>
-                        <CardTitle>2. Postorder + Inorder → Tree (C++)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`// postorder = [4,5,2,6,7,3,1]  inorder = [4,2,5,1,6,3,7]
-Node* buildFromPostIn(vector<int>& post, vector<int>& in,
-                      int postL, int postR, int inL, int inR,
-                      unordered_map<int,int>& inMap) {
-    if (postL > postR || inL > inR) return nullptr;
-
-    int rootVal = post[postR];           // LAST of postorder = root
-    Node* root  = new Node(rootVal);
-
-    int inRoot  = inMap[rootVal];
-    int leftSz  = inRoot - inL;
-
-    root->left  = buildFromPostIn(post, in,
-                    postL, postL+leftSz-1,     // postorder left range
-                    inL, inRoot-1,
-                    inMap);
-    root->right = buildFromPostIn(post, in,
-                    postL+leftSz, postR-1,     // postorder right range (exclude root)
-                    inRoot+1, inR,
-                    inMap);
-    return root;
-}
-// Time: O(n)  Space: O(n)`}</pre>
-                    </Card>
-
-                    <Card>
-                        <CardTitle>3. Level Order + Inorder → Tree (C++)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`// levelOrder = [1,2,3,4,5,6,7]  inorder = [4,2,5,1,6,3,7]
-Node* buildFromLevelIn(vector<int>& level, set<int> inSet,
-                       unordered_map<int,int>& inMap) {
-    if (level.empty()) return nullptr;
-
-    // First element of level order that exists in current inorder set = root
-    Node* root = nullptr;
-    int rootIdx = -1;
-    for (int i = 0; i < level.size(); i++) {
-        if (inSet.count(level[i])) {
-            root = new Node(level[i]);
-            rootIdx = inMap[level[i]];
-            break;
-        }
-    }
+// 3. BST DELETION (All 3 cases): O(h) time
+Node* bstDelete(Node* root, int key) {
     if (!root) return nullptr;
 
-    set<int> leftSet, rightSet;
-    for (int v : inSet) {
-        if (inMap[v] < rootIdx) leftSet.insert(v);
-        else if (inMap[v] > rootIdx) rightSet.insert(v);
+    if (key < root->data)      root->left  = bstDelete(root->left, key);
+    else if (key > root->data) root->right = bstDelete(root->right, key);
+    else {
+        // Case 1: Leaf node
+        if (!root->left && !root->right) {
+            delete root;
+            return nullptr;
+        }
+        // Case 2: One child
+        else if (!root->left) {
+            Node* temp = root->right;
+            delete root;
+            return temp;
+        } else if (!root->right) {
+            Node* temp = root->left;
+            delete root;
+            return temp;
+        }
+        // Case 3: Two children
+        else {
+            Node* succ = findMin(root->right); // Inorder successor
+            root->data = succ->data;
+            root->right = bstDelete(root->right, succ->data);
+        }
+    }
+    return root;
+}`;
+
+const CODE_CPP_CONSTRUCTION = `#include <iostream>
+#include <vector>
+#include <unordered_map>
+using namespace std;
+
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+};
+
+class Solution {
+    unordered_map<int, int> inMap; // Maps value -> index in Inorder array
+    int preIndex = 0;
+
+    TreeNode* build(const vector<int>& preorder, int inStart, int inEnd) {
+        if (inStart > inEnd) return nullptr;
+
+        // Current root is determined by preorder index
+        int rootVal = preorder[preIndex++];
+        TreeNode* root = new TreeNode(rootVal);
+
+        // Partition left and right subtrees based on root position in inorder traversal
+        int inIndex = inMap[rootVal];
+
+        // Recurse on Left Subtree, then Right Subtree
+        root->left  = build(preorder, inStart, inIndex - 1);
+        root->right = build(preorder, inIndex + 1, inEnd);
+
+        return root;
     }
 
-    root->left  = buildFromLevelIn(level, leftSet, inMap);
-    root->right = buildFromLevelIn(level, rightSet, inMap);
-    return root;
-}
-// Time: O(n²) naive — can be optimized to O(n log n) with ordered sets`}</pre>
-                    </Card>
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+        inMap.clear();
+        preIndex = 0;
+        // Hash map achieves O(1) partition boundary lookup
+        for (int i = 0; i < inorder.size(); ++i) {
+            inMap[inorder[i]] = i;
+        }
+        return build(preorder, 0, inorder.size() - 1);
+    }
+};`;
 
-                    <Card>
-                        <CardTitle>Python — All 3 Constructions</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`class Node:
-    def __init__(self, val): self.val=val; self.left=self.right=None
+const CODE_CPP_AVL = `#include <iostream>
+#include <algorithm>
+using namespace std;
 
-# 1. Preorder + Inorder
-def build_pre_in(preorder, inorder):
-    if not preorder: return None
-    root = Node(preorder[0])
-    idx  = inorder.index(preorder[0])
-    root.left  = build_pre_in(preorder[1:1+idx], inorder[:idx])
-    root.right = build_pre_in(preorder[1+idx:],  inorder[idx+1:])
-    return root
-
-# 2. Postorder + Inorder
-def build_post_in(postorder, inorder):
-    if not postorder: return None
-    root = Node(postorder[-1])
-    idx  = inorder.index(postorder[-1])
-    root.left  = build_post_in(postorder[:idx],    inorder[:idx])
-    root.right = build_post_in(postorder[idx:-1],  inorder[idx+1:])
-    return root
-
-# 3. Preorder + Postorder (only unique when full binary tree)
-def build_pre_post(preorder, postorder):
-    if not preorder: return None
-    root = Node(preorder[0])
-    if len(preorder) == 1: return root
-    left_root = preorder[1]
-    left_sz   = postorder.index(left_root) + 1
-    root.left  = build_pre_post(preorder[1:1+left_sz], postorder[:left_sz])
-    root.right = build_pre_post(preorder[1+left_sz:],  postorder[left_sz:-1])
-    return root`}</pre>
-                    </Card>
-
-                    <NoteBox>
-                        <h3 className="text-xl font-bold text-yellow-400 mb-2">The golden rule of tree construction</h3>
-                        <p className="text-slate-300 leading-7">
-                            <span className="text-cyan-400 font-semibold">Inorder is the key</span> — it uniquely partitions every subtree into left and right parts.
-                            Preorder or Postorder tells you <em>which node is the root</em>; Inorder tells you <em>what belongs to each side</em>.
-                            Without Inorder, there's no way to split subtrees when nodes have only one child.
-                        </p>
-                    </NoteBox>
-                </Section>
-
-                {/* ═══════════════════════════════════════════════
-                    NEW SECTION: AVL TREE
-                ═══════════════════════════════════════════════ */}
-                <Section id="avl">
-                    <SectionTitle>AVL Tree — Self-Balancing BST</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">
-                        An <span className="text-cyan-400 font-semibold">AVL tree</span> (Adelson-Velsky & Landis, 1962) is a self-balancing BST where
-                        every node's <span className="text-yellow-400 font-semibold">Balance Factor (BF = leftH − rightH)</span> must stay in {"{-1, 0, 1}"}.
-                        Any insertion or deletion that violates this triggers one of <span className="text-red-400 font-semibold">4 rotation cases</span>.
-                    </p>
-
-                    {/* Complexity */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                        {[["Search","O(log n)","text-green-400","bg-green-500/10 border-green-600"],["Insert","O(log n)","text-green-400","bg-green-500/10 border-green-600"],["Delete","O(log n)","text-green-400","bg-green-500/10 border-green-600"],["Height","O(log n)","text-cyan-400","bg-cyan-500/10 border-cyan-600"]].map(([l,v,c,bg]) => (
-                            <div key={l} className={`border rounded-xl p-3 text-center ${bg}`}>
-                                <p className="text-slate-400 text-xs mb-1">{l}</p>
-                                <p className={`font-bold font-mono text-sm ${c}`}>{v}</p>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* 4 Rotation Cases */}
-                    <Card>
-                        <CardTitle>The 4 AVL Rotation Cases</CardTitle>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                            {[
-                                { case: "LL Case", trigger: "BF > 1 AND new key < left child's key", fix: "Single Right Rotation at unbalanced node", color: "border-green-700 bg-green-900/20", diagram: "    z(BF=2)         y\n   /          →   / \\\n  y               x   z\n /\n x" },
-                                { case: "RR Case", trigger: "BF < -1 AND new key > right child's key", fix: "Single Left Rotation at unbalanced node", color: "border-blue-700 bg-blue-900/20", diagram: "z(BF=-2)           y\n  \\          →   / \\\n   y             z   x\n    \\\n     x" },
-                                { case: "LR Case", trigger: "BF > 1 AND new key > left child's key", fix: "Left Rotate left child, then Right Rotate node", color: "border-yellow-700 bg-yellow-900/20", diagram: " z(BF=2)     z         x\n /       → /      →  / \\\n y         x         y   z\n  \\       /\n   x     y" },
-                                { case: "RL Case", trigger: "BF < -1 AND new key < right child's key", fix: "Right Rotate right child, then Left Rotate node", color: "border-purple-700 bg-purple-900/20", diagram: "z(BF=-2)   z           x\n  \\     →   \\      →  / \\\n   y         x        z   y\n  /           \\\n x             y" },
-                            ].map(({ case: c, trigger, fix, color, diagram }) => (
-                                <div key={c} className={`rounded-xl border p-4 ${color}`}>
-                                    <p className="text-white font-bold text-sm mb-1">{c}</p>
-                                    <p className="text-slate-400 text-xs mb-2">Triggers when: {trigger}</p>
-                                    <p className="text-cyan-300 text-xs mb-2">Fix: {fix}</p>
-                                    <pre className="bg-slate-950 rounded-lg p-2 text-xs text-green-400 font-mono leading-5 overflow-x-auto">{diagram}</pre>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
-
-                    {/* Interactive visualizer */}
-                    <AVLVisualizer />
-
-                    {/* AVL Insertion code */}
-                    <Card>
-                        <CardTitle>AVL Insert — C++ (with rotations)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`struct AVLNode {
+struct AVLNode {
     int key, height;
     AVLNode *left, *right;
     AVLNode(int k) : key(k), height(1), left(nullptr), right(nullptr) {}
 };
 
 int height(AVLNode* n) { return n ? n->height : 0; }
-int bf(AVLNode* n)     { return n ? height(n->left) - height(n->right) : 0; }
-void update(AVLNode* n){ if(n) n->height = 1 + max(height(n->left), height(n->right)); }
+int getBF(AVLNode* n)  { return n ? height(n->left) - height(n->right) : 0; }
+void updateH(AVLNode* n){ if(n) n->height = 1 + max(height(n->left), height(n->right)); }
 
+// RIGHT ROTATION (LL Fix)
 AVLNode* rotateRight(AVLNode* y) {
-    AVLNode* x = y->left; AVLNode* T2 = x->right;
-    x->right = y; y->left = T2;
-    update(y); update(x); return x;
+    AVLNode* x = y->left;
+    AVLNode* T2 = x->right;
+    x->right = y;
+    y->left = T2;
+    updateH(y);
+    updateH(x);
+    return x; // new root
 }
+
+// LEFT ROTATION (RR Fix)
 AVLNode* rotateLeft(AVLNode* x) {
-    AVLNode* y = x->right; AVLNode* T2 = y->left;
-    y->left = x; x->right = T2;
-    update(x); update(y); return y;
+    AVLNode* y = x->right;
+    AVLNode* T2 = y->left;
+    y->left = x;
+    x->right = T2;
+    updateH(x);
+    updateH(y);
+    return y; // new root
 }
 
-AVLNode* insert(AVLNode* node, int key) {
-    // 1. Standard BST insert
+// AVL INSERTION WITH BALANCING: O(log n)
+AVLNode* insertAVL(AVLNode* node, int key) {
     if (!node) return new AVLNode(key);
-    if (key < node->key)      node->left  = insert(node->left,  key);
-    else if (key > node->key) node->right = insert(node->right, key);
-    else return node;          // duplicates not allowed
+    if (key < node->key)      node->left  = insertAVL(node->left, key);
+    else if (key > node->key) node->right = insertAVL(node->right, key);
+    else return node; // no duplicate keys
 
-    // 2. Update height
-    update(node);
+    updateH(node);
+    int balance = getBF(node);
 
-    // 3. Get balance factor and apply rotation
-    int balance = bf(node);
-
-    if (balance > 1  && key < node->left->key)  return rotateRight(node);      // LL
-    if (balance < -1 && key > node->right->key) return rotateLeft(node);       // RR
-    if (balance > 1  && key > node->left->key)  {                              // LR
-        node->left = rotateLeft(node->left); return rotateRight(node); }
-    if (balance < -1 && key < node->right->key) {                              // RL
-        node->right = rotateRight(node->right); return rotateLeft(node); }
-
-    return node;
-}`}</pre>
-                    </Card>
-
-                    <Card>
-                        <CardTitle>AVL Delete — C++ (all cases)</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`AVLNode* minNode(AVLNode* node) {
-    while (node->left) node = node->left;
-    return node;
-}
-
-AVLNode* deleteNode(AVLNode* root, int key) {
-    if (!root) return nullptr;
-
-    // 1. Standard BST delete
-    if (key < root->key)      root->left  = deleteNode(root->left,  key);
-    else if (key > root->key) root->right = deleteNode(root->right, key);
-    else {
-        // Case 1: leaf OR Case 2: one child
-        if (!root->left || !root->right) {
-            AVLNode* tmp = root->left ? root->left : root->right;
-            if (!tmp) { delete root; return nullptr; }      // leaf
-            *root = *tmp; delete tmp;                        // one child
-        } else {
-            // Case 3: two children → replace with inorder successor
-            AVLNode* succ = minNode(root->right);
-            root->key = succ->key;
-            root->right = deleteNode(root->right, succ->key);
-        }
+    // LL Case
+    if (balance > 1 && key < node->left->key) return rotateRight(node);
+    // RR Case
+    if (balance < -1 && key > node->right->key) return rotateLeft(node);
+    // LR Case
+    if (balance > 1 && key > node->left->key) {
+        node->left = rotateLeft(node->left);
+        return rotateRight(node);
     }
+    // RL Case
+    if (balance < -1 && key < node->right->key) {
+        node->right = rotateRight(node->right);
+        return rotateLeft(node);
+    }
+    return node;
+}`;
 
-    // 2. Update height
-    update(root);
+/* ── NAVIGATION & LEETCODE DATA ── */
+const JUMP_LINKS = [
+  ["Overview", "#overview"],
+  ["Terminology", "#terminology"],
+  ["Types", "#types"],
+  ["Representation", "#representation"],
+  ["Traversals", "#traversals"],
+  ["Height/LCA", "#height-depth"],
+  ["BST", "#bst"],
+  ["AVL Tree", "#avl"],
+  ["Construction", "#construction"],
+  ["B-Tree", "#btree"],
+  ["Applications", "#applications"],
+  ["Complexity", "#complexity"],
+  ["Formulas", "#formulas"],
+  ["Quiz", "#quiz"],
+  ["Interview", "#interview"],
+  ["LeetCode", "#leetcode"],
+];
 
-    // 3. Rebalance (same 4 cases as insert)
-    int balance = bf(root);
-    if (balance > 1  && bf(root->left)  >= 0) return rotateRight(root);  // LL
-    if (balance > 1  && bf(root->left)  <  0) {                           // LR
-        root->left = rotateLeft(root->left); return rotateRight(root); }
-    if (balance < -1 && bf(root->right) <= 0) return rotateLeft(root);   // RR
-    if (balance < -1 && bf(root->right) >  0) {                           // RL
-        root->right = rotateRight(root->right); return rotateLeft(root); }
-    return root;
-}`}</pre>
-                    </Card>
+const INTERVIEW_DATA = [
+  [1, "Implement Preorder, Inorder, and Postorder traversal iteratively and recursively", null],
+  [2, "Find maximum depth / height of a binary tree", "maximum-depth-of-binary-tree"],
+  [3, "Find diameter of a binary tree in single pass", "diameter-of-binary-tree"],
+  [4, "Lowest Common Ancestor of a Binary Tree", "lowest-common-ancestor-of-a-binary-tree"],
+  [5, "Construct Binary Tree from Preorder and Inorder Traversal", "construct-binary-tree-from-preorder-and-inorder-traversal"],
+  [6, "Validate Binary Search Tree", "validate-binary-search-tree"],
+  [7, "Delete node in a BST (covering all 3 cases)", "delete-node-in-a-bst"],
+  [8, "Invert / Mirror a Binary Tree", "invert-binary-tree"],
+  [9, "Binary Tree Level Order Traversal (BFS)", "binary-tree-level-order-traversal"],
+  [10, "Binary Tree Maximum Path Sum", "binary-tree-maximum-path-sum"],
+];
 
-                    <NoteBox>
-                        <h3 className="text-xl font-bold text-yellow-400 mb-2">AVL vs BST vs Red-Black Tree</h3>
-                        <div className="grid sm:grid-cols-3 gap-3 text-sm text-slate-300">
-                            {[["BST","O(n) worst case (skewed)","No balancing","Simplest"],["AVL Tree","O(log n) guaranteed","Strict BF ∈ {-1,0,1}","More rotations on insert/delete — better for read-heavy"],["Red-Black Tree","O(log n) guaranteed","Relaxed: height ≤ 2× optimal","Fewer rotations — better for write-heavy (used in std::map)"]].map(([name,...rest]) => (
-                                <div key={name} className="bg-slate-900 rounded-xl p-3">
-                                    <p className="text-cyan-400 font-bold mb-2">{name}</p>
-                                    {rest.map((r,i)=><p key={i} className="text-xs mb-1">{r}</p>)}
-                                </div>
-                            ))}
-                        </div>
-                    </NoteBox>
-                </Section>
+const LEETCODE_DATA = [
+  { num: 104, title: "Maximum Depth of Binary Tree", diff: "Easy", tag: "DFS / Height", slug: "maximum-depth-of-binary-tree" },
+  { num: 226, title: "Invert Binary Tree", diff: "Easy", tag: "DFS / BFS", slug: "invert-binary-tree" },
+  { num: 101, title: "Symmetric Tree", diff: "Easy", tag: "DFS", slug: "symmetric-tree" },
+  { num: 102, title: "Binary Tree Level Order Traversal", diff: "Medium", tag: "BFS / Queue", slug: "binary-tree-level-order-traversal" },
+  { num: 98, title: "Validate Binary Search Tree", diff: "Medium", tag: "BST / Inorder", slug: "validate-binary-search-tree" },
+  { num: 236, title: "Lowest Common Ancestor of Binary Tree", diff: "Medium", tag: "DFS", slug: "lowest-common-ancestor-of-a-binary-tree" },
+  { num: 543, title: "Diameter of Binary Tree", diff: "Easy", tag: "DFS / Postorder", slug: "diameter-of-binary-tree" },
+  { num: 105, title: "Construct BT from Preorder and Inorder", diff: "Medium", tag: "Construction", slug: "construct-binary-tree-from-preorder-and-inorder-traversal" },
+  { num: 450, title: "Delete Node in a BST", diff: "Medium", tag: "BST / Recursion", slug: "delete-node-in-a-bst" },
+  { num: 124, title: "Binary Tree Maximum Path Sum", diff: "Hard", tag: "DFS / Postorder", slug: "binary-tree-maximum-path-sum" },
+];
 
-                {/* ═══════════════════════════════════════════════
-                    NEW SECTION: B-TREE
-                ═══════════════════════════════════════════════ */}
-                <Section id="btree">
-                    <SectionTitle>B-Tree — Multiway Search Tree</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">
-                        A <span className="text-cyan-400 font-semibold">B-Tree of order t</span> (minimum degree) is a self-balancing <span className="text-cyan-400">multiway</span> search tree
-                        designed for systems that read/write large blocks of data (databases, file systems). Each node can hold up to
-                        <span className="text-yellow-400 font-semibold"> 2t−1 keys</span> and have up to <span className="text-yellow-400 font-semibold">2t children</span> —
-                        minimizing the number of disk reads needed to find any key.
-                    </p>
+const REVISION_DATA = [
+  "Tree Definition: Connected acyclic graph with n nodes and exactly n-1 edges.",
+  "Preorder: Root → Left → Right | Serialization / Copying.",
+  "Inorder: Left → Root → Right | Yields sorted array in a BST.",
+  "Postorder: Left → Right → Root | Bottom-up evaluation / Tree deletion.",
+  "Level Order: Breadth-first traversal using a FIFO queue level-by-level.",
+  "Array Mapping (Complete BT): Left = 2i + 1, Right = 2i + 2, Parent = (i - 1) / 2.",
+  "Full BT: Every node has 0 or 2 children (never 1). Leaf count L = Internal + 1.",
+  "Complete BT: All levels full except possibly last, filled strictly left to right.",
+  "Perfect BT: All internal nodes have 2 children, all leaves at same depth (2^(h+1) - 1 nodes).",
+  "Tree Construction: Inorder is ALWAYS required to uniquely partition subtrees.",
+  "AVL Tree: Balance Factor = LeftHeight - RightHeight ∈ [-1, 0, +1]. Violations fixed via LL, RR, LR, RL.",
+  "B-Tree (Order t): All leaves at exact same depth; minimizes disk block I/O for database indexes.",
+];
 
-                    {/* Complexity */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                        {[["Search","O(t log_t n)","text-green-400","bg-green-500/10 border-green-600"],["Insert","O(t log_t n)","text-green-400","bg-green-500/10 border-green-600"],["Delete","O(t log_t n)","text-yellow-300","bg-yellow-500/10 border-yellow-600"],["Height","O(log_t n)","text-cyan-400","bg-cyan-500/10 border-cyan-600"]].map(([l,v,c,bg]) => (
-                            <div key={l} className={`border rounded-xl p-3 text-center ${bg}`}>
-                                <p className="text-slate-400 text-xs mb-1">{l}</p>
-                                <p className={`font-bold font-mono text-sm ${c}`}>{v}</p>
-                            </div>
-                        ))}
-                    </div>
+/* ─────────────────────────────────────────
+   MAIN TREES PAGE COMPONENT (LIGHT / EDITORIAL THEME)
+───────────────────────────────────────── */
+export default function Tree() {
+  const navigate = useNavigate();
 
-                    <Card>
-                        <CardTitle>B-Tree Properties (order t)</CardTitle>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                            <ul className="text-slate-300 text-sm leading-7 list-disc pl-5 space-y-1">
-                                <li>Every node has <span className="text-cyan-400">at most 2t−1 keys</span> and at most 2t children</li>
-                                <li>Every non-root node has <span className="text-cyan-400">at least t−1 keys</span></li>
-                                <li><span className="text-cyan-400">Root has at least 1 key</span> (unless tree is empty)</li>
-                                <li>All <span className="text-yellow-400">leaves are at the same depth</span> — always perfectly level</li>
-                                <li>Keys in each node are stored in <span className="text-cyan-400">sorted order</span></li>
-                            </ul>
-                            <div className="bg-slate-950 rounded-xl p-4 font-mono text-xs text-slate-300 leading-6">
-                                <p className="text-cyan-400 mb-2">B-Tree of order t=2 (2-3-4 tree):</p>
-                                <p>Max keys per node: 2t-1 = <span className="text-yellow-300">3</span></p>
-                                <p>Min keys per node: t-1  = <span className="text-yellow-300">1</span></p>
-                                <p>Max children:       2t   = <span className="text-yellow-300">4</span></p>
-                                <p className="mt-2 text-cyan-400">B-Tree of order t=3:</p>
-                                <p>Max keys: 5, Min keys: 2, Max children: 6</p>
-                            </div>
-                        </div>
-                    </Card>
+  return (
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative">
+      <Navbar />
 
-                    {/* Interactive visualizer */}
-                    <BTreeVisualizer />
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+        {/* ── HERO / HEADER AREA ── */}
+        <header id="overview" className="w-full pb-10 sm:pb-12 border-b border-slate-200 scroll-mt-20">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <SectionMarker>DATA STRUCTURES · NON-LINEAR HIERARCHICAL</SectionMarker>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-800">
+              TOPIC · 10
+            </span>
+          </div>
 
-                    {/* Insertion */}
-                    <Card>
-                        <CardTitle>B-Tree Insertion — Cases</CardTitle>
-                        <div className="space-y-4">
-                            {[
-                                { title: "Case 1: Leaf is not full", color: "border-green-700 bg-green-900/20 text-green-400", steps: ["Find the correct leaf node via search","Insert the new key in sorted order within the leaf","No splitting needed — done in O(log_t n)"] },
-                                { title: "Case 2: Leaf is full → Split", color: "border-yellow-700 bg-yellow-900/20 text-yellow-400", steps: ["Find leaf — it has 2t-1 keys (full)","Split the leaf: median key moves UP to parent","Left sibling gets keys < median; right sibling gets keys > median","Insert new key into the appropriate sibling"] },
-                                { title: "Case 3: Root is full → Tree grows", color: "border-red-700 bg-red-900/20 text-red-400", steps: ["Root has 2t-1 keys and must accept a new key","Create a new empty root","Make old root the first child of new root","Split old root: median moves up into new root","Tree height increases by 1 — only way B-Tree grows taller"] },
-                            ].map(({ title, color, steps }) => (
-                                <div key={title} className={`border rounded-xl p-4 ${color}`}>
-                                    <p className="font-bold text-sm mb-2">{title}</p>
-                                    <ol className="text-slate-300 text-xs space-y-1 list-decimal pl-4">
-                                        {steps.map((s,i) => <li key={i}>{s}</li>)}
-                                    </ol>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight mb-4">
+            Trees
+          </h1>
 
-                    {/* Deletion */}
-                    <Card>
-                        <CardTitle>B-Tree Deletion — All Cases</CardTitle>
-                        <div className="space-y-4">
-                            {[
-                                { title: "Case 1: Key is in a LEAF node", badge: "Simplest", badgeColor: "bg-green-900/50 text-green-300", desc: "If the leaf has more than t-1 keys: simply delete the key. If the leaf has exactly t-1 keys (minimum), it underflows → see Cases 3 & 4." },
-                                { title: "Case 2: Key is in an INTERNAL node", badge: "Two sub-cases", badgeColor: "bg-yellow-900/50 text-yellow-300", desc: "Replace the key with its INORDER PREDECESSOR (rightmost key of left child) or INORDER SUCCESSOR (leftmost key of right child) — whichever child has ≥ t keys. Then delete that predecessor/successor from the leaf recursively." },
-                                { title: "Case 3: Borrow from SIBLING (rotation)", badge: "Fix underflow", badgeColor: "bg-blue-900/50 text-blue-300", desc: "If the target leaf underflows and a SIBLING has spare keys (> t-1): rotate through the parent. Pull parent's separator key down into underflowing node; push sibling's key up into parent. Preserves B-Tree property without merging." },
-                                { title: "Case 4: MERGE nodes (sibling has no spare)", badge: "Fix underflow", badgeColor: "bg-purple-900/50 text-purple-300", desc: "If neither sibling has spare keys: merge the underflowing node with a sibling and the parent's separator key into ONE node. Parent loses a key — may cause parent to underflow recursively (propagates upward). If root empties, tree height shrinks by 1." },
-                            ].map(({ title, badge, badgeColor, desc }) => (
-                                <div key={title} className="bg-slate-800 rounded-xl border border-slate-700 p-4">
-                                    <div className="flex items-center gap-3 mb-2">
-                                        <p className="text-white font-bold text-sm">{title}</p>
-                                        <span className={`text-xs px-2 py-0.5 rounded-full font-mono ${badgeColor}`}>{badge}</span>
-                                    </div>
-                                    <p className="text-slate-400 text-xs leading-5">{desc}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </Card>
+          <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed max-w-4xl mb-6">
+            A Tree is a hierarchical, non-linear data structure consisting of{" "}
+            <span className="text-blue-700 font-bold">nodes connected by directed edges</span>,
+            emanating from a single <span className="text-blue-700 font-bold">root</span>. Unlike
+            linear structures (arrays and linked lists), trees branch out to represent natural
+            hierarchies such as file systems, DOM elements, database indexes, and decision spaces.
+          </p>
 
-                    <Card>
-                        <CardTitle>B-Tree Insert + Delete — Python Reference</CardTitle>
-                        <pre className="bg-slate-950 rounded-xl text-green-400 max-w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[7px] min-[380px]:text-[8px] sm:text-xs lg:text-sm leading-4 sm:leading-6 p-2 min-[480px]:p-3 sm:p-5">{`class BTreeNode:
-    def __init__(self, leaf=True):
-        self.keys     = []
-        self.children = []
-        self.leaf     = leaf
+          <div className="border-l-2 border-blue-600 pl-4 py-1.5 mb-6 max-w-3xl">
+            <span className="text-blue-700 uppercase tracking-wider text-[11px] font-mono block font-bold mb-0.5">
+              Core Identity Formula
+            </span>
+            <p className="font-mono text-xs sm:text-sm text-slate-900 font-semibold">
+              Tree = Connected Acyclic Graph (N Nodes, N - 1 Edges, Unique Path Between Any Pair)
+            </p>
+          </div>
 
-class BTree:
-    def __init__(self, t):
-        self.root = BTreeNode()
-        self.t    = t          # minimum degree
+          <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-6">
+            {[
+              ["Traversal", "O(n) DFS / BFS", "green"],
+              ["BST Search", "O(h) → O(log n)", "cyan"],
+              ["Tree Height", "O(n) Unbalanced / O(log n) Balanced", "yellow"],
+              ["Key Property", "Hierarchical Branching", "red"],
+            ].map(([op, tc, c]) => (
+              <div
+                key={op}
+                className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs"
+              >
+                <span className="text-slate-800 text-xs font-semibold">{op}</span>
+                <Badge color={c}>{tc}</Badge>
+              </div>
+            ))}
+          </div>
 
-    def search(self, k, node=None):
-        node = node or self.root
-        i = 0
-        while i < len(node.keys) and k > node.keys[i]: i += 1
-        if i < len(node.keys) and k == node.keys[i]: return True
-        if node.leaf: return False
-        return self.search(k, node.children[i])
+          <div className="flex flex-wrap gap-2 text-xs font-medium text-slate-700 mb-6">
+            {[
+              "🌲 Binary Trees",
+              "🔍 Tree Traversals",
+              "📐 Height & Depth",
+              "↔️ Diameter & LCA",
+              "⚖️ BST Operations",
+              "🔄 AVL Self-Balancing",
+              "🏗️ Tree Construction",
+              "📚 B-Tree Storage",
+            ].map((topic) => (
+              <span
+                key={topic}
+                className="px-3 py-1 rounded-md bg-white border border-slate-200 shadow-2xs font-mono"
+              >
+                {topic}
+              </span>
+            ))}
+          </div>
 
-    # ── INSERT ──────────────────────────────────────────────
-    def insert(self, k):
-        root = self.root
-        if len(root.keys) == 2*self.t - 1:      # root is full → split
-            new_root = BTreeNode(leaf=False)
-            new_root.children = [self.root]
-            self._split_child(new_root, 0)
-            self.root = new_root
-        self._insert_non_full(self.root, k)
-
-    def _split_child(self, parent, i):
-        t    = self.t
-        full = parent.children[i]
-        mid  = full.keys[t-1]
-        new  = BTreeNode(leaf=full.leaf)
-        new.keys     = full.keys[t:]
-        full.keys    = full.keys[:t-1]
-        if not full.leaf:
-            new.children  = full.children[t:]
-            full.children = full.children[:t]
-        parent.keys.insert(i, mid)
-        parent.children.insert(i+1, new)
-
-    def _insert_non_full(self, node, k):
-        i = len(node.keys) - 1
-        if node.leaf:
-            node.keys.append(None)
-            while i >= 0 and k < node.keys[i]:
-                node.keys[i+1] = node.keys[i]; i -= 1
-            node.keys[i+1] = k
-        else:
-            while i >= 0 and k < node.keys[i]: i -= 1
-            i += 1
-            if len(node.children[i].keys) == 2*self.t - 1:
-                self._split_child(node, i)
-                if k > node.keys[i]: i += 1
-            self._insert_non_full(node.children[i], k)
-
-    # ── DELETE (simplified — Case 1 leaf only for brevity) ──
-    def delete(self, k, node=None):
-        node = node or self.root
-        t = self.t
-        i = 0
-        while i < len(node.keys) and k > node.keys[i]: i += 1
-
-        if node.leaf:
-            if i < len(node.keys) and node.keys[i] == k:
-                node.keys.pop(i)   # Case 1: simple removal from leaf
-            return
-
-        if i < len(node.keys) and node.keys[i] == k:
-            # Case 2: key is in internal node
-            if len(node.children[i].keys) >= t:     # left child has spare
-                pred = self._get_predecessor(node.children[i])
-                node.keys[i] = pred
-                self.delete(pred, node.children[i])
-            elif len(node.children[i+1].keys) >= t:  # right child has spare
-                succ = self._get_successor(node.children[i+1])
-                node.keys[i] = succ
-                self.delete(succ, node.children[i+1])
-            else:                                     # Case 4: merge
-                self._merge(node, i)
-                self.delete(k, node.children[i])
-        else:
-            if len(node.children[i].keys) < t:
-                self._fill(node, i)                   # Case 3 or 4
-            self.delete(k, node.children[min(i, len(node.children)-1)])
-
-    def _get_predecessor(self, node):
-        while not node.leaf: node = node.children[-1]
-        return node.keys[-1]
-
-    def _get_successor(self, node):
-        while not node.leaf: node = node.children[0]
-        return node.keys[0]
-
-    def _merge(self, parent, i):
-        child  = parent.children[i]
-        sibling = parent.children[i+1]
-        child.keys.append(parent.keys.pop(i))
-        child.keys.extend(sibling.keys)
-        child.children.extend(sibling.children)
-        parent.children.pop(i+1)
-
-    def _fill(self, parent, i):
-        t = self.t
-        if i > 0 and len(parent.children[i-1].keys) >= t:
-            self._borrow_from_prev(parent, i)          # Case 3: left sibling
-        elif i < len(parent.children)-1 and len(parent.children[i+1].keys) >= t:
-            self._borrow_from_next(parent, i)          # Case 3: right sibling
-        else:
-            if i < len(parent.children)-1: self._merge(parent, i)    # Case 4
-            else: self._merge(parent, i-1)`}</pre>
-                    </Card>
-
-                    <NoteBox>
-                        <h3 className="text-xl font-bold text-yellow-400 mb-2">B-Tree vs B+ Tree</h3>
-                        <div className="grid sm:grid-cols-2 gap-4 text-sm text-slate-300">
-                            <div className="bg-slate-950 rounded-xl p-4">
-                                <p className="text-cyan-400 font-bold mb-2">B-Tree</p>
-                                <ul className="list-disc pl-4 space-y-1 text-xs">
-                                    <li>Data stored in ALL nodes (internal + leaf)</li>
-                                    <li>Can find a key without reaching a leaf</li>
-                                    <li>Less redundancy of keys</li>
-                                    <li>Harder to range-query</li>
-                                </ul>
-                            </div>
-                            <div className="bg-slate-950 rounded-xl p-4">
-                                <p className="text-cyan-400 font-bold mb-2">B+ Tree (used in most DBs)</p>
-                                <ul className="list-disc pl-4 space-y-1 text-xs">
-                                    <li>Data ONLY in leaf nodes; internal nodes are pure index</li>
-                                    <li>Leaves linked in a sorted linked list → fast range queries</li>
-                                    <li>Internal nodes can hold more keys (no data overhead)</li>
-                                    <li>Used in: MySQL InnoDB, PostgreSQL, file systems</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </NoteBox>
-                </Section>
-
-                {/* APPLICATIONS */}
-                <Section id="applications">
-                    <SectionTitle>Real-World Applications</SectionTitle>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        {[
-                            { title: "File Systems", desc: "Folders and files form a natural hierarchical tree — directories are internal nodes, files are leaves." },
-                            { title: "Expression Trees", desc: "Mathematical expressions like (a+b)*c are represented with operators as internal nodes and operands as leaves." },
-                            { title: "DOM Tree (HTML)", desc: "Every webpage's HTML structure is parsed into a tree of nested elements — the Document Object Model." },
-                            { title: "Decision Trees", desc: "Machine learning models split decisions on features, branching down to a final prediction at the leaves." },
-                            { title: "AVL / Red-Black Trees", desc: "Self-balancing BSTs used in std::map, std::set, Java TreeMap — guaranteeing O(log n) all operations." },
-                            { title: "B-Trees in Databases", desc: "MySQL InnoDB, PostgreSQL, SQLite all use B+ Trees for their primary indexes — minimizing disk I/O." },
-                            { title: "Trie (Prefix Tree)", desc: "Specialized tree for fast string/prefix lookups, used in autocomplete and spell-checking." },
-                            { title: "Routing & Network Topologies", desc: "Hierarchical network structures and organizational charts are naturally modeled as trees." },
-                        ].map(({ title, desc }) => (
-                            <div key={title} className="bg-slate-800 rounded-xl p-4">
-                                <p className="text-cyan-400 font-bold mb-1">{title}</p>
-                                <p className="text-slate-400 text-sm leading-6">{desc}</p>
-                            </div>
-                        ))}
-                    </div>
-                </Section>
-
-                {/* WHEN TO USE */}
-                <Section id="when">
-                    <SectionTitle>When to Use Which Tree?</SectionTitle>
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        {[
-                            { cond: "Data has a natural hierarchy (folders, org charts)", use: "Generic Tree", reason: "Parent-child relationships map directly" },
-                            { cond: "Need fast O(log n) search on ordered data, read-heavy", use: "AVL Tree", reason: "Stricter balance → fewer comparisons per lookup" },
-                            { cond: "Frequent insertions/deletions on ordered data", use: "Red-Black Tree", reason: "Fewer rotations on writes — used in std::map" },
-                            { cond: "Data lives on disk (database, file system index)", use: "B-Tree / B+ Tree", reason: "Many keys per node → minimal disk I/O" },
-                            { cond: "Need fast prefix-based string lookups", use: "Trie", reason: "Character-by-character matching — O(len) search" },
-                            { cond: "Need to reconstruct tree from traversals", use: "Use Inorder + one more", reason: "Inorder always required to uniquely split subtrees" },
-                            { cond: "Need to evaluate mathematical expressions", use: "Expression Tree", reason: "Operator precedence maps naturally to tree depth" },
-                            { cond: "Need many-to-many relationships / cycles", use: "Graph (not Tree)", reason: "Trees forbid cycles — graphs don't" },
-                        ].map(({ cond, use, reason }) => (
-                            <div key={cond} className="bg-slate-800 rounded-xl p-4">
-                                <p className="text-yellow-300 text-sm font-semibold mb-1">📌 {cond}</p>
-                                <p className="text-cyan-400 font-bold">→ Use {use}</p>
-                                <p className="text-slate-400 text-xs mt-1">{reason}</p>
-                            </div>
-                        ))}
-                    </div>
-                </Section>
-
-                {/* QUIZ */}
-                <Section id="quiz">
-                    <SectionTitle>Tree MCQ Quiz</SectionTitle>
-                    <p className="text-slate-400 mb-6">{questions.length} questions covering terminology, traversals, construction, AVL rotations, B-Tree operations, and more.</p>
-                    <Quiz />
-                </Section>
-
-                {/* INTERVIEW QUESTIONS */}
-                <Section id="interview">
-                    <SectionTitle>Important Interview Questions</SectionTitle>
-                    <BulletList items={[
-                        "Implement Preorder, Inorder, and Postorder traversal — recursively and iteratively",
-                        "Find the height/depth of a binary tree",
-                        "Find the diameter of a binary tree (longest path between any two nodes)",
-                        "Construct a binary tree from Preorder + Inorder traversal — explain why Inorder is required",
-                        "Construct a binary tree from Postorder + Inorder traversal",
-                        "Why can't you reconstruct a unique tree from Preorder + Postorder alone?",
-                        "What are the 4 AVL rotation cases? Explain with diagrams",
-                        "What triggers an LL vs LR case in AVL insertion?",
-                        "Explain AVL deletion — what happens after deleting a node with two children?",
-                        "What is the Balance Factor and what values are valid in an AVL tree?",
-                        "Explain B-Tree insertion: when does a node split? When does the root split?",
-                        "Explain all 4 cases of B-Tree deletion — when do you borrow vs merge?",
-                        "Why are B-Trees preferred over AVL trees for database indexing?",
-                        "Difference between B-Tree and B+ Tree",
-                        "Check if two binary trees are identical / check if a binary tree is balanced",
-                        "Find the Lowest Common Ancestor (LCA) of two nodes",
-                        "Serialize and deserialize a binary tree",
-                        "Find the maximum width of a binary tree",
-                        "Vertical order traversal / boundary traversal of a binary tree",
-                    ]} />
-                </Section>
-
-                {/* LEETCODE */}
-                <Section id="leetcode">
-                    <SectionTitle>Recommended LeetCode Problems</SectionTitle>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-3">
-                        {[
-                            { num: 104, title: "Maximum Depth of Binary Tree",                       diff: "Easy",   tag: "DFS / Height" },
-                            { num: 543, title: "Diameter of Binary Tree",                             diff: "Easy",   tag: "DFS" },
-                            { num: 100, title: "Same Tree",                                           diff: "Easy",   tag: "DFS" },
-                            { num: 101, title: "Symmetric Tree",                                      diff: "Easy",   tag: "DFS" },
-                            { num: 102, title: "Binary Tree Level Order Traversal",                   diff: "Medium", tag: "BFS" },
-                            { num: 105, title: "Construct BT from Preorder and Inorder",              diff: "Medium", tag: "Construction" },
-                            { num: 106, title: "Construct BT from Inorder and Postorder",             diff: "Medium", tag: "Construction" },
-                            { num: 889, title: "Construct BT from Preorder and Postorder",            diff: "Medium", tag: "Construction" },
-                            { num: 110, title: "Balanced Binary Tree",                                diff: "Easy",   tag: "DFS / AVL concept" },
-                            { num: 236, title: "Lowest Common Ancestor of a Binary Tree",             diff: "Medium", tag: "DFS" },
-                            { num: 199, title: "Binary Tree Right Side View",                         diff: "Medium", tag: "BFS / DFS" },
-                            { num: 124, title: "Binary Tree Maximum Path Sum",                        diff: "Hard",   tag: "DFS" },
-                            { num: 297, title: "Serialize and Deserialize Binary Tree",               diff: "Hard",   tag: "DFS / BFS" },
-                            { num: 226, title: "Invert Binary Tree",                                  diff: "Easy",   tag: "DFS / BFS" },
-                            { num: 230, title: "Kth Smallest Element in a BST",                       diff: "Medium", tag: "Inorder / AVL" },
-                            { num: 113, title: "Path Sum II",                                         diff: "Medium", tag: "DFS / Backtracking" },
-                            { num: 987, title: "Vertical Order Traversal of a Binary Tree",           diff: "Hard",   tag: "BFS + Sort" },
-                            { num: 1448, title: "Count Good Nodes in Binary Tree",                    diff: "Medium", tag: "DFS" },
-                        ].map(({ num, title, diff, tag }) => (
-                            <div key={num} className="bg-slate-800 rounded-lg sm:rounded-xl px-1.5 py-1.5 sm:p-3 lg:p-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-0.5 sm:gap-3 min-w-0">
-                                <div className="flex items-center gap-1 sm:gap-3 min-w-0">
-                                    <span className="text-slate-500 font-mono text-[5px] min-[380px]:text-[6px] sm:text-[10px] lg:text-sm w-6 sm:w-8 shrink-0 whitespace-nowrap">#{num}</span>
-                                    <span className="text-white text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-sm font-medium leading-tight min-w-0">{title}</span>
-                                </div>
-                                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                                    <span className="text-[4px] min-[380px]:text-[5px] sm:text-[10px] lg:text-xs bg-slate-700 text-slate-300 px-1 sm:px-2 py-0.5 rounded whitespace-nowrap">{tag}</span>
-                                    <span className={`text-[4px] min-[380px]:text-[5px] sm:text-[10px] lg:text-xs font-bold px-1 sm:px-2 py-0.5 rounded whitespace-nowrap ${
-                                        diff === "Easy" ? "bg-green-500/20 text-green-400" :
-                                        diff === "Medium" ? "bg-yellow-500/20 text-yellow-400" :
-                                        "bg-red-500/20 text-red-400"}`}>{diff}</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </Section>
-
-                {/* QUICK REVISION */}
-                <div className="bg-cyan-950 border border-cyan-500 p-3 sm:p-5 lg:p-8 rounded-xl sm:rounded-2xl lg:rounded-3xl mb-5 sm:mb-10">
-                    <h2 className="text-lg sm:text-2xl lg:text-4xl font-bold text-cyan-400 mb-4 sm:mb-6">⚡ Quick Revision Notes</h2>
-                    <div className="grid sm:grid-cols-2 gap-3">
-                        {[
-                            "Tree → hierarchical, n nodes always have exactly n-1 edges",
-                            "Preorder → Root, Left, Right | Inorder → Left, Root, Right | Postorder → Left, Right, Root",
-                            "Level Order (BFS) → uses a Queue | DFS iterative → uses a Stack",
-                            "Height/Diameter computation → O(n) time, O(h) space",
-                            "Full → 0 or 2 children | Complete → no gaps, packed left | Perfect → full + same-depth leaves",
-                            "Array index: left=2i+1, right=2i+2, parent=(i-1)/2",
-                            "Construction: Inorder is ALWAYS required (uniquely splits subtrees)",
-                            "Pre+In → root=Pre[0] | Post+In → root=Post[-1] | Pre+Post alone = AMBIGUOUS",
-                            "AVL: BF = leftH − rightH ∈ {-1,0,1}. Violation → rotate",
-                            "LL→Right Rotate | RR→Left Rotate | LR→Left then Right | RL→Right then Left",
-                            "AVL guarantees O(log n) for search/insert/delete (BST worst case = O(n))",
-                            "B-Tree order t: max 2t-1 keys, max 2t children per node",
-                            "B-Tree insert: node full → split → median moves up → may propagate to root",
-                            "B-Tree delete: borrow from sibling (rotation) OR merge (may propagate up)",
-                            "B-Tree grows UP (root splits) | BST grows DOWN (new leaves)",
-                            "All B-Tree leaves are at the same depth always",
-                            "B+ Tree: data only in leaves, leaves linked → fast range queries (used in DBs)",
-                        ].map((note, i) => (
-                            <div key={i} className="flex items-start gap-1 sm:gap-2 text-slate-300 text-[8px] min-[380px]:text-[9px] sm:text-sm leading-4 sm:leading-5">
-                                <span className="text-cyan-400 mt-0.5">✓</span>
-                                <span className="font-mono">{note}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
+          {/* JUMP TO NAVIGATION */}
+          <div className="pt-6 border-t border-slate-200">
+            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3">
+              JUMP TO:
             </div>
-        </div>
-    );
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {JUMP_LINKS.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800 hover:text-slate-950 transition-colors text-xs font-mono font-semibold shadow-2xs"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        {/* ── 1. WHAT IS A TREE & TERMINOLOGY ── */}
+        <Section id="terminology">
+          <SectionTitle marker="FOUNDATION">Tree Fundamentals &amp; Terminology</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+            A tree organizes data hierarchically rather than linearly. Every node except the root has
+            exactly one parent, and there are no cycles. Understanding formal tree vocabulary is
+            vital for solving technical interview and examination problems.
+          </p>
+
+          {/* Terminology Grid */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 my-6">
+            {[
+              ["Root", "Topmost node of the tree with no incoming edges / parent.", "border-blue-600"],
+              ["Parent & Child", "Connected adjacent nodes where the upper node is parent and lower is child.", "border-blue-600"],
+              ["Sibling", "Nodes that share the exact same parent node.", "border-slate-400"],
+              ["Leaf / External Node", "A node with zero children (degree = 0).", "border-emerald-600"],
+              ["Internal Node", "A node with at least one child node.", "border-amber-600"],
+              ["Edge & Path", "Edge is link between nodes; Path is sequence of consecutive edges.", "border-slate-400"],
+              ["Ancestor & Descendant", "Ancestors are nodes on path to root; Descendants are nodes in subtrees.", "border-purple-600"],
+              ["Subtree", "A tree formed by any node and all of its descendants.", "border-purple-600"],
+              ["Depth vs Height", "Depth = edges from Root to node; Height = edges from node to deepest leaf.", "border-blue-600"],
+              ["Degree", "Degree of node = count of its children; Degree of tree = maximum node degree.", "border-amber-600"],
+              ["Tree Size", "Total count of all nodes present in the tree.", "border-emerald-600"],
+              ["Forest", "A set of disjoint (zero or more) independent trees.", "border-slate-400"],
+            ].map(([term, desc, border]) => (
+              <div key={term} className={`border-l-2 ${border} pl-3 py-1.5`}>
+                <p className="font-mono font-bold text-xs uppercase tracking-wider text-slate-900 mb-0.5">
+                  {term}
+                </p>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium">{desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <HeightDepthVisualizer />
+        </Section>
+
+        {/* ── 2. TYPES OF BINARY TREES ── */}
+        <Section id="types">
+          <SectionTitle marker="CLASSIFICATION">Types of Binary Trees</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+            A Binary Tree restricts every node to at most 2 children (commonly designated{" "}
+            <code className="font-mono text-blue-700 bg-blue-50 px-1 py-0.5 rounded font-bold">left</code> and{" "}
+            <code className="font-mono text-blue-700 bg-blue-50 px-1 py-0.5 rounded font-bold">right</code>).
+            Specific structural properties define special binary tree categories:
+          </p>
+
+          <TreeTypesVisualizer />
+
+          <TipBox>
+            <h4 className="text-sm font-bold text-blue-950 font-mono mb-1.5">
+              💡 Essential Binary Tree Formulas
+            </h4>
+            <ul className="text-xs sm:text-sm text-blue-900 space-y-1 font-medium">
+              <li>
+                ▸ In any full binary tree with L leaves and I internal nodes:{" "}
+                <span className="font-mono font-bold">L = I + 1</span>.
+              </li>
+              <li>
+                ▸ A perfect binary tree of height h contains exactly{" "}
+                <span className="font-mono font-bold">2^(h+1) - 1 nodes</span> and{" "}
+                <span className="font-mono font-bold">2^h leaves</span>.
+              </li>
+              <li>
+                ▸ Minimum height of a binary tree with n nodes:{" "}
+                <span className="font-mono font-bold">h_min = ⌊log₂(n)⌋</span>.
+              </li>
+              <li>
+                ▸ Maximum height of a binary tree with n nodes (skewed):{" "}
+                <span className="font-mono font-bold">h_max = n - 1</span>.
+              </li>
+            </ul>
+          </TipBox>
+        </Section>
+
+        {/* ── 3. TREE REPRESENTATION ── */}
+        <Section id="representation">
+          <SectionTitle marker="MEMORY LAYOUT">Tree Representation: Linked vs Array</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Trees are typically implemented via <span className="font-bold text-blue-700">dynamically allocated node structures</span> with left and right pointers. However, complete binary trees can be compactly stored in a flat array without pointer overhead.
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-6 my-6">
+            <div className="border-l-2 border-blue-600 pl-4 py-1 min-w-0">
+              <h4 className="font-mono font-bold text-xs uppercase tracking-wider text-blue-700 mb-1">
+                Linked Node Representation
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium mb-2">
+                Ideal for general and dynamically growing trees (BST, AVL, arbitrary shapes).
+              </p>
+              <pre className="overflow-x-auto text-xs font-mono bg-slate-100 p-2.5 rounded border border-slate-200 text-slate-900">
+{`struct Node {
+    int data;
+    Node* left;
+    Node* right;
+    Node(int v) : data(v), left(nullptr), right(nullptr) {}
+};`}
+              </pre>
+            </div>
+
+            <div className="border-l-2 border-emerald-600 pl-4 py-1 min-w-0">
+              <h4 className="font-mono font-bold text-xs uppercase tracking-wider text-emerald-800 mb-1">
+                Array-Based Representation
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium mb-2">
+                Ideal for Complete Binary Trees &amp; Binary Heaps (zero pointer memory overhead).
+              </p>
+              <div className="text-xs font-mono bg-slate-100 p-2.5 rounded border border-slate-200 text-slate-900 space-y-1">
+                <p>• Node Index: <span className="font-bold text-blue-700">i</span></p>
+                <p>• Left Child: <span className="font-bold text-blue-700">2i + 1</span></p>
+                <p>• Right Child: <span className="font-bold text-blue-700">2i + 2</span></p>
+                <p>• Parent: <span className="font-bold text-blue-700">(i - 1) / 2</span></p>
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        {/* ── 4. TREE TRAVERSALS ── */}
+        <Section id="traversals">
+          <SectionTitle marker="ALGORITHMS · CORE">Tree Traversals: DFS &amp; BFS</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Traversal is the systematic process of visiting every node in the tree exactly once.
+            Depth-First Search (DFS) explores subtrees down to leaves before backtracking, while
+            Breadth-First Search (BFS) explores horizontally level by level.
+          </p>
+
+          <ComplexityBar
+            traversal="O(n)"
+            search="O(n)"
+            height="O(n)"
+            space="O(h) Stack"
+          />
+
+          <TreeTraversalVisualizer />
+
+          {/* Code for Traversals */}
+          <EditorialCode
+            title="C++ — Tree Traversals (Recursive & Iterative)"
+            language="C++"
+            code={CODE_CPP_TRAVERSALS}
+          />
+        </Section>
+
+        {/* ── 5. HEIGHT, DIAMETER & LCA ── */}
+        <Section id="height-depth">
+          <SectionTitle marker="METRICS">Height, Diameter &amp; Lowest Common Ancestor</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Key tree metrics frequently evaluated in interviews and examinations:
+          </p>
+
+          <LCADiameterVisualizer />
+
+          <EditorialCode
+            title="C++ — Height, Diameter & LCA Calculations"
+            language="C++"
+            code={CODE_CPP_HEIGHT_DIAMETER}
+          />
+        </Section>
+
+        {/* ── 6. BINARY SEARCH TREE (BST) ── */}
+        <Section id="bst">
+          <SectionTitle marker="ORDERED STRUCTURE">Binary Search Tree (BST)</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            A Binary Search Tree enforces the fundamental ordering constraint: every node in the left subtree
+            has key &lt; root, and every node in the right subtree has key &gt; root. This invariant
+            enables binary search in logarithmic <span className="font-mono font-bold text-blue-700">O(h)</span> time.
+          </p>
+
+          <BSTVisualizer />
+
+          <EditorialCode
+            title="C++ — BST Search, Insert & Deletion (All 3 Cases)"
+            language="C++"
+            code={CODE_CPP_BST}
+          />
+        </Section>
+
+        {/* ── 7. AVL TREE (SELF-BALANCING) ── */}
+        <Section id="avl">
+          <SectionTitle marker="SELF-BALANCING">AVL Tree &amp; Tree Rotations</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Standard BSTs degrade to <span className="font-mono text-rose-700 font-bold">O(n)</span> search
+            when keys are inserted in sorted order. An AVL Tree (Adelson-Velsky and Landis) guarantees
+            strictly balanced height by enforcing that every node's balance factor stays in [-1, 0, +1],
+            triggering localized tree rotations when violations occur.
+          </p>
+
+          <AVLVisualizer />
+
+          <EditorialCode
+            title="C++ — AVL Rotations & Rebalancing"
+            language="C++"
+            code={CODE_CPP_AVL}
+          />
+        </Section>
+
+        {/* ── 8. TREE RECONSTRUCTION FROM TRAVERSALS ── */}
+        <Section id="construction">
+          <SectionTitle marker="RECONSTRUCTION">Reconstructing Binary Tree from Traversals</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Given two traversal sequences, a unique binary tree can be reconstructed if and only if
+            one of the sequences is <span className="font-bold text-blue-700">Inorder</span>. Inorder is
+            required because it uniquely separates elements into left and right subtrees around the root.
+          </p>
+
+          <div className="w-full overflow-x-auto my-4 border-t border-b border-slate-200">
+            <table className="w-full min-w-[500px] text-xs sm:text-sm border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-300 bg-slate-100/70">
+                  <th className="py-2.5 px-3 font-mono font-bold text-slate-900">Traversal Pair</th>
+                  <th className="py-2.5 px-3 font-mono font-bold text-blue-800 text-center">Unique Tree?</th>
+                  <th className="py-2.5 px-3 font-mono font-bold text-slate-700">Algorithmic Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Preorder + Inorder</td>
+                  <td className="py-2.5 px-3 text-center font-bold text-emerald-700 font-mono">✓ YES</td>
+                  <td className="py-2.5 px-3 text-slate-600">Preorder[0] is root; Inorder partitions left/right subtrees.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Postorder + Inorder</td>
+                  <td className="py-2.5 px-3 text-center font-bold text-emerald-700 font-mono">✓ YES</td>
+                  <td className="py-2.5 px-3 text-slate-600">Postorder[last] is root; Inorder partitions subtrees.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Level Order + Inorder</td>
+                  <td className="py-2.5 px-3 text-center font-bold text-emerald-700 font-mono">✓ YES</td>
+                  <td className="py-2.5 px-3 text-slate-600">First level-order element in range is root; Inorder partitions.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Preorder + Postorder</td>
+                  <td className="py-2.5 px-3 text-center font-bold text-rose-700 font-mono">✗ AMBIGUOUS</td>
+                  <td className="py-2.5 px-3 text-slate-600">Ambiguous when a node has only 1 child (cannot distinguish left vs right).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <TreeConstructionVisualizer />
+
+          <EditorialCode
+            title="C++ — Construct Binary Tree from Preorder & Inorder (O(n) Hash Map)"
+            language="C++"
+            code={CODE_CPP_CONSTRUCTION}
+          />
+        </Section>
+
+        {/* ── 9. B-TREE (MULTIWAY SEARCH TREE) ── */}
+        <Section id="btree">
+          <SectionTitle marker="SYSTEMS & DISK">B-Tree (Multiway Search Tree)</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Binary trees are suboptimal for disk storage because their large height requires many random
+            disk reads. A <span className="font-bold text-blue-700">B-Tree of order t</span> is a self-balancing
+            multiway tree where nodes hold up to <span className="font-mono font-bold">2t - 1 keys</span>, minimizing
+            I/O operations in databases and file systems.
+          </p>
+
+          <BTreeVisualizer />
+        </Section>
+
+        {/* ── 10. REAL-WORLD APPLICATIONS ── */}
+        <Section id="applications">
+          <SectionTitle marker="APPLICATIONS">When to Use Which Tree?</SectionTitle>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 my-4">
+            {[
+              ["Generic Tree", "Hierarchical data (OS file system directory structures, HTML DOM tree)."],
+              ["Binary Search Tree", "In-memory dynamic search, insertion, and sorted range iteration."],
+              ["AVL Tree", "Read-heavy ordered datasets requiring strict O(log n) worst-case lookups."],
+              ["B-Tree / B+ Tree", "Disk-based database indexes (MySQL InnoDB, SQLite, PostgreSQL)."],
+            ].map(([name, use]) => (
+              <div key={name} className="border-l-2 border-blue-600 pl-3 py-1">
+                <p className="font-mono font-bold text-xs uppercase tracking-wider text-slate-900 mb-1">
+                  {name}
+                </p>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium">{use}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 11. COMPLEXITY ANALYSIS SUMMARY ── */}
+        <Section id="complexity">
+          <SectionTitle marker="TIME & SPACE">Complexity Analysis Summary</SectionTitle>
+          <p className="text-slate-700 text-sm mb-4 leading-relaxed font-medium">
+            Rigorous comparison of asymptotic upper bounds and auxiliary memory across fundamental tree structures and operations.
+          </p>
+
+          <div className="w-full max-w-full min-w-0 overflow-x-auto my-4 border-t border-b border-slate-200">
+            <table className="w-full min-w-[680px] text-xs sm:text-sm border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-300 bg-slate-100/70">
+                  <th className="py-3 px-3 text-slate-900 font-bold font-mono">Data Structure / Operation</th>
+                  <th className="py-3 px-3 text-center text-emerald-800 font-bold font-mono">Best Time</th>
+                  <th className="py-3 px-3 text-center text-blue-800 font-bold font-mono">Average Time</th>
+                  <th className="py-3 px-3 text-center text-rose-800 font-bold font-mono">Worst Time</th>
+                  <th className="py-3 px-3 text-center text-purple-800 font-bold font-mono">Aux Space</th>
+                  <th className="py-3 px-3 text-slate-700 font-bold font-mono">Key Invariant / Guarantee</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/80">
+                {[
+                  ["Binary Tree Traversals (DFS / BFS)", "O(n)", "O(n)", "O(n)", "O(h) / O(w)", "Every node visited once; recursion stack O(h) or queue O(w)"],
+                  ["Binary Search Tree (Search)", "O(1)", "O(log n)", "O(n)", "O(h)", "Degrades to O(n) if keys inserted in sorted order (skewed)"],
+                  ["Binary Search Tree (Insert / Delete)", "O(1)", "O(log n)", "O(n)", "O(h)", "Follows single search path; 3 deletion cases (leaf, 1-child, successor)"],
+                  ["AVL Tree (Self-Balancing BST)", "O(1)", "O(log n)", "O(log n)", "O(log n)", "Strict height bound |h_L - h_R| ≤ 1; at most 2 rotations per insert"],
+                  ["Red-Black Tree", "O(1)", "O(log n)", "O(log n)", "O(log n)", "Relaxed balancing (height ≤ 2 log(n+1)); faster inserts than AVL"],
+                  ["B-Tree (Multiway, Order t)", "O(1)", "O(log_t n)", "O(log_t n)", "O(t log_t n)", "Minimizes random disk I/O; all leaf nodes reside at same depth"],
+                  ["Height & Depth Computation", "O(n)", "O(n)", "O(n)", "O(h)", "Bottom-up postorder traversal evaluating subtree maximum heights"],
+                  ["Lowest Common Ancestor (LCA)", "O(1)", "O(n)", "O(n)", "O(h)", "O(log n) in BST via split check; O(n) in arbitrary binary trees"],
+                  ["Reconstruct from Pre + Inorder", "O(n)", "O(n)", "O(n)", "O(n)", "O(1) inorder partition boundary lookup with hash map"],
+                ].map(([structOp, best, avg, worst, space, note], idx) => (
+                  <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
+                    <td className="py-2.5 px-3 font-semibold text-slate-900">{structOp}</td>
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-emerald-700">{best}</td>
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-blue-700">{avg}</td>
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-rose-700">{worst}</td>
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-purple-700">{space}</td>
+                    <td className="py-2.5 px-3 text-slate-600 text-xs">{note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        {/* ── 12. TREE FORMULA SHEET ── */}
+        <Section id="formulas">
+          <SectionTitle marker="EXAM REFERENCE & QUICK LOOKUP">Tree Formulas &amp; Quick Reference</SectionTitle>
+          <p className="text-slate-700 text-sm mb-6 leading-relaxed font-medium">
+            A comprehensive, rigorous compilation of all theoretical equations, height bounds, array index formulas,
+            and complexity invariants across general trees, binary trees, heaps, and self-balancing structures.
+          </p>
+          <TreeFormulaSheet />
+        </Section>
+
+        {/* ── 13. MCQ QUIZ ── */}
+        <Section id="quiz">
+          <SectionTitle marker="KNOWLEDGE CHECK">Tree MCQ Quiz</SectionTitle>
+          <p className="text-slate-700 text-sm mb-6 leading-relaxed font-medium">
+            Test your comprehension — {questions.length} questions covering tree terminology, traversals,
+            height calculations, BST properties, AVL rotations, and B-Tree invariants.
+          </p>
+          <Quiz />
+        </Section>
+
+        {/* ── 12. INTERVIEW QUESTIONS ── */}
+        <Section id="interview">
+          <SectionTitle marker="INTERVIEW PREPARATION">Important Interview Questions</SectionTitle>
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+            {INTERVIEW_DATA.map(([num, title, slug]) => {
+              const content = (
+                <div className="flex items-center justify-between gap-3 w-full">
+                  <div className="flex items-center gap-3">
+                    <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                      {String(num).padStart(2, "0")}.
+                    </span>
+                    <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                      {title}
+                    </span>
+                  </div>
+                  {slug && (
+                    <span className="text-slate-500 text-xs font-mono group-hover:text-blue-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 font-bold">
+                      ↗
+                    </span>
+                  )}
+                </div>
+              );
+
+              return slug ? (
+                <a
+                  key={num}
+                  href={`https://leetcode.com/problems/${slug}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block"
+                >
+                  {content}
+                </a>
+              ) : (
+                <div
+                  key={num}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs"
+                >
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* ── 13. RECOMMENDED LEETCODE PROBLEMS ── */}
+        <Section id="leetcode">
+          <SectionTitle marker="PRACTICE TARGETS">Recommended LeetCode Problems</SectionTitle>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {LEETCODE_DATA.map(({ num, title, diff, tag, slug }) => (
+              <a
+                key={num}
+                href={`https://leetcode.com/problems/${slug}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-xl border border-slate-200 bg-white px-3 sm:px-4 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap sm:flex-nowrap hover:border-blue-400 hover:bg-blue-50/20 hover:shadow-xs transition-all duration-150"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-slate-600 font-mono text-xs w-9 shrink-0 font-semibold">
+                    #{num}
+                  </span>
+                  <span className="text-slate-900 text-xs sm:text-sm font-semibold truncate group-hover:text-blue-700 transition-colors">
+                    {title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+                  <span className="text-[11px] bg-slate-100 border border-slate-300 text-slate-700 px-2 py-0.5 rounded font-mono font-semibold">
+                    {tag}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
+                      diff === "Easy"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : diff === "Medium"
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    }`}
+                  >
+                    {diff}
+                  </span>
+                  <span className="text-slate-500 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-700 font-bold">
+                    ↗
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 14. QUICK REVISION NOTES ── */}
+        <section className="w-full rounded-2xl border border-blue-300 bg-blue-50/60 p-6 sm:p-8 lg:p-10 mb-8 sm:mb-12 shadow-xs">
+          <SectionMarker>FINAL CHEATSHEET</SectionMarker>
+          <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mb-6 flex items-center gap-2 font-mono">
+            <span>⚡</span> Quick Revision Notes
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {REVISION_DATA.map((note, i) => (
+              <div key={i} className="flex items-start gap-2.5 text-slate-900 text-xs sm:text-sm font-medium">
+                <span className="text-blue-700 mt-0.5 shrink-0 font-bold">✓</span>
+                <span>{note}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── 15. BOTTOM NAVIGATION ── */}
+        <footer className="w-full pt-8 pb-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20">
+          <Link
+            to="/backtracking"
+            className="group inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors font-mono"
+          >
+            <span>← PREV: BACKTRACKING</span>
+          </Link>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <Link
+              to="/quiz"
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98] font-mono"
+            >
+              <span>MCQ Simulator ↗</span>
+            </Link>
+
+            <Link
+              to="/bst"
+              onClick={() => navigate("/bst")}
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-xs active:scale-[0.98] font-mono relative z-30"
+            >
+              <span>NEXT: BST DEEP DIVE →</span>
+            </Link>
+          </div>
+        </footer>
+      </main>
+    </div>
+  );
 }

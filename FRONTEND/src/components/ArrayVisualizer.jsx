@@ -1,177 +1,148 @@
 import { useState } from "react";
 
+const OP_COMPLEXITY = [
+  ["Insertion", "O(n)", "Shifting elements"],
+  ["Deletion", "O(n)", "Shifting elements"],
+  ["Access", "O(1)", "Direct indexing"],
+  ["Search", "O(n)", "Linear scan"],
+];
+
 function ArrayVisualizer() {
-    const [array, setArray] = useState([10, 20, 30, 40, 50]);
-    const [value, setValue] = useState("");
-    const [index, setIndex] = useState("");
+  const [array, setArray] = useState([10, 20, 30, 40, 50]);
+  const [value, setValue] = useState("");
+  const [index, setIndex] = useState("");
 
-    const insertElement = () => {
-        if (value === "" || index === "") {
-            alert("Enter Value and Index");
-            return;
-        }
+  const insertElement = () => {
+    if (value === "" || index === "") {
+      alert("Enter Value and Index");
+      return;
+    }
+    const idx = Number(index);
+    if (idx < 0 || idx > array.length) {
+      alert("Invalid Index");
+      return;
+    }
+    const newArray = [...array];
+    newArray.splice(idx, 0, Number(value));
+    setArray(newArray);
+    setValue("");
+    setIndex("");
+  };
 
-        const idx = Number(index);
+  const deleteElement = () => {
+    if (index === "") {
+      alert("Enter Index");
+      return;
+    }
+    const idx = Number(index);
+    if (idx < 0 || idx >= array.length) {
+      alert("Invalid Index");
+      return;
+    }
+    const newArray = [...array];
+    newArray.splice(idx, 1);
+    setArray(newArray);
+    setIndex("");
+  };
 
-        if (idx < 0 || idx > array.length) {
-            alert("Invalid Index");
-            return;
-        }
+  const resetArray = () => {
+    setArray([10, 20, 30, 40, 50]);
+    setValue("");
+    setIndex("");
+  };
 
-        const newArray = [...array];
-        newArray.splice(idx, 0, Number(value));
-
-        setArray(newArray);
-        setValue("");
-        setIndex("");
-    };
-
-    const deleteElement = () => {
-        if (index === "") {
-            alert("Enter Index");
-            return;
-        }
-
-        const idx = Number(index);
-
-        if (idx < 0 || idx >= array.length) {
-            alert("Invalid Index");
-            return;
-        }
-
-        const newArray = [...array];
-        newArray.splice(idx, 1);
-
-        setArray(newArray);
-        setIndex("");
-    };
-
-    const resetArray = () => {
-        setArray([10, 20, 30, 40, 50]);
-        setValue("");
-        setIndex("");
-    };
-
-    return (
-        <div className="bg-slate-900 p-3 sm:p-5 lg:p-6 rounded-xl sm:rounded-2xl mt-4 sm:mt-6 lg:mt-8 mb-2 sm:mb-3">
-
-            {/* Heading */}
-            <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-400 mb-3 sm:mb-5">
-                Interactive Array Visualizer
-            </h2>
-
-            {/* Controls */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
-
-                <input
-                    type="number"
-                    placeholder="Value"
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    className="w-full sm:w-28 lg:w-32 bg-slate-800 border border-cyan-500 text-white placeholder-slate-400 px-2.5 sm:px-3 py-2 text-xs sm:text-sm rounded-lg outline-none focus:ring-2 focus:ring-cyan-400"
-                />
-
-                <input
-                    type="number"
-                    placeholder="Index"
-                    value={index}
-                    onChange={(e) => setIndex(e.target.value)}
-                    className="w-full sm:w-28 lg:w-32 bg-slate-800 border border-cyan-500 text-white placeholder-slate-400 px-2.5 sm:px-3 py-2 text-xs sm:text-sm rounded-lg outline-none focus:ring-2 focus:ring-cyan-400"
-                />
-
-                <button
-                    onClick={insertElement}
-                    className="bg-green-500 hover:bg-green-400 text-black px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition"
-                >
-                    Insert
-                </button>
-
-                <button
-                    onClick={deleteElement}
-                    className="bg-red-500 hover:bg-red-400 text-white px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition"
-                >
-                    Delete
-                </button>
-
-                <button
-                    onClick={resetArray}
-                    className="col-span-2 sm:col-span-1 bg-cyan-500 hover:bg-cyan-400 text-black px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition"
-                >
-                    Reset
-                </button>
-
-            </div>
-
-            {/* Visualization */}
-            <div className="flex justify-center gap-1.5 sm:gap-3 lg:gap-4 flex-wrap">
-
-                {array.map((item, idx) => (
-                    <div
-                        key={idx}
-                        className="flex flex-col items-center"
-                    >
-                        <div
-                            className="
-                                w-9 h-9
-                                min-[400px]:w-10 min-[400px]:h-10
-                                sm:w-14 sm:h-14
-                                lg:w-16 lg:h-16
-                                bg-cyan-500
-                                text-black
-                                rounded-md sm:rounded-xl
-                                flex items-center justify-center
-                                text-[11px]
-                                min-[400px]:text-xs
-                                sm:text-base
-                                lg:text-lg
-                                font-bold
-                                shadow-md
-                                hover:scale-105
-                                transition duration-300
-                            "
-                        >
-                            {item}
-                        </div>
-
-                        <div className="mt-1 text-[8px] min-[400px]:text-[9px] sm:text-[10px] lg:text-xs text-cyan-300 font-semibold">
-                            Index {idx}
-                        </div>
-                    </div>
-                ))}
-
-            </div>
-
-            {/* Current Array */}
-            <div className="mt-4 sm:mt-7 text-center">
-
-                <h3 className="text-sm sm:text-base lg:text-lg font-bold text-cyan-400 mb-2">
-                    Current Array
-                </h3>
-
-                <div className="bg-slate-800 inline-block max-w-full overflow-x-auto px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm text-white font-mono">
-                    [{array.join(", ")}]
-                </div>
-
-            </div>
-
-            {/* Complexity */}
-            <div className="mt-4 sm:mt-7 bg-slate-800 p-3 sm:p-4 rounded-xl">
-
-                <h3 className="text-sm sm:text-base lg:text-lg font-bold text-cyan-400 mb-2 sm:mb-3">
-                    Operation Complexity
-                </h3>
-
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px] sm:text-xs lg:text-sm text-slate-300">
-                    <li>Insertion → O(n)</li>
-                    <li>Deletion → O(n)</li>
-                    <li>Access → O(1)</li>
-                    <li>Search → O(n)</li>
-                </ul>
-
-            </div>
-
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs my-4">
+      <div className="mb-5 border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-1.5 font-mono font-bold">
+          <span className="h-px w-8 bg-slate-400" />
+          INTERACTIVE SIMULATOR
         </div>
-    );
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+          Interactive Array Visualizer
+        </h3>
+      </div>
+
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 mb-6">
+        <input
+          type="number"
+          placeholder="Value"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-full sm:w-28 lg:w-32 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-500 px-3 py-2 text-xs sm:text-sm font-mono outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
+        />
+        <input
+          type="number"
+          placeholder="Index"
+          value={index}
+          onChange={(e) => setIndex(e.target.value)}
+          className="w-full sm:w-28 lg:w-32 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-500 px-3 py-2 text-xs sm:text-sm font-mono outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
+        />
+        <button
+          type="button"
+          onClick={insertElement}
+          className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center rounded-lg bg-slate-900 hover:bg-black px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-all duration-150 active:scale-[0.98] font-mono shadow-xs"
+        >
+          + Insert
+        </button>
+        <button
+          type="button"
+          onClick={deleteElement}
+          className="cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] font-mono"
+        >
+          − Delete
+        </button>
+        <button
+          type="button"
+          onClick={resetArray}
+          className="col-span-2 sm:col-span-1 cursor-pointer inline-flex h-9 sm:h-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-[0.98] font-mono"
+        >
+          ↻ Reset
+        </button>
+      </div>
+
+      <div className="w-full overflow-x-auto py-3">
+        <div className="flex justify-start sm:justify-center items-center gap-2 sm:gap-3 lg:gap-4 min-w-max mx-auto px-2">
+          {array.map((item, idx) => (
+            <div key={idx} className="flex flex-col items-center">
+              <div className="w-11 h-11 min-[400px]:w-12 min-[400px]:h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-xl border border-blue-200 bg-blue-50/80 text-blue-700 font-bold font-mono flex items-center justify-center text-xs sm:text-base lg:text-lg shadow-2xs hover:scale-105 hover:bg-blue-100 transition-all duration-150">
+                {item}
+              </div>
+              <span className="mt-1.5 text-xs text-slate-700 font-mono font-semibold">
+                idx {idx}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-6 text-center">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 font-mono">
+          Current Array State
+        </h4>
+        <div className="inline-block max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs sm:text-sm text-emerald-800 font-mono shadow-2xs font-bold">
+          [{array.join(", ")}]
+        </div>
+      </div>
+
+      <div className="mt-6 pt-5 border-t border-slate-100">
+        <h4 className="text-xs sm:text-sm font-bold text-slate-900 mb-3 font-mono uppercase tracking-wider">
+          Operation Complexity
+        </h4>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          {OP_COMPLEXITY.map(([op, tc, desc]) => (
+            <div key={op} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-left">
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <span className="text-slate-900 text-xs font-bold">{op}</span>
+                <span className="text-blue-700 font-mono text-xs font-bold">{tc}</span>
+              </div>
+              <span className="text-slate-700 text-xs font-medium">{desc}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default ArrayVisualizer;

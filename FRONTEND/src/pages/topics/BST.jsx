@@ -1,1896 +1,3094 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 
-/* ══════════════════════════════════════════════════════════
-   PRIMITIVES
-══════════════════════════════════════════════════════════ */
-function SectionTitle({ children }) {
-    return <h2 className="text-2xl sm:text-3xl lg:text-3xl xl:text-4xl font-bold text-emerald-400 mb-3 sm:mb-5 leading-tight">{children}</h2>;
-}
-function Card({ children, className = "" }) {
-    return <div className={`bg-slate-800 p-3 sm:p-5 lg:p-4 rounded-xl sm:rounded-2xl mb-4 sm:mb-6 min-w-0 ${className}`}>{children}</div>;
-}
-function CardTitle({ children }) {
-    return <h3 className="text-lg sm:text-xl lg:text-2xl font-bold text-emerald-300 mb-3 sm:mb-4 leading-tight">{children}</h3>;
-}
-function NoteBox({ children }) {
-    return <div className="bg-yellow-500/10 border border-yellow-500 p-3 sm:p-5 rounded-xl sm:rounded-2xl mb-4 sm:mb-6">{children}</div>;
-}
-function TipBox({ children }) {
-    return <div className="bg-emerald-500/10 border border-emerald-500 p-3 sm:p-5 lg:p-4 rounded-xl sm:rounded-2xl">{children}</div>;
-}
-function Section({ children, id }) {
-    return <div id={id} className="bg-slate-900 p-3 sm:p-5 lg:p-5 xl:p-6 rounded-xl sm:rounded-2xl lg:rounded-3xl mb-5 sm:mb-8 lg:mb-6 scroll-mt-6 min-w-0 overflow-hidden">{children}</div>;
-}
-function BulletList({ items }) {
+/* ─────────────────────────────────────────
+   1. SYNTAX HIGHLIGHTING & EDITORIAL CODE
+───────────────────────────────────────── */
+const KW_LIST =
+  "int|void|char|bool|string|vector|queue|stack|unordered_map|set|struct|class|public|private|for|while|if|else|return|using|namespace|NULL|nullptr|true|false|malloc|free|sizeof|printf|scanf|cout|cin|endl|define|include";
+const KW = new RegExp(`^(?:${KW_LIST})$`);
+const TOKEN_SPLIT = new RegExp(
+  `(#include\\s*<[^>]+>|"[^"]*"|'[^']*'|\\b(?:${KW_LIST}|\\d+)\\b)`,
+  "g"
+);
+
+function highlightTokens(text) {
+  if (!text) return null;
+  return text.split(TOKEN_SPLIT).map((p, i) => {
+    if (!p) return null;
+    const c = p[0];
+    const cls =
+      c === "#"
+        ? "text-blue-700 font-semibold"
+        : c === '"' || c === "'"
+        ? "text-emerald-700 font-semibold"
+        : /\d/.test(c)
+        ? "text-amber-800 font-semibold"
+        : KW.test(p)
+        ? "text-blue-700 font-semibold"
+        : "text-slate-900";
     return (
-        <ul className="list-disc pl-5 sm:pl-8 text-slate-300 space-y-1 sm:space-y-2 lg:space-y-1 text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm">
-            {items.map((item, i) => <li key={i}>{item}</li>)}
-        </ul>
+      <span key={i} className={cls}>
+        {p}
+      </span>
     );
+  });
 }
 
-/* ══════════════════════════════════════════════════════════
-   BST CORE LOGIC
-   Node: { val, left, right, id }
-   All operations return new tree (immutable style)
-══════════════════════════════════════════════════════════ */
+function highlightLine(line) {
+  if (!line) return "\u00A0";
+  const c = line.indexOf("//");
+  if (c !== -1) {
+    return (
+      <>
+        {highlightTokens(line.slice(0, c))}
+        <span className="text-slate-500 italic font-medium">{line.slice(c)}</span>
+      </>
+    );
+  }
+  return highlightTokens(line);
+}
+
+function EditorialCode({ title, language = "C++", code }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+
+  const lines = code.trim().split("\n");
+
+  return (
+    <div className="w-full pt-4 pb-2 border-t border-slate-200 first:border-t-0 first:pt-0 my-4">
+      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+            {language}
+          </span>
+          <span className="text-slate-400 text-xs">/</span>
+          <h4 className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 tracking-tight font-mono">
+            {title}
+          </h4>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+        >
+          <span>{copied ? "✓ Copied" : "Copy"}</span>
+          <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">
+            ↗
+          </span>
+        </button>
+      </div>
+
+      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-hidden">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex items-start hover:bg-slate-100/70 py-[1px] -mx-2 px-2 rounded transition-colors"
+          >
+            <span className="text-slate-400 text-xs font-mono select-none w-7 sm:w-8 shrink-0 text-right pr-3 sm:pr-4 pt-0.5 font-medium">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <span className="text-slate-900 whitespace-pre-wrap break-words flex-1 font-mono">
+              {highlightLine(line)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   2. EDITORIAL PRIMITIVES & HELPERS
+───────────────────────────────────────── */
+function SectionMarker({ children }) {
+  return (
+    <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-2.5 font-mono font-bold">
+      <span className="h-px w-8 bg-slate-400" />
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section
+      id={id}
+      className={`w-full py-8 sm:py-10 border-b border-slate-200 scroll-mt-20 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function SectionTitle({ marker, children }) {
+  return (
+    <div className="mb-4 sm:mb-6">
+      {marker && <SectionMarker>{marker}</SectionMarker>}
+      <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+function TipBox({ children }) {
+  return (
+    <div className="border-l-2 border-blue-600 bg-blue-50/60 p-4 sm:p-5 rounded-r-xl my-4 text-slate-800">
+      {children}
+    </div>
+  );
+}
+
+function Badge({ color = "blue", children }) {
+  const map = {
+    blue: "bg-blue-50 text-blue-700 border-blue-200",
+    green: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    red: "bg-rose-50 text-rose-800 border-rose-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    purple: "bg-purple-50 text-purple-800 border-purple-200",
+    cyan: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  };
+  return (
+    <span
+      className={`inline-flex items-center font-mono font-bold px-2 py-0.5 rounded text-[11px] border ${
+        map[color] || map.blue
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function FormulaVariables({ vars }) {
+  return (
+    <div className="rounded-lg bg-slate-50 border-l-2 border-slate-400 px-3.5 py-2.5 mb-4 text-xs font-mono text-slate-700">
+      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+        Variables in this section:
+      </span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {vars.map(([sym, desc]) => (
+          <span key={sym} className="inline-flex items-center gap-1">
+            <strong className="text-slate-900">{sym}</strong> = <span>{desc}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   3. BST CORE ALGORITHMS & LAYOUT ENGINE
+───────────────────────────────────────── */
 let nodeIdCounter = 0;
-function makeNode(val) { return { val, left: null, right: null, id: nodeIdCounter++ }; }
+function makeNode(val) {
+  return { val, left: null, right: null, id: nodeIdCounter++ };
+}
 
 function bstInsert(root, val) {
-    if (!root) return makeNode(val);
-    if (val < root.val) return { ...root, left: bstInsert(root.left, val) };
-    if (val > root.val) return { ...root, right: bstInsert(root.right, val) };
-    return root; // duplicate — ignore
+  if (!root) return makeNode(val);
+  if (val < root.val) return { ...root, left: bstInsert(root.left, val) };
+  if (val > root.val) return { ...root, right: bstInsert(root.right, val) };
+  return root; // ignore duplicates
 }
 
 function bstSearch(root, val) {
-    if (!root) return null;
-    if (val === root.val) return root;
-    if (val < root.val) return bstSearch(root.left, val);
-    return bstSearch(root.right, val);
+  if (!root) return null;
+  if (val === root.val) return root;
+  if (val < root.val) return bstSearch(root.left, val);
+  return bstSearch(root.right, val);
 }
 
 function bstMin(root) {
-    if (!root) return null;
-    while (root.left) root = root.left;
-    return root;
+  if (!root) return null;
+  let cur = root;
+  while (cur.left) cur = cur.left;
+  return cur;
+}
+
+function bstMax(root) {
+  if (!root) return null;
+  let cur = root;
+  while (cur.right) cur = cur.right;
+  return cur;
 }
 
 function bstDelete(root, val) {
-    if (!root) return null;
-    if (val < root.val) return { ...root, left: bstDelete(root.left, val) };
-    if (val > root.val) return { ...root, right: bstDelete(root.right, val) };
-    // Found the node to delete
-    if (!root.left) return root.right;        // Case 1/2: no left child
-    if (!root.right) return root.left;        // Case 2: no right child
-    // Case 3: two children — replace with in-order successor
-    const successor = bstMin(root.right);
-    return { ...root, val: successor.val, id: root.id, right: bstDelete(root.right, successor.val) };
+  if (!root) return null;
+  if (val < root.val) return { ...root, left: bstDelete(root.left, val) };
+  if (val > root.val) return { ...root, right: bstDelete(root.right, val) };
+
+  // Found node to delete
+  if (!root.left) return root.right; // Case 1 or 2
+  if (!root.right) return root.left; // Case 2
+
+  // Case 3: Two children -> Inorder Successor
+  const succ = bstMin(root.right);
+  return {
+    ...root,
+    val: succ.val,
+    id: root.id,
+    right: bstDelete(root.right, succ.val),
+  };
 }
 
-// Returns array of node values in given traversal order
-function inorder(root, result = []) {
-    if (!root) return result;
-    inorder(root.left, result);
-    result.push(root.val);
-    inorder(root.right, result);
-    return result;
+function inorder(root, res = []) {
+  if (!root) return res;
+  inorder(root.left, res);
+  res.push(root.val);
+  inorder(root.right, res);
+  return res;
 }
-function preorder(root, result = []) {
-    if (!root) return result;
-    result.push(root.val);
-    preorder(root.left, result);
-    preorder(root.right, result);
-    return result;
+
+function preorder(root, res = []) {
+  if (!root) return res;
+  res.push(root.val);
+  preorder(root.left, res);
+  preorder(root.right, res);
+  return res;
 }
-function postorder(root, result = []) {
-    if (!root) return result;
-    postorder(root.left, result);
-    postorder(root.right, result);
-    result.push(root.val);
-    return result;
+
+function postorder(root, res = []) {
+  if (!root) return res;
+  postorder(root.left, res);
+  postorder(root.right, res);
+  res.push(root.val);
+  return res;
 }
+
 function levelorder(root) {
-    if (!root) return [];
-    const result = [], queue = [root];
-    while (queue.length) {
-        const node = queue.shift();
-        result.push(node.val);
-        if (node.left)  queue.push(node.left);
-        if (node.right) queue.push(node.right);
-    }
-    return result;
+  if (!root) return [];
+  const res = [];
+  const q = [root];
+  while (q.length) {
+    const node = q.shift();
+    res.push(node.val);
+    if (node.left) q.push(node.left);
+    if (node.right) q.push(node.right);
+  }
+  return res;
 }
 
-// Get insertion path (array of node values visited)
-function insertionPath(root, val) {
-    const path = [];
-    let cur = root;
-    while (cur) {
-        path.push(cur.val);
-        if (val === cur.val) break;
-        cur = val < cur.val ? cur.left : cur.right;
-    }
-    if (!root || !bstSearch(root, val)) path.push(val); // will be inserted at end
-    return path;
-}
-
-// Get search path
 function searchPath(root, val) {
-    const path = [];
-    let cur = root;
-    while (cur) {
-        path.push(cur.val);
-        if (val === cur.val) return { path, found: true };
-        cur = val < cur.val ? cur.left : cur.right;
-    }
-    return { path, found: false };
+  const path = [];
+  let cur = root;
+  while (cur) {
+    path.push(cur.val);
+    if (val === cur.val) return { path, found: true };
+    cur = val < cur.val ? cur.left : cur.right;
+  }
+  return { path, found: false };
 }
 
-// Get deletion path + case info
 function deletionInfo(root, val) {
-    const path = [];
-    let cur = root;
-    while (cur) {
-        path.push(cur.val);
-        if (val === cur.val) break;
-        cur = val < cur.val ? cur.left : cur.right;
-    }
-    if (!cur) return { path, found: false, case: null };
-    if (!cur.left && !cur.right) return { path, found: true, case: 1, desc: "Leaf node — simply remove it." };
-    if (!cur.left || !cur.right) return { path, found: true, case: 2, desc: "One child — replace node with its child.", child: cur.left ? cur.left.val : cur.right.val };
-    const succ = bstMin(cur.right);
-    return { path, found: true, case: 3, desc: `Two children — replace ${val} with in-order successor ${succ.val}, then delete ${succ.val} from right subtree.`, successor: succ.val };
+  const path = [];
+  let cur = root;
+  while (cur) {
+    path.push(cur.val);
+    if (val === cur.val) break;
+    cur = val < cur.val ? cur.left : cur.right;
+  }
+  if (!cur) return { path, found: false, case: null };
+  if (!cur.left && !cur.right) {
+    return { path, found: true, case: 1, desc: "Leaf node — simply remove it." };
+  }
+  if (!cur.left || !cur.right) {
+    const ch = cur.left ? cur.left.val : cur.right.val;
+    return {
+      path,
+      found: true,
+      case: 2,
+      desc: `One child (${ch}) — replace node with its only child.`,
+      child: ch,
+    };
+  }
+  const succ = bstMin(cur.right);
+  return {
+    path,
+    found: true,
+    case: 3,
+    desc: `Two children — replace ${val} with inorder successor ${succ.val} (min in right subtree), then delete ${succ.val} from right subtree.`,
+    successor: succ.val,
+  };
 }
 
-/* ══════════════════════════════════════════════════════════
-   BST TREE LAYOUT — compute x,y for each node
-   Returns flat map: nodeVal→{x,y,node}
-   Uses recursive horizontal spacing
-══════════════════════════════════════════════════════════ */
+// Compute tree layout using inorder position for x, depth for y
 function computeLayout(root) {
-    const positions = {};
-    let counter = 0;
+  const positions = {};
+  let counter = 0;
 
-    // Assign in-order index to each node → x position
-    function assignIndex(node) {
-        if (!node) return;
-        assignIndex(node.left);
-        positions[node.id] = { x: counter * 70, y: 0, val: node.val, node };
-        counter++;
-        assignIndex(node.right);
-    }
+  function assignIndex(node) {
+    if (!node) return;
+    assignIndex(node.left);
+    positions[node.id] = { x: counter * 64, y: 0, val: node.val, node };
+    counter++;
+    assignIndex(node.right);
+  }
 
-    // Assign depth → y position
-    function assignDepth(node, depth) {
-        if (!node) return;
-        positions[node.id].y = depth * 80;
-        assignDepth(node.left, depth + 1);
-        assignDepth(node.right, depth + 1);
-    }
+  function assignDepth(node, depth) {
+    if (!node) return;
+    positions[node.id].y = depth * 70;
+    assignDepth(node.left, depth + 1);
+    assignDepth(node.right, depth + 1);
+  }
 
-    if (!root) return { positions, width: 0, height: 0 };
-    assignIndex(root);
-    assignDepth(root, 0);
+  if (!root) return { positions, width: 0, height: 0 };
+  assignIndex(root);
+  assignDepth(root, 0);
 
-    // Center the layout
-    const xs = Object.values(positions).map(p => p.x);
-    const minX = Math.min(...xs);
-    Object.values(positions).forEach(p => { p.x = p.x - minX + 40; });
+  const xs = Object.values(positions).map((p) => p.x);
+  const minX = Math.min(...xs);
+  Object.values(positions).forEach((p) => {
+    p.x = p.x - minX + 36;
+  });
 
-    const width = Math.max(...Object.values(positions).map(p => p.x)) + 80;
-    const height = Math.max(...Object.values(positions).map(p => p.y)) + 80;
-    return { positions, width, height };
+  const width = Math.max(...Object.values(positions).map((p) => p.x)) + 72;
+  const height = Math.max(...Object.values(positions).map((p) => p.y)) + 72;
+  return { positions, width, height };
 }
 
-/* ══════════════════════════════════════════════════════════
-   BST SVG RENDERER
-   Props: root, highlighted (map of nodeVal→color class name)
-   Colors: 'yellow'=current, 'green'=found/inserted, 'red'=delete, 'blue'=path
-══════════════════════════════════════════════════════════ */
+/* Node styling for editorial light theme */
 const NODE_COLORS = {
-    default:  { fill: "#1e293b", stroke: "#10b981", text: "#d1fae5" },
-    yellow:   { fill: "#78350f", stroke: "#fbbf24", text: "#fef3c7" },
-    green:    { fill: "#064e3b", stroke: "#10b981", text: "#6ee7b7" },
-    red:      { fill: "#7f1d1d", stroke: "#ef4444", text: "#fecaca" },
-    blue:     { fill: "#1e3a5f", stroke: "#60a5fa", text: "#bfdbfe" },
-    purple:   { fill: "#3b0764", stroke: "#a855f7", text: "#e9d5ff" },
-    orange:   { fill: "#7c2d12", stroke: "#f97316", text: "#fed7aa" },
+  default: { fill: "#FFFFFF", stroke: "#2563eb", text: "#0f172a" },
+  yellow: { fill: "#FEF3C7", stroke: "#D97706", text: "#78350F" }, // current
+  green: { fill: "#D1FAE5", stroke: "#059669", text: "#064E3B" }, // found / inserted
+  red: { fill: "#FEE2E2", stroke: "#DC2626", text: "#7F1D1D" }, // target / delete
+  blue: { fill: "#DBEAFE", stroke: "#2563EB", text: "#1E3A8A" }, // path
+  purple: { fill: "#F3E8FF", stroke: "#9333EA", text: "#581C87" }, // successor
+  orange: { fill: "#FFEDD5", stroke: "#EA580C", text: "#7C2D12" }, // predecessor / split
 };
 
-function BSTTree({ root, highlighted = {}, showValues = true, minWidth = 400, compactLaptop = false }) {
-    if (!root) {
-        return (
-            <div className="flex items-center justify-center h-24 sm:h-32 bg-slate-950 rounded-lg sm:rounded-xl border border-slate-700 text-slate-500 text-[9px] sm:text-sm px-2 text-center">
-                Empty tree — insert nodes to visualize
-            </div>
-        );
-    }
-
-    const { positions, width, height } = computeLayout(root);
-    const svgWidth = Math.max(320, Math.max(width, minWidth));
-
-    // Draw edges
-    function drawEdges(node) {
-        if (!node) return null;
-        const edges = [];
-        const p = positions[node.id];
-        if (node.left) {
-            const c = positions[node.left.id];
-            edges.push(<line key={`e-${node.id}-l`} x1={p.x} y1={p.y + 22} x2={c.x} y2={c.y} stroke="#334155" strokeWidth="2" />);
-        }
-        if (node.right) {
-            const c = positions[node.right.id];
-            edges.push(<line key={`e-${node.id}-r`} x1={p.x} y1={p.y + 22} x2={c.x} y2={c.y} stroke="#334155" strokeWidth="2" />);
-        }
-        return [...edges, ...drawEdges(node.left) || [], ...drawEdges(node.right) || []];
-    }
-
-    // Draw nodes
-    function drawNodes(node) {
-        if (!node) return null;
-        const p = positions[node.id];
-        const colorKey = highlighted[node.val] || 'default';
-        const color = NODE_COLORS[colorKey] || NODE_COLORS.default;
-        return [
-            <g key={`n-${node.id}`}>
-                <circle cx={p.x} cy={p.y} r={22} fill={color.fill} stroke={color.stroke} strokeWidth="2.5" />
-                <text x={p.x} y={p.y + 5} textAnchor="middle" fill={color.text} fontSize="14" fontWeight="bold" fontFamily="monospace">
-                    {node.val}
-                </text>
-            </g>,
-            ...drawNodes(node.left) || [],
-            ...drawNodes(node.right) || [],
-        ];
-    }
-
+function BSTTree({ root, highlighted = {}, minWidth = 360, compact = false }) {
+  if (!root) {
     return (
-        <div className={`w-full max-w-full overflow-hidden flex justify-center ${
-            compactLaptop
-                ? "lg:max-h-[210px] xl:max-h-[240px]"
-                : "lg:max-h-[300px] xl:max-h-[340px]"
-        }`}>
-            <svg
-                viewBox={`0 0 ${svgWidth} ${height + 20}`}
-                className={`w-full max-w-full h-auto ${
-                    compactLaptop
-                        ? "lg:max-h-[190px] xl:max-h-[220px]"
-                        : "lg:max-h-[260px] xl:max-h-[300px]"
-                }`}
-                preserveAspectRatio="xMidYMid meet"
-            >
-                <g transform="translate(0, 30)">
-                    {drawEdges(root)}
-                    {drawNodes(root)}
-                </g>
-            </svg>
+      <div className="flex items-center justify-center h-28 bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs font-mono">
+        Tree is currently empty — insert values to visualize.
+      </div>
+    );
+  }
+
+  const { positions, width, height } = computeLayout(root);
+  const svgWidth = Math.max(minWidth, width);
+
+  function drawEdges(node) {
+    if (!node) return null;
+    const edges = [];
+    const p = positions[node.id];
+    if (node.left) {
+      const c = positions[node.left.id];
+      edges.push(
+        <line
+          key={`e-${node.id}-l`}
+          x1={p.x}
+          y1={p.y + 20}
+          x2={c.x}
+          y2={c.y}
+          stroke="#94a3b8"
+          strokeWidth="2"
+        />
+      );
+    }
+    if (node.right) {
+      const c = positions[node.right.id];
+      edges.push(
+        <line
+          key={`e-${node.id}-r`}
+          x1={p.x}
+          y1={p.y + 20}
+          x2={c.x}
+          y2={c.y}
+          stroke="#94a3b8"
+          strokeWidth="2"
+        />
+      );
+    }
+    return [
+      ...edges,
+      ...(drawEdges(node.left) || []),
+      ...(drawEdges(node.right) || []),
+    ];
+  }
+
+  function drawNodes(node) {
+    if (!node) return null;
+    const p = positions[node.id];
+    const colorKey = highlighted[node.val] || "default";
+    const color = NODE_COLORS[colorKey] || NODE_COLORS.default;
+    return [
+      <g key={`n-${node.id}`}>
+        <circle
+          cx={p.x}
+          cy={p.y}
+          r={20}
+          fill={color.fill}
+          stroke={color.stroke}
+          strokeWidth="2.5"
+          className="transition-colors duration-200"
+        />
+        <text
+          x={p.x}
+          y={p.y + 5}
+          textAnchor="middle"
+          fill={color.text}
+          fontSize="13"
+          fontWeight="bold"
+          fontFamily="monospace"
+        >
+          {node.val}
+        </text>
+      </g>,
+      ...(drawNodes(node.left) || []),
+      ...(drawNodes(node.right) || []),
+    ];
+  }
+
+  return (
+    <div
+      className={`w-full overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 flex justify-center ${
+        compact ? "max-h-[220px]" : "max-h-[340px]"
+      }`}
+    >
+      <svg
+        viewBox={`0 0 ${svgWidth} ${height + 20}`}
+        className="w-full h-auto"
+        style={{ minWidth: `${svgWidth}px` }}
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <g transform="translate(0, 24)">
+          {drawEdges(root)}
+          {drawNodes(root)}
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   4. INTERACTIVE VISUALIZERS
+───────────────────────────────────────── */
+
+/* ── 4A. MAIN BST SANDBOX VISUALIZER ── */
+function BSTSandboxVisualizer() {
+  const PRESET_BALANCED = [50, 30, 70, 20, 40, 60, 80];
+  const PRESET_SKEWED = [10, 20, 30, 40, 50];
+
+  const buildTree = (vals) => {
+    nodeIdCounter = 10;
+    let t = null;
+    for (const v of vals) t = bstInsert(t, v);
+    return t;
+  };
+
+  const [tree, setTree] = useState(() => buildTree(PRESET_BALANCED));
+  const [inputVal, setInputVal] = useState("");
+  const [deleteVal, setDeleteVal] = useState("");
+  const [log, setLog] = useState(["Initialized standard balanced BST."]);
+  const [highlighted, setHighlighted] = useState({});
+
+  const handleInsert = () => {
+    const v = parseInt(inputVal);
+    if (isNaN(v)) return;
+    if (bstSearch(tree, v)) {
+      setLog((prev) => [`⚠ Key ${v} already exists in BST (no duplicates).`, ...prev.slice(0, 5)]);
+      return;
+    }
+    const nextTree = bstInsert(tree, v);
+    setTree(nextTree);
+    setHighlighted({ [v]: "green" });
+    setLog((prev) => [`➕ Inserted key ${v} into BST.`, ...prev.slice(0, 5)]);
+    setInputVal("");
+    setTimeout(() => setHighlighted({}), 1800);
+  };
+
+  const handleDelete = () => {
+    const v = parseInt(deleteVal);
+    if (isNaN(v)) return;
+    if (!bstSearch(tree, v)) {
+      setLog((prev) => [`❌ Key ${v} not found in BST.`, ...prev.slice(0, 5)]);
+      return;
+    }
+    const nextTree = bstDelete(tree, v);
+    setTree(nextTree);
+    setLog((prev) => [`🗑 Deleted key ${v} from BST.`, ...prev.slice(0, 5)]);
+    setDeleteVal("");
+  };
+
+  const loadPreset = (type) => {
+    if (type === "balanced") {
+      setTree(buildTree(PRESET_BALANCED));
+      setLog(["Loaded balanced BST preset."]);
+    } else if (type === "skewed") {
+      setTree(buildTree(PRESET_SKEWED));
+      setLog(["Loaded right-skewed degenerate BST preset (linked list shape)."]);
+    } else {
+      setTree(null);
+      setLog(["Cleared tree (empty BST)."]);
+    }
+    setHighlighted({});
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+        <div>
+          <span className="text-xs font-mono font-bold text-blue-700 uppercase tracking-wider block">
+            INTERACTIVE PLAYGROUND
+          </span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            BST Live Sandbox &amp; State Explorer
+          </h3>
         </div>
-    );
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => loadPreset("balanced")}
+            className="px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-mono font-semibold"
+          >
+            Balanced Preset
+          </button>
+          <button
+            type="button"
+            onClick={() => loadPreset("skewed")}
+            className="px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-mono font-semibold"
+          >
+            Skewed Preset
+          </button>
+          <button
+            type="button"
+            onClick={() => loadPreset("clear")}
+            className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-mono font-semibold text-rose-700"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3 mb-4">
+        <div className="flex gap-2">
+          <input
+            type="number"
+            value={inputVal}
+            onChange={(e) => setInputVal(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleInsert()}
+            placeholder="Insert key (e.g. 35)"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleInsert}
+            className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+          >
+            Insert
+          </button>
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="number"
+            value={deleteVal}
+            onChange={(e) => setDeleteVal(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleDelete()}
+            placeholder="Delete key (e.g. 50)"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-rose-600 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="cursor-pointer rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+
+      {tree && (
+        <div className="flex flex-wrap gap-3 mb-3 text-xs font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <div>
+            <strong className="text-slate-700">Inorder (Sorted):</strong>{" "}
+            <span className="text-blue-700 font-bold">{inorder(tree).join(", ")}</span>
+          </div>
+          <div>
+            <strong className="text-slate-700">Min:</strong>{" "}
+            <span className="text-emerald-700 font-bold">{bstMin(tree)?.val}</span>
+          </div>
+          <div>
+            <strong className="text-slate-700">Max:</strong>{" "}
+            <span className="text-emerald-700 font-bold">{bstMax(tree)?.val}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 mb-3 text-xs font-mono text-slate-700 min-h-[38px]">
+        {log.map((l, i) => (
+          <p key={i} className={i === 0 ? "text-slate-900 font-semibold" : "text-slate-500"}>
+            {l}
+          </p>
+        ))}
+      </div>
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
 }
 
-/* ══════════════════════════════════════════════════════════
-   INSERTION VISUALIZER
-══════════════════════════════════════════════════════════ */
-function InsertionVisualizer() {
-    const DEFAULT_VALS = [50, 30, 70, 20, 40, 60, 80];
-
-    const buildDefault = () => {
-        nodeIdCounter = 0;
-        let t = null;
-        for (const v of DEFAULT_VALS) t = bstInsert(t, v);
-        return t;
-    };
-
-    const [tree, setTree] = useState(buildDefault);
-    const [inputVal, setInputVal] = useState("");
-    const [steps, setSteps] = useState([]);
-    const [stepIdx, setStepIdx] = useState(-1);
-    const [highlighted, setHighlighted] = useState({});
-    const [log, setLog] = useState([]);
-    const [isAnimating, setIsAnimating] = useState(false);
-    const timerRef = useRef(null);
-
-    const startInsert = () => {
-        clearTimeout(timerRef.current);
-        setIsAnimating(false);
-
-        const val = Number(inputVal);
-        if (!Number.isInteger(val)) {
-            setLog(["⚠ Enter a valid integer."]);
-            return;
-        }
-
-        if (bstSearch(tree, val)) {
-            setSteps([]);
-            setStepIdx(-1);
-            setHighlighted({});
-            setLog([`⚠ ${val} already exists in the BST. Duplicates are not allowed.`]);
-            return;
-        }
-
-        // Build path from the CURRENT committed tree.
-        const visited = [];
-        let cur = tree;
-
-        while (cur) {
-            visited.push(cur.val);
-            cur = val < cur.val ? cur.left : cur.right;
-        }
-
-        // Create the final tree once. Do not mutate/reset the current tree.
-        const finalTree = bstInsert(tree, val);
-        const animationSteps = [];
-
-        visited.forEach((nodeVal, i) => {
-            animationSteps.push({
-                highlight: Object.fromEntries(
-                    visited.slice(0, i + 1).map((v, j) => [
-                        v,
-                        j === i ? "yellow" : "blue"
-                    ])
-                ),
-                log: `Step ${i + 1}: At node ${nodeVal} — go ${
-                    val < nodeVal ? `left (${val} < ${nodeVal})` : `right (${val} > ${nodeVal})`
-                }`,
-                isFinal: false,
-            });
-        });
-
-        const parent = visited.length ? visited[visited.length - 1] : null;
-
-        animationSteps.push({
-            highlight: {
-                ...Object.fromEntries(visited.map(v => [v, "blue"])),
-                [val]: "green",
-            },
-            log: parent === null
-                ? `✅ Inserted ${val} as root`
-                : `✅ Inserted ${val} as ${val < parent ? "left" : "right"} child of ${parent}`,
-            isFinal: true,
-        });
-
-        setSteps(animationSteps);
-        setStepIdx(0);
-        setHighlighted(animationSteps[0].highlight);
-        setLog([animationSteps[0].log]);
-
-        // IMPORTANT:
-        // Show the original tree during comparison steps.
-        // Commit finalTree only on the final insertion step.
-        if (animationSteps[0].isFinal) setTree(finalTree);
-
-        // Store final tree safely on the step array object.
-        animationSteps.finalTree = finalTree;
-
-        setInputVal("");
-    };
-
-    const showStep = (i) => {
-        if (i < 0 || i >= steps.length) return;
-
-        const step = steps[i];
-        setStepIdx(i);
-        setHighlighted(step.highlight);
-        setLog(prev => [...prev, step.log]);
-
-        if (step.isFinal && steps.finalTree) {
-            setTree(steps.finalTree);
-        }
-    };
-
-    const nextStep = () => {
-        if (isAnimating) return;
-        showStep(stepIdx + 1);
-    };
-
-    const autoPlay = () => {
-        if (isAnimating || steps.length === 0) return;
-
-        setIsAnimating(true);
-        let i = stepIdx + 1;
-
-        const run = () => {
-            if (i >= steps.length) {
-                setIsAnimating(false);
-                return;
-            }
-
-            const step = steps[i];
-            setStepIdx(i);
-            setHighlighted(step.highlight);
-            setLog(prev => [...prev, step.log]);
-
-            if (step.isFinal && steps.finalTree) {
-                setTree(steps.finalTree);
-            }
-
-            i += 1;
-            timerRef.current = setTimeout(run, 900);
-        };
-
-        run();
-    };
-
-    const reset = () => {
-        clearTimeout(timerRef.current);
-        setIsAnimating(false);
-        const freshTree = buildDefault();
-        setTree(freshTree);
-        setSteps([]);
-        setStepIdx(-1);
-        setHighlighted({});
-        setLog([]);
-        setInputVal("");
-    };
-
-    useEffect(() => {
-        return () => clearTimeout(timerRef.current);
-    }, []);
-
-    return (
-        <Card>
-            <CardTitle>🌱 Insertion Visualizer</CardTitle>
-
-            <div className="bg-slate-950 border border-emerald-800 rounded-lg sm:rounded-xl p-2 sm:p-3 mb-3 sm:mb-4 text-[8px] min-[380px]:text-[9px] sm:text-xs text-slate-300 leading-4 sm:leading-5">
-                <span className="text-emerald-400 font-bold">How Insertion Works: </span>
-                Start at root → compare value → go left if smaller, right if larger → repeat until NULL → insert new node there.
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 sm:gap-3 mb-3 sm:mb-4 lg:mb-2 items-center">
-                <input
-                    type="number"
-                    value={inputVal}
-                    onChange={e => setInputVal(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && startInsert()}
-                    placeholder="Enter value (1–99)"
-                    className="bg-slate-950 border border-slate-600 text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-mono text-[9px] sm:text-sm w-28 sm:w-44 focus:outline-none focus:border-emerald-500"
-                />
-
-                <button onClick={startInsert} className="bg-emerald-500 hover:bg-emerald-400 text-black px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">
-                    Insert
-                </button>
-
-                <button
-                    onClick={nextStep}
-                    disabled={stepIdx + 1 >= steps.length || isAnimating}
-                    className="bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm"
-                >
-                    Next Step →
-                </button>
-
-                <button
-                    onClick={autoPlay}
-                    disabled={isAnimating || steps.length === 0 || stepIdx + 1 >= steps.length}
-                    className="bg-yellow-600 hover:bg-yellow-500 disabled:bg-slate-700 disabled:text-slate-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm"
-                >
-                    ▶ Auto
-                </button>
-
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">
-                    Reset
-                </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1 sm:gap-2 mb-3 sm:mb-4">
-                <span className="text-slate-400 text-xs self-center">Quick insert:</span>
-                {[10, 25, 45, 55, 65, 90].map(v => (
-                    <button
-                        key={v}
-                        onClick={() => setInputVal(String(v))}
-                        className="bg-slate-700 hover:bg-emerald-700 text-slate-300 hover:text-white px-1.5 sm:px-3 py-1 rounded-md sm:rounded-lg text-[7px] min-[380px]:text-[8px] sm:text-xs font-mono transition-all"
-                    >
-                        {v}
-                    </button>
-                ))}
-            </div>
-
-            <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-4 mb-3 sm:mb-4 text-[7px] min-[380px]:text-[8px] sm:text-xs">
-                {[["yellow","Current Node"],["blue","Path Taken"],["green","Inserted"]].map(([c, l]) => (
-                    <span key={c} className="flex items-center gap-1.5">
-                        <span
-                            className="w-4 h-4 rounded-full inline-block border-2"
-                            style={{ background: NODE_COLORS[c].fill, borderColor: NODE_COLORS[c].stroke }}
-                        />
-                        {l}
-                    </span>
-                ))}
-            </div>
-
-            <div className="bg-slate-950 rounded-xl p-3 mb-4 min-h-14">
-                {log.length === 0
-                    ? <p className="text-slate-500 text-[8px] min-[380px]:text-[9px] sm:text-sm">Enter a value and click Insert to begin step-by-step visualization.</p>
-                    : log.map((l, i) => (
-                        <p key={`${i}-${l}`} className={`text-[8px] min-[380px]:text-[9px] sm:text-sm font-mono ${i === log.length - 1 ? "text-emerald-400" : "text-slate-500"}`}>
-                            {l}
-                        </p>
-                    ))
-                }
-            </div>
-
-            <BSTTree root={tree} highlighted={highlighted} />
-        </Card>
-    );
-}
-
-/* ══════════════════════════════════════════════════════════
-   DELETION VISUALIZER — all 3 cases
-══════════════════════════════════════════════════════════ */
-function DeletionVisualizer() {
-    const buildTree = (vals) => {
-        nodeIdCounter = 100;
-        let t = null;
-        for (const v of vals) t = bstInsert(t, v);
-        return t;
-    };
-
-    const PRESETS = [50, 30, 70, 20, 40, 60, 80, 35, 45];
-    const [tree, setTree] = useState(() => buildTree(PRESETS));
-    const [inputVal, setInputVal] = useState("");
-    const [highlighted, setHighlighted] = useState({});
-    const [log, setLog] = useState([]);
-    const [caseInfo, setCaseInfo] = useState(null);
-    const [phase, setPhase] = useState("idle"); // idle | found | deleted
-    const [pendingDelete, setPendingDelete] = useState(null);
-
-    const startDelete = () => {
-        const val = parseInt(inputVal);
-        if (isNaN(val)) return;
-        const info = deletionInfo(tree, val);
-        if (!info.found) {
-            setLog([`❌ ${val} not found in the BST.`]);
-            setCaseInfo(null);
-            setHighlighted({});
-            return;
-        }
-        // Highlight path in blue, target in red
-        const h = {};
-        info.path.forEach((v, i) => { h[v] = i < info.path.length - 1 ? 'blue' : 'red'; });
-        if (info.successor) h[info.successor] = 'orange';
-        setHighlighted(h);
-        setCaseInfo(info);
-        setPendingDelete(val);
-        setPhase("found");
-
-        const caseDescs = {
-            1: "Case 1 — Leaf Node: The node has no children. Simply remove it.",
-            2: `Case 2 — One Child: Replace the node with its only child (${info.child}).`,
-            3: `Case 3 — Two Children: Find in-order successor (smallest in right subtree = ${info.successor}). Replace ${val}'s value with ${info.successor}, then delete ${info.successor}.`,
-        };
-        setLog([
-            `🔍 Searching for ${val}... Path: ${info.path.join(" → ")}`,
-            `✅ Found ${val}!`,
-            caseDescs[info.case],
-        ]);
-        setInputVal("");
-    };
-
-    const confirmDelete = () => {
-        if (!pendingDelete) return;
-        const newTree = bstDelete(tree, pendingDelete);
-        setTree(newTree);
-        setHighlighted({});
-        setPhase("deleted");
-        setLog(prev => [...prev, `🗑 ${pendingDelete} successfully deleted from BST.`]);
-        setPendingDelete(null);
-    };
-
-    const reset = () => {
-        nodeIdCounter = 100;
-        setTree(buildTree(PRESETS));
-        setHighlighted({});
-        setLog([]);
-        setCaseInfo(null);
-        setPhase("idle");
-        setPendingDelete(null);
-        setInputVal("");
-    };
-
-    const caseColors = { 1: "text-green-400", 2: "text-yellow-400", 3: "text-red-400" };
-    const caseBg     = { 1: "bg-green-500/10 border-green-600", 2: "bg-yellow-500/10 border-yellow-600", 3: "bg-red-500/10 border-red-600" };
-
-    return (
-        <Card>
-            <CardTitle>🗑 Deletion Visualizer — All 3 Cases</CardTitle>
-
-            {/* Case summary cards */}
-            <div className="grid grid-cols-3 gap-1 sm:gap-3 mb-3 sm:mb-5">
-                {[
-                    { c: 1, title: "Case 1: Leaf Node",      desc: "No children. Simply remove the node.",                           eg: "Delete 35 or 45" },
-                    { c: 2, title: "Case 2: One Child",      desc: "Replace node with its single child.",                            eg: "Delete 20 (has child 35... try 80)" },
-                    { c: 3, title: "Case 3: Two Children",   desc: "Replace with in-order successor (min of right subtree).",        eg: "Delete 50 or 30" },
-                ].map(({ c, title, desc, eg }) => (
-                    <div key={c} className={`border rounded-xl p-3 ${caseBg[c]} ${caseInfo?.case === c ? "ring-2 ring-white/30  transition-all" : ""}`}>
-                        <p className={`font-bold text-sm mb-1 ${caseColors[c]}`}>{title}</p>
-                        <p className="text-slate-300 text-xs leading-5">{desc}</p>
-                        <p className="text-slate-500 text-xs mt-1 italic">{eg}</p>
-                    </div>
-                ))}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 sm:gap-3 mb-3 sm:mb-4 lg:mb-2 items-center">
-                <input type="number" value={inputVal} onChange={e => setInputVal(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && startDelete()}
-                    placeholder="Value to delete"
-                    className="bg-slate-950 border border-slate-600 text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-mono text-[9px] sm:text-sm w-28 sm:w-40 focus:outline-none focus:border-red-500" />
-                <button onClick={startDelete} className="bg-red-600 hover:bg-red-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Find & Analyze</button>
-                {phase === "found" && (
-                    <button onClick={confirmDelete} className="bg-orange-600 hover:bg-orange-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm animate-pulse">
-                        ✂ Confirm Delete
-                    </button>
-                )}
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Reset</button>
-            </div>
-
-            {/* Quick delete */}
-            <div className="flex flex-wrap gap-1 sm:gap-2 mb-3 sm:mb-4">
-                <span className="text-slate-400 text-xs self-center">Nodes available:</span>
-                {tree ? (() => {
-                    const vals = inorder(tree);
-                    return vals.map(v => (
-                        <button key={v} onClick={() => setInputVal(String(v))}
-                            className="bg-slate-700 hover:bg-red-800 text-slate-300 hover:text-white px-1.5 sm:px-3 py-1 rounded-md sm:rounded-lg text-[7px] min-[380px]:text-[8px] sm:text-xs font-mono transition-all">{v}</button>
-                    ));
-                })() : null}
-            </div>
-
-            {/* Color legend */}
-            <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-4 mb-3 sm:mb-4 text-[7px] min-[380px]:text-[8px] sm:text-xs">
-                {[["blue","Search Path"],["red","Node to Delete"],["orange","In-order Successor"]].map(([c, l]) => (
-                    <span key={c} className="flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-full inline-block border-2"
-                            style={{ background: NODE_COLORS[c].fill, borderColor: NODE_COLORS[c].stroke }} />
-                        {l}
-                    </span>
-                ))}
-            </div>
-
-            <div className="bg-slate-950 rounded-xl p-3 mb-4 min-h-14">
-                {log.length === 0
-                    ? <p className="text-slate-500 text-[8px] min-[380px]:text-[9px] sm:text-sm">Enter a value to delete and click "Find & Analyze".</p>
-                    : log.map((l, i) => (
-                        <p key={i} className={`text-[8px] min-[380px]:text-[9px] sm:text-sm font-mono mb-0.5 sm:mb-1 ${
-                            l.startsWith("🗑") ? "text-red-400" :
-                            l.startsWith("✅") ? "text-green-400" :
-                            l.startsWith("Case") ? "text-yellow-300" :
-                            "text-slate-400"
-                        }`}>{l}</p>
-                    ))
-                }
-            </div>
-
-            <BSTTree root={tree} highlighted={highlighted} />
-        </Card>
-    );
-}
-
-/* ══════════════════════════════════════════════════════════
-   SEARCH VISUALIZER
-══════════════════════════════════════════════════════════ */
+/* ── 4B. SEARCH VISUALIZER ── */
 function SearchVisualizer() {
-    const buildTree = () => {
-        nodeIdCounter = 200;
-        let t = null;
-        for (const v of [50, 30, 70, 20, 40, 60, 80, 10, 25, 35, 45]) t = bstInsert(t, v);
-        return t;
-    };
+  const buildTree = () => {
+    nodeIdCounter = 200;
+    let t = null;
+    for (const v of [50, 30, 70, 20, 40, 60, 80, 15, 35, 65]) t = bstInsert(t, v);
+    return t;
+  };
 
-    const [tree] = useState(buildTree);
-    const [inputVal, setInputVal] = useState("");
-    const [steps, setSteps] = useState([]);
-    const [stepIdx, setStepIdx] = useState(-1);
-    const [highlighted, setHighlighted] = useState({});
-    const [log, setLog] = useState([]);
+  const [tree] = useState(buildTree);
+  const [inputVal, setInputVal] = useState("65");
+  const [steps, setSteps] = useState([]);
+  const [stepIdx, setStepIdx] = useState(-1);
+  const [highlighted, setHighlighted] = useState({});
+  const [log, setLog] = useState(["Enter a target value and click 'Start Search'."]);
 
-    const startSearch = () => {
-        const val = parseInt(inputVal);
-        if (isNaN(val)) return;
-        const { path, found } = searchPath(tree, val);
-        const stepsArr = [];
-        for (let i = 0; i < path.length; i++) {
-            const node = path[i];
-            const isTarget = node === val;
-            let desc;
-            if (isTarget && found) desc = `✅ Found ${val}! Search complete. Comparisons made: ${i + 1}.`;
-            else if (i < path.length - 1) {
-                const next = path[i + 1];
-                desc = `Step ${i + 1}: At node ${node} — ${val} ${val < node ? "<" : ">"} ${node}, go ${val < node ? "left" : "right"} to ${next}`;
-            } else {
-                desc = `❌ ${val} not found! Reached NULL — ${val} is not in the BST. Comparisons made: ${i + 1}.`;
+  const startSearch = () => {
+    const val = parseInt(inputVal);
+    if (isNaN(val)) return;
+    const { path, found } = searchPath(tree, val);
+    const stepsArr = [];
+
+    for (let i = 0; i < path.length; i++) {
+      const node = path[i];
+      const isTarget = node === val;
+      let desc;
+      if (isTarget && found) {
+        desc = `✓ Found key ${val}! Target equals current node. Total comparisons: ${i + 1}.`;
+      } else if (i < path.length - 1) {
+        const next = path[i + 1];
+        desc = `Step ${i + 1}: At node ${node} — target ${val} ${
+          val < node ? "<" : ">"
+        } ${node} → go ${val < node ? "LEFT" : "RIGHT"} to ${next}.`;
+      } else {
+        desc = `✗ Target ${val} not found! Reached NULL after node ${node}. Total comparisons: ${i + 1}.`;
+      }
+
+      stepsArr.push({
+        highlight: Object.fromEntries([
+          ...path.slice(0, i).map((v) => [v, "blue"]),
+          [node, isTarget && found ? "green" : i === path.length - 1 && !found ? "red" : "yellow"],
+        ]),
+        log: desc,
+      });
+    }
+
+    setSteps(stepsArr);
+    setStepIdx(0);
+    setHighlighted(stepsArr[0].highlight);
+    setLog([stepsArr[0].log]);
+  };
+
+  const nextStep = () => {
+    if (stepIdx + 1 >= steps.length) return;
+    const nextIdx = stepIdx + 1;
+    setStepIdx(nextIdx);
+    setHighlighted(steps[nextIdx].highlight);
+    setLog((prev) => [...prev, steps[nextIdx].log]);
+  };
+
+  const reset = () => {
+    setSteps([]);
+    setStepIdx(-1);
+    setHighlighted({});
+    setLog(["Search reset. Enter a target and begin."]);
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <input
+          type="number"
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && startSearch()}
+          placeholder="Target value"
+          className="w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={startSearch}
+          className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          Start Search
+        </button>
+        <button
+          type="button"
+          onClick={nextStep}
+          disabled={stepIdx + 1 >= steps.length || steps.length === 0}
+          className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-slate-900 px-4 py-1.5 text-xs font-mono font-semibold"
+        >
+          Next Step →
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Reset
+        </button>
+
+        <div className="flex items-center gap-2 ml-auto text-[11px] font-mono text-slate-600">
+          <span>Presets:</span>
+          {[65, 35, 80, 25, 99].map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setInputVal(String(v))}
+              className="text-blue-700 hover:underline font-bold"
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-4 mb-3 text-[11px] font-mono text-slate-600">
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-amber-200 border border-amber-500" />
+          Current Node
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-blue-200 border border-blue-600" />
+          Visited Path
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-emerald-200 border border-emerald-600" />
+          Found Node
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-rose-200 border border-rose-500" />
+          Not Found / Reached NULL
+        </span>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono min-h-[44px]">
+        {log.map((l, i) => (
+          <p
+            key={i}
+            className={
+              i === log.length - 1
+                ? l.startsWith("✓")
+                  ? "text-emerald-700 font-bold"
+                  : l.startsWith("✗")
+                  ? "text-rose-700 font-bold"
+                  : "text-blue-700 font-bold"
+                : "text-slate-500"
             }
-            stepsArr.push({
-                highlight: Object.fromEntries([
-                    ...path.slice(0, i).map(v => [v, 'blue']),
-                    [node, isTarget && found ? 'green' : i === path.length - 1 && !found ? 'red' : 'yellow'],
-                ]),
-                log: desc,
-            });
-        }
-        setSteps(stepsArr);
-        setStepIdx(0);
-        setHighlighted(stepsArr[0].highlight);
-        setLog([stepsArr[0].log]);
-        setInputVal("");
-    };
+          >
+            {l}
+          </p>
+        ))}
+      </div>
 
-    const nextStep = () => {
-        if (stepIdx + 1 >= steps.length) return;
-        const i = stepIdx + 1;
-        setStepIdx(i);
-        setHighlighted(steps[i].highlight);
-        setLog(prev => [...prev, steps[i].log]);
-    };
-
-    const reset = () => {
-        setSteps([]);
-        setStepIdx(-1);
-        setHighlighted({});
-        setLog([]);
-        setInputVal("");
-    };
-
-    return (
-        <Card>
-            <CardTitle>🔍 Search Visualizer</CardTitle>
-            <div className="bg-slate-950 border border-blue-800 rounded-lg sm:rounded-xl p-2 sm:p-3 mb-3 sm:mb-4 text-[8px] min-[380px]:text-[9px] sm:text-xs text-slate-300 leading-4 sm:leading-5">
-                <span className="text-blue-400 font-bold">BST Search Property: </span>
-                At every node, if target &lt; node → go left; if target &gt; node → go right; if equal → found!
-                Maximum comparisons = height of tree = O(log n) for balanced BST.
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 sm:gap-3 mb-3 sm:mb-4 lg:mb-2 items-center">
-                <input type="number" value={inputVal} onChange={e => setInputVal(e.target.value)}
-                    onKeyDown={e => e.key === "Enter" && startSearch()}
-                    placeholder="Search value"
-                    className="bg-slate-950 border border-slate-600 text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-mono text-[9px] sm:text-sm w-28 sm:w-40 focus:outline-none focus:border-blue-500" />
-                <button onClick={startSearch} className="bg-blue-600 hover:bg-blue-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Search</button>
-                <button onClick={nextStep} disabled={stepIdx + 1 >= steps.length}
-                    className="bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Next Step →</button>
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Reset</button>
-            </div>
-
-            <div className="flex flex-wrap gap-1 sm:gap-2 mb-3 sm:mb-4">
-                <span className="text-slate-400 text-xs self-center">Try searching:</span>
-                {[25, 45, 60, 15, 55].map(v => (
-                    <button key={v} onClick={() => setInputVal(String(v))}
-                        className="bg-slate-700 hover:bg-blue-800 text-slate-300 hover:text-white px-1.5 sm:px-3 py-1 rounded-md sm:rounded-lg text-[7px] min-[380px]:text-[8px] sm:text-xs font-mono">{v}</button>
-                ))}
-            </div>
-
-            <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-4 mb-3 sm:mb-4 text-[7px] min-[380px]:text-[8px] sm:text-xs">
-                {[["yellow","Currently Checking"],["blue","Already Visited"],["green","Found!"],["red","Not Found (NULL)"]].map(([c, l]) => (
-                    <span key={c} className="flex items-center gap-1.5">
-                        <span className="w-4 h-4 rounded-full inline-block border-2"
-                            style={{ background: NODE_COLORS[c].fill, borderColor: NODE_COLORS[c].stroke }} />
-                        {l}
-                    </span>
-                ))}
-            </div>
-
-            <div className="bg-slate-950 rounded-xl p-3 mb-4 min-h-14">
-                {log.length === 0
-                    ? <p className="text-slate-500 text-[8px] min-[380px]:text-[9px] sm:text-sm">Enter a value and click Search to begin.</p>
-                    : log.map((l, i) => (
-                        <p key={i} className={`text-[8px] min-[380px]:text-[9px] sm:text-sm font-mono mb-0.5 sm:mb-1 ${
-                            l.startsWith("✅") ? "text-green-400" :
-                            l.startsWith("❌") ? "text-red-400" :
-                            i === log.length - 1 ? "text-yellow-300" : "text-slate-500"
-                        }`}>{l}</p>
-                    ))
-                }
-            </div>
-
-            <BSTTree root={tree} highlighted={highlighted} />
-        </Card>
-    );
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
 }
 
-/* ══════════════════════════════════════════════════════════
-   TRAVERSAL VISUALIZER
-══════════════════════════════════════════════════════════ */
-function TraversalVisualizer() {
-    const buildTree = () => {
-        nodeIdCounter = 300;
-        let t = null;
-        for (const v of [50, 30, 70, 20, 40, 60, 80]) t = bstInsert(t, v);
-        return t;
-    };
+/* ── 4C. INSERTION VISUALIZER ── */
+function InsertionVisualizer() {
+  const DEFAULT_VALS = [50, 30, 70, 20, 40, 60, 80];
+  const buildDefault = () => {
+    nodeIdCounter = 300;
+    let t = null;
+    for (const v of DEFAULT_VALS) t = bstInsert(t, v);
+    return t;
+  };
 
-    const [tree] = useState(buildTree);
-    const [mode, setMode] = useState("inorder");
-    const [visitedOrder, setVisitedOrder] = useState([]);
-    const [currentIdx, setCurrentIdx] = useState(-1);
-    const [isPlaying, setIsPlaying] = useState(false);
-    const timerRef = useRef(null);
+  const [tree, setTree] = useState(buildDefault);
+  const [inputVal, setInputVal] = useState("45");
+  const [steps, setSteps] = useState([]);
+  const [stepIdx, setStepIdx] = useState(-1);
+  const [highlighted, setHighlighted] = useState({});
+  const [log, setLog] = useState(["Enter a key to observe step-by-step BST insertion."]);
 
-    const traversalOrders = {
-        inorder:   inorder(tree),
-        preorder:  preorder(tree),
-        postorder: postorder(tree),
-        levelorder: levelorder(tree),
-    };
+  const startInsert = () => {
+    const val = parseInt(inputVal);
+    if (isNaN(val)) return;
 
-    const traversalDescs = {
-        inorder:    { title: "In-Order (L → Root → R)",    color: "emerald", desc: "Visit left subtree, then root, then right subtree. Produces sorted output for BST.", complexity: "O(n)" },
-        preorder:   { title: "Pre-Order (Root → L → R)",   color: "blue",    desc: "Visit root first, then left subtree, then right subtree. Used for tree copy/serialization.", complexity: "O(n)" },
-        postorder:  { title: "Post-Order (L → R → Root)",  color: "purple",  desc: "Visit left, then right, then root last. Used for tree deletion / expression evaluation.", complexity: "O(n)" },
-        levelorder: { title: "Level-Order (BFS)",           color: "orange",  desc: "Visit nodes level by level left to right. Uses a queue. Also called Breadth-First Search.", complexity: "O(n)" },
-    };
+    if (bstSearch(tree, val)) {
+      setSteps([]);
+      setStepIdx(-1);
+      setHighlighted({});
+      setLog([`⚠ Key ${val} already exists in the BST. Duplicates are disallowed.`]);
+      return;
+    }
 
-    const colorMap = { emerald: "green", blue: "blue", purple: "purple", orange: "orange" };
+    const visited = [];
+    let cur = tree;
+    while (cur) {
+      visited.push(cur.val);
+      cur = val < cur.val ? cur.left : cur.right;
+    }
 
-    const play = () => {
-        if (isPlaying) { clearInterval(timerRef.current); setIsPlaying(false); return; }
-        const order = traversalOrders[mode];
-        setVisitedOrder([]);
-        setCurrentIdx(-1);
-        setIsPlaying(true);
-        let i = 0;
-        timerRef.current = setInterval(() => {
-            if (i >= order.length) { clearInterval(timerRef.current); setIsPlaying(false); return; }
-            setCurrentIdx(i);
-            setVisitedOrder(order.slice(0, i + 1));
-            i++;
-        }, 700);
-    };
+    const finalTree = bstInsert(tree, val);
+    const animationSteps = [];
 
-    const reset = () => {
-        clearInterval(timerRef.current);
-        setIsPlaying(false);
-        setVisitedOrder([]);
-        setCurrentIdx(-1);
-    };
-
-    useEffect(() => { reset(); }, [mode]);
-    useEffect(() => () => clearInterval(timerRef.current), []);
-
-    const order = traversalOrders[mode];
-    const desc  = traversalDescs[mode];
-    const color = colorMap[desc.color];
-
-    const highlighted = {};
-    visitedOrder.forEach((v, i) => {
-        if (i === visitedOrder.length - 1) highlighted[v] = color;
-        else highlighted[v] = 'blue';
+    visited.forEach((nodeVal, i) => {
+      animationSteps.push({
+        highlight: Object.fromEntries(
+          visited.slice(0, i + 1).map((v, j) => [v, j === i ? "yellow" : "blue"])
+        ),
+        log: `Step ${i + 1}: At node ${nodeVal} — ${val} ${
+          val < nodeVal ? "<" : ">"
+        } ${nodeVal}, moving ${val < nodeVal ? "LEFT" : "RIGHT"}.`,
+        isFinal: false,
+      });
     });
 
-    return (
-        <Card>
-            <CardTitle>🔄 Traversal Visualizer</CardTitle>
+    const parent = visited.length ? visited[visited.length - 1] : null;
+    animationSteps.push({
+      highlight: {
+        ...Object.fromEntries(visited.map((v) => [v, "blue"])),
+        [val]: "green",
+      },
+      log:
+        parent === null
+          ? `✓ Reached empty tree. Inserted ${val} as new ROOT.`
+          : `✓ Reached NULL. Inserted ${val} as ${val < parent ? "LEFT" : "RIGHT"} child of ${parent}.`,
+      isFinal: true,
+    });
 
-            {/* Mode tabs */}
-            <div className="flex flex-wrap gap-2 mb-5">
-                {Object.entries(traversalDescs).map(([key, val]) => (
-                    <button key={key} onClick={() => setMode(key)}
-                        className={`px-4 py-2 rounded-xl text-sm font-bold transition-all
-                        ${mode === key ? "bg-emerald-500 text-black" : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`}>
-                        {val.title.split(" ")[0]}
-                    </button>
-                ))}
-            </div>
+    animationSteps.finalTree = finalTree;
+    setSteps(animationSteps);
+    setStepIdx(0);
+    setHighlighted(animationSteps[0].highlight);
+    setLog([animationSteps[0].log]);
+    setInputVal("");
+  };
 
-            {/* Description */}
-            <div className={`bg-slate-950 border border-${desc.color}-700 rounded-xl p-4 mb-4`}>
-                <p className={`font-bold text-${desc.color}-400 mb-1`}>{desc.title}</p>
-                <p className="text-slate-300 text-sm leading-6">{desc.desc}</p>
-                <p className="text-slate-500 text-xs mt-1">Time: {desc.complexity} — visits every node exactly once</p>
-            </div>
+  const nextStep = () => {
+    if (stepIdx + 1 >= steps.length) return;
+    const nextIdx = stepIdx + 1;
+    const step = steps[nextIdx];
+    setStepIdx(nextIdx);
+    setHighlighted(step.highlight);
+    setLog((prev) => [...prev, step.log]);
 
-            {/* Controls */}
-            <div className="flex gap-1.5 sm:gap-3 mb-3 sm:mb-4 lg:mb-2 flex-wrap items-center">
-                <button onClick={play}
-                    className={`px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm ${isPlaying ? "bg-red-600 hover:bg-red-500 text-white" : "bg-emerald-600 hover:bg-emerald-500 text-white"}`}>
-                    {isPlaying ? "⏸ Pause" : "▶ Play Traversal"}
-                </button>
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Reset</button>
-            </div>
-
-            {/* Order display */}
-            <div className="mb-4">
-                <p className="text-slate-400 text-xs mb-2 font-semibold">Full traversal order:</p>
-                <div className="flex flex-wrap gap-2">
-                    {order.map((v, i) => (
-                        <div key={i} className={`w-7 h-7 sm:w-10 sm:h-10 rounded-md sm:rounded-xl flex items-center justify-center text-[8px] sm:text-sm font-bold font-mono border-2 transition-all duration-300
-                            ${i < visitedOrder.length
-                                ? i === visitedOrder.length - 1
-                                    ? `border-${desc.color}-400 bg-${desc.color}-900 text-${desc.color}-200 `
-                                    : "border-blue-600 bg-blue-950 text-blue-300"
-                                : "border-slate-600 bg-slate-800 text-slate-400"
-                            }`}>
-                            {v}
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            {/* Visited so far */}
-            {visitedOrder.length > 0 && (
-                <div className="bg-slate-950 rounded-xl p-3 mb-4 text-sm font-mono">
-                    <span className="text-slate-500">Visited: </span>
-                    <span className="text-emerald-400">{visitedOrder.join(" → ")}</span>
-                </div>
-            )}
-
-            <BSTTree root={tree} highlighted={highlighted} />
-
-            {/* Traversal comparison table */}
-            <div className="mt-4 sm:mt-6 w-full max-w-full overflow-hidden">
-                <p className="text-slate-400 text-sm font-semibold mb-2">All traversal results for this tree:</p>
-                <table className="w-full table-fixed text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-sm border-collapse">
-                    <thead>
-                        <tr className="bg-slate-950">
-                            {["Traversal", "Order", "Result"].map(h => (
-                                <th key={h} className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-emerald-400 text-left">{h}</th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {[
-                            ["In-Order",    "L→Root→R",    inorder(tree).join(", ")],
-                            ["Pre-Order",   "Root→L→R",    preorder(tree).join(", ")],
-                            ["Post-Order",  "L→R→Root",    postorder(tree).join(", ")],
-                            ["Level-Order", "BFS",         levelorder(tree).join(", ")],
-                        ].map(([name, ord, res], i) => (
-                            <tr key={i} className={`border-b border-slate-700/50 hover:bg-slate-800/50 ${mode.replace("order","").replace("level","level") === name.toLowerCase().replace("-order","").replace("level-","level") ? "bg-emerald-900/10" : ""}`}>
-                                <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-yellow-300 font-semibold">{name}</td>
-                                <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-slate-400 font-mono text-xs">{ord}</td>
-                                <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-green-400 font-mono">{res}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </Card>
-    );
-}
-
-/* ══════════════════════════════════════════════════════════
-   BST VALIDATION VISUALIZER
-   Show if a binary tree is a valid BST using min/max bounds
-══════════════════════════════════════════════════════════ */
-function ValidationVisualizer() {
-    // Preset trees: one valid BST, one invalid
-    const validTree = (() => {
-        nodeIdCounter = 400;
-        let t = null;
-        for (const v of [50, 30, 70, 20, 40, 60, 80]) t = bstInsert(t, v);
-        return t;
-    })();
-
-    // Manually construct an invalid BST (violates BST property)
-    const invalidTree = (() => {
-        nodeIdCounter = 410;
-        const n = (v, l = null, r = null) => ({ val: v, left: l, right: r, id: nodeIdCounter++ });
-        return n(50,
-            n(30, n(20), n(60)),  // 60 is in left subtree of 50 → INVALID!
-            n(70, n(45), n(80))   // 45 is in right subtree of 50 but < 50 → INVALID!
-        );
-    })();
-
-    const [selectedTree, setSelectedTree] = useState("valid");
-    const tree = selectedTree === "valid" ? validTree : invalidTree;
-    const [steps, setSteps] = useState([]);
-    const [stepIdx, setStepIdx] = useState(-1);
-    const [highlighted, setHighlighted] = useState({});
-    const [finalResult, setFinalResult] = useState(null);
-
-    // Validate BST with step-by-step path collection
-    function validateSteps(root) {
-        const allSteps = [];
-        let isValid = true;
-
-        function validate(node, min, max) {
-            if (!node) return true;
-            const valid = node.val > min && node.val < max;
-            allSteps.push({
-                nodeVal: node.val,
-                min: min === -Infinity ? "-∞" : min,
-                max: max === Infinity  ? "+∞" : max,
-                valid,
-                desc: valid
-                    ? `✅ Node ${node.val}: ${min === -Infinity ? "-∞" : min} < ${node.val} < ${max === Infinity ? "+∞" : max} — Valid`
-                    : `❌ Node ${node.val}: VIOLATES constraint ${min === -Infinity ? "-∞" : min} < ${node.val} < ${max === Infinity ? "+∞" : max}`,
-            });
-            if (!valid) { isValid = false; return false; }
-            return validate(node.left, min, node.val) && validate(node.right, node.val, max);
-        }
-
-        validate(root, -Infinity, Infinity);
-        return { allSteps, isValid };
+    if (step.isFinal && steps.finalTree) {
+      setTree(steps.finalTree);
     }
+  };
 
-    const startValidation = () => {
-        const { allSteps, isValid } = validateSteps(tree);
-        setSteps(allSteps);
-        setStepIdx(0);
-        setHighlighted({ [allSteps[0].nodeVal]: allSteps[0].valid ? 'green' : 'red' });
-        setFinalResult(null);
-    };
+  const reset = () => {
+    setTree(buildDefault());
+    setSteps([]);
+    setStepIdx(-1);
+    setHighlighted({});
+    setLog(["Reset tree to default 7-node BST."]);
+  };
 
-    const nextStep = () => {
-        if (stepIdx + 1 >= steps.length) {
-            setFinalResult(steps.every(s => s.valid));
-            return;
-        }
-        const i = stepIdx + 1;
-        setStepIdx(i);
-        const h = {};
-        for (let j = 0; j <= i; j++) {
-            h[steps[j].nodeVal] = steps[j].valid ? 'green' : 'red';
-        }
-        setHighlighted(h);
-        if (i === steps.length - 1) setFinalResult(steps.every(s => s.valid));
-    };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <input
+          type="number"
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && startInsert()}
+          placeholder="Value to insert"
+          className="w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-emerald-600 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={startInsert}
+          className="cursor-pointer rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          Trace Insert
+        </button>
+        <button
+          type="button"
+          onClick={nextStep}
+          disabled={stepIdx + 1 >= steps.length || steps.length === 0}
+          className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-slate-900 px-4 py-1.5 text-xs font-mono font-semibold"
+        >
+          Next Step →
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Reset
+        </button>
 
-    const reset = () => {
-        setSteps([]);
-        setStepIdx(-1);
-        setHighlighted({});
-        setFinalResult(null);
-    };
-
-    return (
-        <Card>
-            <CardTitle>✅ BST Validation Visualizer</CardTitle>
-
-            <div className="bg-slate-950 border border-emerald-800 rounded-lg sm:rounded-xl p-2 sm:p-3 mb-3 sm:mb-4 text-[8px] min-[380px]:text-[9px] sm:text-xs text-slate-300 leading-4 sm:leading-5">
-                <span className="text-emerald-400 font-bold">Validation Algorithm: </span>
-                For each node, pass a valid range [min, max]. Root: (-∞, +∞). Going left: max = parent's value.
-                Going right: min = parent's value. If any node violates its range → NOT a valid BST.
-            </div>
-
-            {/* Tree selector */}
-            <div className="flex gap-3 mb-5">
-                <button onClick={() => { setSelectedTree("valid"); reset(); }}
-                    className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm transition-all ${selectedTree === "valid" ? "bg-green-600 text-white" : "bg-slate-700 text-slate-300"}`}>
-                    ✅ Valid BST
-                </button>
-                <button onClick={() => { setSelectedTree("invalid"); reset(); }}
-                    className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm transition-all ${selectedTree === "invalid" ? "bg-red-600 text-white" : "bg-slate-700 text-slate-300"}`}>
-                    ❌ Invalid BST
-                </button>
-            </div>
-
-            <div className="flex gap-1.5 sm:gap-3 mb-3 sm:mb-4 lg:mb-2 flex-wrap">
-                <button onClick={startValidation} className="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">
-                    Start Validation
-                </button>
-                <button onClick={nextStep} disabled={steps.length === 0}
-                    className="bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">
-                    Next Node →
-                </button>
-                <button onClick={reset} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Reset</button>
-            </div>
-
-            {/* Steps log */}
-            <div className="bg-slate-950 rounded-xl p-3 mb-4 min-h-14">
-                {steps.length === 0
-                    ? <p className="text-slate-500 text-[8px] min-[380px]:text-[9px] sm:text-sm">Click "Start Validation" to begin checking each node's valid range.</p>
-                    : steps.slice(0, stepIdx + 1).map((s, i) => (
-                        <p key={i} className={`text-[8px] min-[380px]:text-[9px] sm:text-sm font-mono mb-0.5 sm:mb-1 ${s.valid ? "text-green-400" : "text-red-400"}`}>
-                            {s.desc} <span className="text-slate-500 text-xs">(range: {s.min} to {s.max})</span>
-                        </p>
-                    ))
-                }
-            </div>
-
-            {finalResult !== null && (
-                <div className={`rounded-xl p-4 mb-4 text-center font-bold text-xl ${finalResult ? "bg-green-500/20 border border-green-500 text-green-400" : "bg-red-500/20 border border-red-500 text-red-400"}`}>
-                    {finalResult ? "✅ This IS a valid Binary Search Tree!" : "❌ This is NOT a valid Binary Search Tree!"}
-                </div>
-            )}
-
-            <BSTTree root={tree} highlighted={highlighted} />
-
-            {selectedTree === "invalid" && (
-                <div className="mt-4 bg-red-500/10 border border-red-600 rounded-xl p-4 text-sm text-slate-300">
-                    <p className="text-red-400 font-bold mb-2">❌ Why this tree is INVALID:</p>
-                    <ul className="list-disc pl-5 space-y-1">
-                        <li>Node <span className="text-red-400 font-mono">60</span> is in the LEFT subtree of 50 — but 60 &gt; 50, so it should be on the RIGHT!</li>
-                        <li>Node <span className="text-red-400 font-mono">45</span> is in the RIGHT subtree of 50 — but 45 &lt; 50, so it should be on the LEFT!</li>
-                    </ul>
-                </div>
-            )}
-        </Card>
-    );
-}
-
-/* ══════════════════════════════════════════════════════════
-   BUILD YOUR OWN BST
-══════════════════════════════════════════════════════════ */
-function BuildYourOwnBST() {
-    const [tree, setTree] = useState(null);
-    const [inputVal, setInputVal] = useState("");
-    const [deleteVal, setDeleteVal] = useState("");
-    const [log, setLog] = useState([]);
-
-    const handleInsert = () => {
-        const val = parseInt(inputVal);
-        if (isNaN(val) || val < 1 || val > 999) return;
-        if (tree && bstSearch(tree, val)) {
-            setLog(prev => [`⚠ ${val} already exists`, ...prev.slice(0, 9)]);
-            return;
-        }
-        setTree(prev => bstInsert(prev, val));
-        setLog(prev => [`➕ Inserted ${val}`, ...prev.slice(0, 9)]);
-        setInputVal("");
-    };
-
-    const handleDelete = () => {
-        const val = parseInt(deleteVal);
-        if (isNaN(val) || !tree) return;
-        if (!bstSearch(tree, val)) {
-            setLog(prev => [`❌ ${val} not found`, ...prev.slice(0, 9)]);
-            return;
-        }
-        setTree(prev => bstDelete(prev, val));
-        setLog(prev => [`🗑 Deleted ${val}`, ...prev.slice(0, 9)]);
-        setDeleteVal("");
-    };
-
-    const clear = () => { setTree(null); setLog(["🗑 Tree cleared"]); };
-
-    return (
-        <Card>
-            <CardTitle>🛠 Build Your Own BST</CardTitle>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 lg:gap-3 mb-3 sm:mb-4 lg:mb-2">
-                <div className="flex gap-2">
-                    <input type="number" value={inputVal} onChange={e => setInputVal(e.target.value)}
-                        onKeyDown={e => e.key === "Enter" && handleInsert()}
-                        placeholder="Insert value"
-                        className="min-w-0 flex-1 bg-slate-950 border border-slate-600 text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-mono text-[9px] sm:text-sm focus:outline-none focus:border-emerald-500" />
-                    <button onClick={handleInsert} className="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Insert</button>
-                </div>
-                <div className="flex gap-2">
-                    <input type="number" value={deleteVal} onChange={e => setDeleteVal(e.target.value)}
-                        onKeyDown={e => e.key === "Enter" && handleDelete()}
-                        placeholder="Delete value"
-                        className="min-w-0 flex-1 bg-slate-950 border border-slate-600 text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-mono text-[9px] sm:text-sm focus:outline-none focus:border-red-500" />
-                    <button onClick={handleDelete} className="bg-red-600 hover:bg-red-500 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm">Delete</button>
-                </div>
-            </div>
-            <button onClick={clear} className="bg-slate-700 hover:bg-slate-600 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[8px] min-[380px]:text-[9px] sm:text-sm mb-4 lg:mb-2">Clear Tree</button>
-
-            {tree && (
-                <div className="flex flex-wrap gap-x-2 gap-y-1 sm:gap-4 lg:gap-2 mb-3 sm:mb-4 lg:mb-2 text-[7px] min-[380px]:text-[8px] sm:text-xs">
-                    {[
-                        ["In-Order",   inorder(tree).join(" → ")],
-                        ["Pre-Order",  preorder(tree).join(" → ")],
-                        ["Post-Order", postorder(tree).join(" → ")],
-                    ].map(([name, val]) => (
-                        <div key={name} className="bg-slate-950 rounded-lg px-3 py-2 lg:px-2 lg:py-1.5">
-                            <span className="text-emerald-400 font-bold">{name}: </span>
-                            <span className="text-green-300 font-mono">{val}</span>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {log.length > 0 && (
-                <div className="bg-slate-950 rounded-xl p-3 lg:p-2 mb-4 lg:mb-2">
-                    {log.map((l, i) => (
-                        <p key={i} className={`text-xs lg:text-[10px] font-mono ${i === 0 ? "text-emerald-400" : "text-slate-600"}`}>{l}</p>
-                    ))}
-                </div>
-            )}
-
-            <BSTTree root={tree} highlighted={{}} compactLaptop />
-        </Card>
-    );
-}
-
-/* ══════════════════════════════════════════════════════════
-   QUIZ — 20 AKTU/GATE questions
-══════════════════════════════════════════════════════════ */
-const questions = [
-    { q: "What is the defining property of a BST?",
-      opts: ["All nodes have at most 2 children","Left child < parent < right child","Tree is always balanced","All leaves are at the same level"],
-      ans: "Left child < parent < right child",
-      exp: "BST property: for every node, all values in the left subtree are smaller and all in the right subtree are larger. No duplicates in a standard BST." },
-    { q: "What traversal of a BST gives nodes in sorted (ascending) order?",
-      opts: ["Pre-order","Post-order","In-order (L→Root→R)","Level-order"],
-      ans: "In-order (L→Root→R)",
-      exp: "In-order traversal of a BST (left, root, right) always visits nodes in ascending sorted order. This is a key property used in many BST algorithms." },
-    { q: "What is the time complexity of search in a balanced BST of n nodes?",
-      opts: ["O(1)","O(log n)","O(n)","O(n log n)"],
-      ans: "O(log n)",
-      exp: "In a balanced BST, each comparison eliminates half the remaining nodes (like binary search). Height = log₂(n), so search takes O(log n) comparisons." },
-    { q: "What is the worst-case time complexity of BST search when insertions are in sorted order?",
-      opts: ["O(1)","O(log n)","O(n)","O(n²)"],
-      ans: "O(n)",
-      exp: "If you insert 1,2,3,4,5... in order, the BST degenerates into a linked list (each node only has a right child). Search then takes O(n) in the worst case." },
-    { q: "When deleting a node with TWO children in a BST, what replaces it?",
-      opts: ["The left child","The right child","The in-order predecessor or in-order successor","The parent's sibling"],
-      ans: "The in-order predecessor or in-order successor",
-      exp: "When deleting a node with two children, replace it with either its in-order successor (smallest value in right subtree) or in-order predecessor (largest in left subtree), then delete that successor/predecessor." },
-    { q: "What is the in-order successor of a node in BST?",
-      opts: ["The node's right child","The smallest node in the right subtree","The largest node in the left subtree","The parent node"],
-      ans: "The smallest node in the right subtree",
-      exp: "The in-order successor is the next larger value — the leftmost node in the right subtree (keep going left from right child until NULL)." },
-    { q: "What is the space complexity of BST insertion (recursive)?",
-      opts: ["O(1)","O(log n)","O(h) where h is height","O(n)"],
-      ans: "O(h) where h is height",
-      exp: "Recursive insertion uses O(h) space for the call stack, where h is the tree height. For balanced BST h=O(log n), worst case h=O(n) for skewed tree." },
-    { q: "Pre-order traversal visits nodes in which order?",
-      opts: ["L → Root → R","Root → L → R","L → R → Root","Level by level"],
-      ans: "Root → L → R",
-      exp: "Pre-order: visit the root FIRST, then recursively visit left subtree, then right subtree. Used for tree serialization and copying." },
-    { q: "Post-order traversal is used for which operation?",
-      opts: ["Sorting elements","Tree deletion and expression evaluation","Searching a value","Finding height"],
-      ans: "Tree deletion and expression evaluation",
-      exp: "Post-order (L→R→Root) processes children before their parent. Perfect for deletion (delete children before parent) and evaluating expression trees (compute sub-expressions first)." },
-    { q: "What data structure is used for Level-Order (BFS) traversal of a BST?",
-      opts: ["Stack","Queue","Deque","Priority Queue"],
-      ans: "Queue",
-      exp: "Level-order traversal uses a QUEUE (FIFO). Enqueue root, then repeatedly dequeue a node, process it, and enqueue its children. This visits nodes level by level." },
-    { q: "The minimum number of nodes in a BST of height h is:",
-      opts: ["h","h+1","2^h - 1","2^(h+1) - 1"],
-      ans: "h+1",
-      exp: "A minimum-node BST of height h is a skewed tree (like a linked list) with exactly h+1 nodes — each internal node has only one child." },
-    { q: "The maximum number of nodes in a BST of height h is:",
-      opts: ["h+1","2h","2^(h+1) - 1","h²"],
-      ans: "2^(h+1) - 1",
-      exp: "A complete binary tree of height h has 2^(h+1) - 1 nodes. For h=0 (just root): 1 node; h=1: 3 nodes; h=2: 7 nodes; etc." },
-    { q: "Which algorithm is used to validate whether a binary tree is a valid BST?",
-      opts: ["Check left < root AND right > root for each node only","Pass min/max bounds and verify each node lies within bounds","In-order traversal and check if sorted","Both B and C are correct"],
-      ans: "Both B and C are correct",
-      exp: "Two valid approaches: (1) Pass min/max range constraints down the tree and verify each node; (2) Do in-order traversal and verify the result is sorted. Both are O(n)." },
-    { q: "What is the height of a perfectly balanced BST with 15 nodes?",
-      opts: ["3","4","5","7"],
-      ans: "3",
-      exp: "A perfect BST with 15 nodes has height 3: 1 root + 2 children + 4 grandchildren + 8 great-grandchildren = 15. Formula: height = log₂(n+1) - 1 = log₂(16) - 1 = 3." },
-    { q: "If in-order traversal of a binary tree gives a sorted sequence, the tree is:",
-      opts: ["Always a BST","Always a complete binary tree","Always a balanced BST","Not necessarily a BST"],
-      ans: "Always a BST",
-      exp: "If in-order traversal produces a sorted sequence, the tree satisfies the BST property (left < root < right) at every node — by definition a BST." },
-    { q: "What is the time complexity of finding the minimum element in a BST?",
-      opts: ["O(1)","O(log n)","O(h) where h is height","O(n)"],
-      ans: "O(h) where h is height",
-      exp: "The minimum is always the leftmost node. Traversing from root to leftmost takes O(h) steps. For balanced BST: O(log n), worst case O(n)." },
-    { q: "Which case of BST deletion is the most complex?",
-      opts: ["Deleting a leaf node","Deleting a node with one child","Deleting a node with two children","Deleting the root"],
-      ans: "Deleting a node with two children",
-      exp: "Two-children deletion is most complex: must find in-order successor (O(h)), replace value, then recursively delete the successor from right subtree." },
-    { q: "What is the recurrence for the height of a random BST with n nodes?",
-      opts: ["O(log n) expected","O(n) always","O(n log n)","O(√n)"],
-      ans: "O(log n) expected",
-      exp: "For a BST built from random insertions, the expected height is O(log n). Worst case (sorted input) is O(n). AVL/Red-Black trees guarantee O(log n) always." },
-    { q: "BST deletion Case 2 (node with one child): what is the operation?",
-      opts: ["Simply remove the node","Replace node with its only child","Replace node with in-order successor","Swap with parent then delete"],
-      ans: "Replace node with its only child",
-      exp: "When a node has exactly one child, simply bypass the node by connecting its parent directly to its only child. The subtree rooted at the child is preserved unchanged." },
-    { q: "Which self-balancing BST guarantees O(log n) for all operations?",
-      opts: ["Regular BST","AVL Tree","Splay Tree","Both B and C"],
-      ans: "Both B and C",
-      exp: "AVL trees maintain balance via rotations after every insert/delete (height difference ≤ 1). Splay trees use amortized O(log n). Red-Black trees also guarantee O(log n)." },
-];
-
-function Quiz() {
-    const [current, setCurrent] = useState(0);
-    const [score, setScore]     = useState(0);
-    const [selected, setSelected] = useState(null);
-    const [done, setDone]       = useState(false);
-    const q = questions[current];
-    const choose = opt => { if (selected) return; setSelected(opt); if (opt === q.ans) setScore(s => s + 1); };
-    const next = () => { setSelected(null); if (current + 1 < questions.length) setCurrent(c => c + 1); else setDone(true); };
-    const restart = () => { setCurrent(0); setScore(0); setSelected(null); setDone(false); };
-
-    const cats = ["Property","Property","Complexity","Complexity","Deletion","Deletion","Complexity","Traversal","Traversal","Traversal","Height","Height","Validation","Height","Validation","Operations","Deletion","Height","Deletion","Self-Balancing"];
-    const catColors = { Property:"bg-emerald-500/20 text-emerald-400", Complexity:"bg-yellow-500/20 text-yellow-400", Deletion:"bg-red-500/20 text-red-400", Traversal:"bg-blue-500/20 text-blue-400", Height:"bg-purple-500/20 text-purple-400", Validation:"bg-orange-500/20 text-orange-400", Operations:"bg-cyan-500/20 text-cyan-400", "Self-Balancing":"bg-pink-500/20 text-pink-400" };
-
-    if (done) {
-        const pct = Math.round((score / questions.length) * 100);
-        const color = pct >= 80 ? "text-green-400" : pct >= 50 ? "text-yellow-400" : "text-red-400";
-        return (
-            <div className="text-center py-6">
-                <div className="text-6xl mb-4">{pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📖"}</div>
-                <h3 className="text-3xl font-bold text-white mb-2">Quiz Complete!</h3>
-                <p className={`text-5xl font-bold mb-2 ${color}`}>{pct}%</p>
-                <p className="text-slate-400 mb-8 text-lg">{score} / {questions.length} correct</p>
-                <button onClick={restart} className="bg-emerald-500 hover:bg-emerald-400 active: text-black px-8 py-3 rounded-xl font-bold text-lg">Restart Quiz</button>
-            </div>
-        );
-    }
-
-    return (
-        <div>
-            <div className="flex items-center gap-4 mb-6">
-                <div className="flex-1 bg-slate-800 rounded-full h-2">
-                    <div className="bg-emerald-500 h-2 rounded-full transition-all duration-500" style={{ width: `${(current / questions.length) * 100}%` }} />
-                </div>
-                <span className="text-slate-400 text-sm">{current + 1} / {questions.length}</span>
-            </div>
-            <div className="flex items-center gap-3 mb-4">
-                <p className="text-sm text-emerald-400 font-semibold uppercase tracking-wide">Question {current + 1}</p>
-                <span className={`text-[4px] min-[380px]:text-[5px] sm:text-[10px] lg:text-xs font-bold px-1 sm:px-2 py-0.5 rounded whitespace-nowrap-full ${catColors[cats[current]]}`}>{cats[current]}</span>
-            </div>
-            <h3 className="text-sm sm:text-lg lg:text-xl text-white mb-4 sm:mb-6 leading-5 sm:leading-8">{q.q}</h3>
-            <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
-                {q.opts.map((opt, i) => {
-                    let style = "bg-slate-800 hover:bg-slate-700 border border-transparent text-slate-200";
-                    if (selected) {
-                        if (opt === q.ans) style = "bg-green-500/20 border border-green-500 text-green-300";
-                        else if (opt === selected) style = "bg-red-500/20 border border-red-500 text-red-300";
-                        else style = "bg-slate-800 border border-transparent text-slate-500 opacity-60";
-                    }
-                    return (
-                        <button key={i} onClick={() => choose(opt)}
-                            className={`p-2 sm:p-4 rounded-lg sm:rounded-xl text-left text-[8px] min-[380px]:text-[9px] sm:text-sm font-medium leading-tight transition-all ${style} ${!selected ? "cursor-pointer" : "cursor-default"}`}>
-                            <span className="text-slate-500 mr-3 font-mono">{String.fromCharCode(65 + i)}.</span>{opt}
-                        </button>
-                    );
-                })}
-            </div>
-            {selected && (
-                <>
-                    <div className="bg-slate-950 border border-slate-700 rounded-xl p-4 mb-5">
-                        <p className="text-sm text-slate-400 leading-6">
-                            <span className={`font-bold mr-2 ${selected === q.ans ? "text-green-400" : "text-red-400"}`}>
-                                {selected === q.ans ? "✓ Correct!" : "✗ Incorrect."}
-                            </span>{q.exp}
-                        </p>
-                    </div>
-                    <button onClick={next} className="bg-emerald-500 hover:bg-emerald-400 active: text-black px-6 py-2.5 rounded-xl font-bold">
-                        {current + 1 < questions.length ? "Next Question →" : "See Results"}
-                    </button>
-                </>
-            )}
+        <div className="flex items-center gap-2 ml-auto text-[11px] font-mono text-slate-600">
+          <span>Try inserting:</span>
+          {[25, 35, 45, 65, 85].map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setInputVal(String(v))}
+              className="text-emerald-700 hover:underline font-bold"
+            >
+              {v}
+            </button>
+          ))}
         </div>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono min-h-[44px]">
+        {log.map((l, i) => (
+          <p
+            key={i}
+            className={
+              i === log.length - 1
+                ? l.startsWith("✓")
+                  ? "text-emerald-700 font-bold"
+                  : "text-blue-700 font-bold"
+                : "text-slate-500"
+            }
+          >
+            {l}
+          </p>
+        ))}
+      </div>
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
+}
+
+/* ── 4D. DELETION VISUALIZER (ALL 3 CASES) ── */
+function DeletionVisualizer() {
+  const PRESET_VALS = [50, 30, 70, 20, 40, 60, 80, 35, 45];
+  const buildTree = () => {
+    nodeIdCounter = 400;
+    let t = null;
+    for (const v of PRESET_VALS) t = bstInsert(t, v);
+    return t;
+  };
+
+  const [tree, setTree] = useState(buildTree);
+  const [inputVal, setInputVal] = useState("50");
+  const [highlighted, setHighlighted] = useState({});
+  const [log, setLog] = useState([
+    "Select a node to delete and click 'Analyze & Prepare Deletion'.",
+  ]);
+  const [phase, setPhase] = useState("idle"); // idle | analyzed | deleted
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [caseInfo, setCaseInfo] = useState(null);
+
+  const startDelete = () => {
+    const val = parseInt(inputVal);
+    if (isNaN(val)) return;
+    const info = deletionInfo(tree, val);
+    if (!info.found) {
+      setLog([`❌ Key ${val} not found in the BST.`]);
+      setCaseInfo(null);
+      setHighlighted({});
+      return;
+    }
+
+    const h = {};
+    info.path.forEach((v, i) => {
+      h[v] = i < info.path.length - 1 ? "blue" : "red";
+    });
+    if (info.successor) h[info.successor] = "purple";
+
+    setHighlighted(h);
+    setCaseInfo(info);
+    setPendingDelete(val);
+    setPhase("analyzed");
+
+    const caseMessages = {
+      1: "Case 1 (Leaf Node): Node has 0 children. Can be unlinked directly.",
+      2: `Case 2 (One Child): Node has 1 child (${info.child}). Replace target node directly with its child.`,
+      3: `Case 3 (Two Children): Find Inorder Successor (min in right subtree = ${info.successor}). Copy ${info.successor} into node ${val}, then delete ${info.successor} from right subtree.`,
+    };
+
+    setLog([
+      `🔍 Path to ${val}: ${info.path.join(" → ")}`,
+      `⚠ Identified: ${caseMessages[info.case]}`,
+      "Click 'Confirm Deletion' to restructure the tree.",
+    ]);
+  };
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    const nextTree = bstDelete(tree, pendingDelete);
+    setTree(nextTree);
+    setHighlighted({});
+    setPhase("deleted");
+    setLog((prev) => [
+      ...prev,
+      `✓ Key ${pendingDelete} successfully removed. BST invariants preserved!`,
+    ]);
+    setPendingDelete(null);
+  };
+
+  const reset = () => {
+    setTree(buildTree());
+    setHighlighted({});
+    setLog(["Tree reset to preset."]);
+    setPhase("idle");
+    setPendingDelete(null);
+    setCaseInfo(null);
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      {/* 3 Cases Callout cards */}
+      <div className="grid sm:grid-cols-3 gap-3 mb-4 text-xs font-mono">
+        <div
+          className={`border rounded-lg p-3 ${
+            caseInfo?.case === 1
+              ? "border-emerald-500 bg-emerald-50"
+              : "border-slate-200 bg-slate-50/70"
+          }`}
+        >
+          <span className="font-bold text-emerald-800 uppercase block mb-0.5">
+            Case 1: Leaf (0 Children)
+          </span>
+          <p className="text-slate-600 font-sans text-xs">
+            Directly detach from parent. Try deleting: <strong>35, 45, 60, 80</strong>
+          </p>
+        </div>
+
+        <div
+          className={`border rounded-lg p-3 ${
+            caseInfo?.case === 2
+              ? "border-amber-500 bg-amber-50"
+              : "border-slate-200 bg-slate-50/70"
+          }`}
+        >
+          <span className="font-bold text-amber-800 uppercase block mb-0.5">
+            Case 2: One Child
+          </span>
+          <p className="text-slate-600 font-sans text-xs">
+            Bypass target by linking parent to child. Try deleting: <strong>20 (after 35)</strong>
+          </p>
+        </div>
+
+        <div
+          className={`border rounded-lg p-3 ${
+            caseInfo?.case === 3
+              ? "border-purple-500 bg-purple-50"
+              : "border-slate-200 bg-slate-50/70"
+          }`}
+        >
+          <span className="font-bold text-purple-900 uppercase block mb-0.5">
+            Case 3: Two Children
+          </span>
+          <p className="text-slate-600 font-sans text-xs">
+            Replace with Inorder Successor. Try deleting: <strong>50, 30, 70</strong>
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <input
+          type="number"
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && startDelete()}
+          placeholder="Target node"
+          className="w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-rose-600 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={startDelete}
+          className="cursor-pointer rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          Analyze &amp; Prepare
+        </button>
+
+        {phase === "analyzed" && (
+          <button
+            type="button"
+            onClick={confirmDelete}
+            className="cursor-pointer rounded-lg bg-slate-900 hover:bg-black text-white px-4 py-1.5 text-xs font-mono font-bold"
+          >
+            ✂ Confirm Deletion
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Reset Tree
+        </button>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono min-h-[44px]">
+        {log.map((l, i) => (
+          <p
+            key={i}
+            className={
+              i === log.length - 1
+                ? l.startsWith("✓")
+                  ? "text-emerald-700 font-bold"
+                  : "text-rose-700 font-bold"
+                : "text-slate-600"
+            }
+          >
+            {l}
+          </p>
+        ))}
+      </div>
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
+}
+
+/* ── 4E. MINIMUM & MAXIMUM VISUALIZER ── */
+function MinMaxVisualizer() {
+  const buildTree = () => {
+    nodeIdCounter = 500;
+    let t = null;
+    for (const v of [50, 30, 70, 20, 40, 60, 85, 12, 25, 95]) t = bstInsert(t, v);
+    return t;
+  };
+
+  const [tree] = useState(buildTree);
+  const [highlighted, setHighlighted] = useState({});
+  const [log, setLog] = useState(["Select Find Min or Find Max to trace the pointer."]);
+
+  const findMinTrace = () => {
+    const path = [];
+    let cur = tree;
+    while (cur) {
+      path.push(cur.val);
+      if (!cur.left) break;
+      cur = cur.left;
+    }
+    setHighlighted(
+      Object.fromEntries(
+        path.map((v, i) => [v, i === path.length - 1 ? "green" : "blue"])
+      )
     );
-}
+    setLog([
+      `🔍 Traversed strictly LEFT: ${path.join(" → ")}`,
+      `✓ MINIMUM ELEMENT = ${path[path.length - 1]} (Leftmost node). Time = O(H).`,
+    ]);
+  };
 
-/* ══════════════════════════════════════════════════════════
-   MAIN PAGE
-══════════════════════════════════════════════════════════ */
-export default function BST() {
-    return (
-        <div className="bg-slate-950 min-h-screen text-white">
-            <Navbar />
-            <div className="w-full max-w-none px-4 sm:px-6 lg:px-10 xl:px-14 py-6 sm:py-10 lg:py-16">
-
-                {/* HERO */}
-                <div className="mb-7 sm:mb-10 lg:mb-14">
-                    <p className="text-emerald-500 text-sm font-semibold tracking-widest uppercase mb-3">Data Structures</p>
-                    <h1 className="text-3xl sm:text-4xl lg:text-6xl font-bold text-white mb-3 sm:mb-6 leading-tight">Binary Search Tree</h1>
-                    <p className="text-sm sm:text-base lg:text-xl text-slate-300 leading-6 sm:leading-7 lg:leading-9 max-w-3xl">
-                        A <span className="text-emerald-400 font-semibold">Binary Search Tree</span> is a binary tree where every node satisfies:
-                        all values in its <span className="text-emerald-400 font-semibold">left subtree &lt; node</span> and
-                        all values in its <span className="text-emerald-400 font-semibold">right subtree &gt; node</span>.
-                        This property enables O(log n) search, insert, and delete on balanced trees.
-                    </p>
-                    <div className="flex flex-wrap gap-4 mt-6">
-                        {["🌳 Sorted structure","🔍 O(log n) search","➕ Dynamic insert/delete","📊 In-order = sorted output"].map(a => (
-                            <span key={a} className="bg-slate-800 border border-slate-600 text-slate-300 px-4 py-2 rounded-xl text-sm">{a}</span>
-                        ))}
-                    </div>
-                </div>
-
-                {/* PROPERTIES */}
-                <Section id="properties">
-                    <SectionTitle>BST Properties & Rules</SectionTitle>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-6 mb-4 sm:mb-6">
-                        {[
-                            { title: "BST Property",         color: "text-emerald-400", desc: "For every node N: all keys in left subtree < N.key < all keys in right subtree." },
-                            { title: "No Duplicates",        color: "text-yellow-400",  desc: "Standard BST does not allow duplicate values. Each key appears at most once." },
-                            { title: "Unique Structure",     color: "text-cyan-400",    desc: "Same set of values inserted in different orders produces different tree shapes." },
-                            { title: "In-Order = Sorted",    color: "text-purple-400",  desc: "In-order traversal of any BST always yields elements in ascending sorted order." },
-                        ].map(({ title, color, desc }) => (
-                            <div key={title} className="bg-slate-800 rounded-2xl p-4">
-                                <p className={`font-bold text-lg mb-1 ${color}`}>{title}</p>
-                                <p className="text-slate-300 text-sm leading-6">{desc}</p>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Complexity table */}
-                    <Card>
-                        <CardTitle>Time & Space Complexity</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden">
-                            <table className="w-full table-fixed text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-sm border-collapse">
-                                <thead>
-                                    <tr className="bg-slate-950">
-                                        {["Operation","Best Case","Average Case","Worst Case (Skewed)","Space"].map(h => (
-                                            <th key={h} className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-emerald-400 text-left">{h}</th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {[
-                                        ["Search",  "O(1)","O(log n)","O(n)","O(h)"],
-                                        ["Insert",  "O(1)","O(log n)","O(n)","O(h)"],
-                                        ["Delete",  "O(log n)","O(log n)","O(n)","O(h)"],
-                                        ["Min/Max", "O(1)","O(log n)","O(n)","O(1)"],
-                                        ["Traversal","O(n)","O(n)","O(n)","O(h)"],
-                                    ].map(([op, b, a, w, s], i) => (
-                                        <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-800/50">
-                                            <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-yellow-300 font-semibold">{op}</td>
-                                            <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-green-400 font-mono">{b}</td>
-                                            <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-cyan-400 font-mono">{a}</td>
-                                            <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-red-400 font-mono">{w}</td>
-                                            <td className="p-1 sm:p-2 lg:p-3 border border-slate-700 text-purple-400 font-mono">{s}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <p className="text-slate-500 text-xs mt-3">h = height of tree. Balanced BST: h = O(log n). Skewed BST (sorted input): h = O(n).</p>
-                    </Card>
-                </Section>
-
-                {/* INSERTION */}
-                <Section id="insertion">
-                    <SectionTitle>Insertion — Step by Step</SectionTitle>
-                    <InsertionVisualizer />
-                    <Card>
-                        <CardTitle>C Code — BST Insertion</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`#include <stdio.h>
-#include <stdlib.h>
-
-typedef struct Node {
-    int data;
-    struct Node *left, *right;
-} Node;
-
-Node* newNode(int val) {
-    Node* node = (Node*)malloc(sizeof(Node));
-    node->data = val;
-    node->left = node->right = NULL;
-    return node;
-}
-
-// Recursive insertion — O(h) time, O(h) space
-Node* insert(Node* root, int val) {
-    if (root == NULL) return newNode(val);  // base case: insert here
-    if (val < root->data)
-        root->left  = insert(root->left,  val);  // go left
-    else if (val > root->data)
-        root->right = insert(root->right, val);  // go right
-    // equal: ignore duplicate
-    return root;
-}
-
-// Iterative insertion — O(h) time, O(1) space
-Node* insertIterative(Node* root, int val) {
-    Node* newN = newNode(val);
-    if (!root) return newN;
-    Node* curr = root, *parent = NULL;
-    while (curr) {
-        parent = curr;
-        if (val < curr->data) curr = curr->left;
-        else if (val > curr->data) curr = curr->right;
-        else return root; // duplicate
+  const findMaxTrace = () => {
+    const path = [];
+    let cur = tree;
+    while (cur) {
+      path.push(cur.val);
+      if (!cur.right) break;
+      cur = cur.right;
     }
-    if (val < parent->data) parent->left  = newN;
-    else                    parent->right = newN;
-    return root;
-}`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
+    setHighlighted(
+      Object.fromEntries(
+        path.map((v, i) => [v, i === path.length - 1 ? "green" : "blue"])
+      )
+    );
+    setLog([
+      `🔍 Traversed strictly RIGHT: ${path.join(" → ")}`,
+      `✓ MAXIMUM ELEMENT = ${path[path.length - 1]} (Rightmost node). Time = O(H).`,
+    ]);
+  };
 
-                {/* DELETION */}
-                <Section id="deletion">
-                    <SectionTitle>Deletion — All 3 Cases</SectionTitle>
-                    <DeletionVisualizer />
-                    <Card>
-                        <CardTitle>C Code — BST Deletion (All 3 Cases)</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`Node* findMin(Node* root) {
-    while (root->left) root = root->left;
-    return root;  // leftmost node = minimum
+  const reset = () => {
+    setHighlighted({});
+    setLog(["Select Find Min or Find Max to trace."]);
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex gap-3 mb-4">
+        <button
+          type="button"
+          onClick={findMinTrace}
+          className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          ← Find Minimum (Leftmost)
+        </button>
+        <button
+          type="button"
+          onClick={findMaxTrace}
+          className="cursor-pointer rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          Find Maximum (Rightmost) →
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Clear Trace
+        </button>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono min-h-[44px]">
+        {log.map((l, i) => (
+          <p key={i} className={i === log.length - 1 ? "text-slate-900 font-bold" : "text-slate-600"}>
+            {l}
+          </p>
+        ))}
+      </div>
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
 }
 
-// Delete a node from BST — O(h) time, O(h) space
-Node* deleteNode(Node* root, int val) {
-    if (!root) return NULL;  // not found
+/* ── 4F. TRAVERSAL VISUALIZER (INORDER SORTED) ── */
+function TraversalVisualizer() {
+  const buildTree = () => {
+    nodeIdCounter = 600;
+    let t = null;
+    for (const v of [50, 30, 70, 20, 40, 60, 80]) t = bstInsert(t, v);
+    return t;
+  };
 
-    if (val < root->data)
-        root->left  = deleteNode(root->left,  val);  // search left
-    else if (val > root->data)
-        root->right = deleteNode(root->right, val);  // search right
-    else {
-        // CASE 1: Leaf node — no children
-        if (!root->left && !root->right) {
-            free(root);
-            return NULL;
-        }
-        // CASE 2: One child — replace with that child
-        if (!root->left) {
-            Node* temp = root->right;
-            free(root); return temp;
-        }
-        if (!root->right) {
-            Node* temp = root->left;
-            free(root); return temp;
-        }
-        // CASE 3: Two children — replace with in-order successor
-        Node* successor = findMin(root->right);   // smallest in right subtree
-        root->data  = successor->data;             // copy successor's value
-        root->right = deleteNode(root->right, successor->data); // delete successor
+  const [tree] = useState(buildTree);
+  const [mode, setMode] = useState("inorder");
+  const [visited, setVisited] = useState([]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const timerRef = useRef(null);
+
+  const orders = {
+    inorder: inorder(tree),
+    preorder: preorder(tree),
+    postorder: postorder(tree),
+    levelorder: levelorder(tree),
+  };
+
+  const descs = {
+    inorder: "Inorder (L → Root → R): Produces STRICTLY SORTED ascending sequence for any BST.",
+    preorder: "Preorder (Root → L → R): Useful for copying and serializing BST structures.",
+    postorder: "Postorder (L → R → Root): Bottom-up deletion and expression evaluation.",
+    levelorder: "Level Order (BFS): Visits nodes level by level horizontally using a FIFO queue.",
+  };
+
+  const play = () => {
+    if (isPlaying) {
+      clearInterval(timerRef.current);
+      setIsPlaying(false);
+      return;
     }
-    return root;
+    const order = orders[mode];
+    setVisited([]);
+    setIsPlaying(true);
+    let i = 0;
+    timerRef.current = setInterval(() => {
+      if (i >= order.length) {
+        clearInterval(timerRef.current);
+        setIsPlaying(false);
+        return;
+      }
+      setVisited(order.slice(0, i + 1));
+      i++;
+    }, 600);
+  };
+
+  const reset = () => {
+    clearInterval(timerRef.current);
+    setIsPlaying(false);
+    setVisited([]);
+  };
+
+  useEffect(() => {
+    reset();
+  }, [mode]);
+
+  useEffect(() => () => clearInterval(timerRef.current), []);
+
+  const highlighted = Object.fromEntries(
+    visited.map((v, i) => [v, i === visited.length - 1 ? "yellow" : "blue"])
+  );
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex flex-wrap gap-2 mb-4">
+        {["inorder", "preorder", "postorder", "levelorder"].map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setMode(m)}
+            className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-mono font-bold capitalize transition-colors ${
+              mode === m
+                ? "bg-slate-900 text-white"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs sm:text-sm font-mono text-blue-700 mb-3 font-semibold">
+        {descs[mode]}
+      </p>
+
+      <div className="flex gap-3 mb-4 items-center">
+        <button
+          type="button"
+          onClick={play}
+          className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          {isPlaying ? "⏸ Pause" : "▶ Animate Traversal"}
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono">
+        <span className="text-slate-500 font-bold block mb-1">Visited Order:</span>
+        <div className="flex flex-wrap gap-1.5">
+          {orders[mode].map((val, idx) => (
+            <span
+              key={idx}
+              className={`px-2 py-0.5 rounded border text-xs font-bold ${
+                idx < visited.length
+                  ? idx === visited.length - 1
+                    ? "bg-amber-100 border-amber-400 text-amber-900"
+                    : "bg-blue-100 border-blue-400 text-blue-900"
+                  : "bg-white border-slate-200 text-slate-400"
+              }`}
+            >
+              {val}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
 }
 
-// Usage:
-// root = deleteNode(root, 50);  // triggers Case 3 for 50 (has two children)`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
+/* ── 4G. BST VALIDATION VISUALIZER (INHERITED RANGES) ── */
+function ValidationVisualizer() {
+  const validTree = (() => {
+    nodeIdCounter = 700;
+    let t = null;
+    for (const v of [50, 30, 70, 20, 40, 60, 80]) t = bstInsert(t, v);
+    return t;
+  })();
 
-                {/* SEARCH */}
-                <Section id="search">
-                    <SectionTitle>Search — Path Visualization</SectionTitle>
-                    <SearchVisualizer />
-                    <Card>
-                        <CardTitle>C Code — BST Search</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`// Recursive search — O(h) time, O(h) space
-Node* search(Node* root, int val) {
-    if (!root || root->data == val) return root;
-    if (val < root->data) return search(root->left,  val);
-    return search(root->right, val);
-}
+  const invalidTree = (() => {
+    nodeIdCounter = 710;
+    const n = (v, l = null, r = null) => ({
+      val: v,
+      left: l,
+      right: r,
+      id: nodeIdCounter++,
+    });
+    // 60 is in left subtree of 50 -> INVALID!
+    return n(50, n(30, n(20), n(60)), n(70, n(65), n(80)));
+  })();
 
-// Iterative search — O(h) time, O(1) space (preferred)
-Node* searchIterative(Node* root, int val) {
-    while (root && root->data != val) {
-        if (val < root->data) root = root->left;
-        else                  root = root->right;
+  const [selectedTree, setSelectedTree] = useState("valid");
+  const tree = selectedTree === "valid" ? validTree : invalidTree;
+  const [steps, setSteps] = useState([]);
+  const [stepIdx, setStepIdx] = useState(-1);
+  const [highlighted, setHighlighted] = useState({});
+  const [finalValid, setFinalValid] = useState(null);
+
+  function getValidationSteps(root) {
+    const list = [];
+    function helper(node, min, max) {
+      if (!node) return true;
+      const valid = node.val > min && node.val < max;
+      list.push({
+        val: node.val,
+        min: min === -Infinity ? "-∞" : min,
+        max: max === Infinity ? "+∞" : max,
+        valid,
+        desc: valid
+          ? `✓ Node ${node.val} lies strictly inside (${min === -Infinity ? "-∞" : min}, ${
+              max === Infinity ? "+∞" : max
+            }). Valid!`
+          : `✗ VIOLATION: Node ${node.val} violates ancestral bound (${
+              min === -Infinity ? "-∞" : min
+            }, ${max === Infinity ? "+∞" : max})!`,
+      });
+      if (!valid) return false;
+      return helper(node.left, min, node.val) && helper(node.right, node.val, max);
     }
-    return root;  // NULL if not found, node if found
-}
+    const res = helper(root, -Infinity, Infinity);
+    return { list, res };
+  }
 
-// Find minimum (leftmost node)
-Node* findMin(Node* root) {
-    if (!root) return NULL;
-    while (root->left) root = root->left;
-    return root;
-}
+  const startValidate = () => {
+    const { list, res } = getValidationSteps(tree);
+    setSteps(list);
+    setStepIdx(0);
+    setHighlighted({ [list[0].val]: list[0].valid ? "green" : "red" });
+    setFinalValid(null);
+  };
 
-// Find maximum (rightmost node)
-Node* findMax(Node* root) {
-    if (!root) return NULL;
-    while (root->right) root = root->right;
-    return root;
-}`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
-
-                {/* TRAVERSALS */}
-                <Section id="traversals">
-                    <SectionTitle>Traversals — All 4 Types</SectionTitle>
-                    <TraversalVisualizer />
-                    <Card>
-                        <CardTitle>C Code — All Traversals</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`#include <stdio.h>
-
-// IN-ORDER: L → Root → R  →  sorted output for BST
-void inorder(Node* root) {
-    if (!root) return;
-    inorder(root->left);
-    printf("%d ", root->data);
-    inorder(root->right);
-}
-
-// PRE-ORDER: Root → L → R  →  used for tree copy
-void preorder(Node* root) {
-    if (!root) return;
-    printf("%d ", root->data);
-    preorder(root->left);
-    preorder(root->right);
-}
-
-// POST-ORDER: L → R → Root  →  used for deletion
-void postorder(Node* root) {
-    if (!root) return;
-    postorder(root->left);
-    postorder(root->right);
-    printf("%d ", root->data);
-}
-
-// LEVEL-ORDER (BFS) — uses a queue
-void levelorder(Node* root) {
-    if (!root) return;
-    Node* queue[100];
-    int front = 0, rear = 0;
-    queue[rear++] = root;
-    while (front < rear) {
-        Node* node = queue[front++];
-        printf("%d ", node->data);
-        if (node->left)  queue[rear++] = node->left;
-        if (node->right) queue[rear++] = node->right;
+  const nextStep = () => {
+    if (stepIdx + 1 >= steps.length) {
+      setFinalValid(steps.every((s) => s.valid));
+      return;
     }
+    const nxt = stepIdx + 1;
+    setStepIdx(nxt);
+    const h = {};
+    for (let i = 0; i <= nxt; i++) {
+      h[steps[i].val] = steps[i].valid ? "green" : "red";
+    }
+    setHighlighted(h);
+    if (nxt === steps.length - 1) setFinalValid(steps.every((s) => s.valid));
+  };
+
+  const reset = () => {
+    setSteps([]);
+    setStepIdx(-1);
+    setHighlighted({});
+    setFinalValid(null);
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs my-4">
+      <div className="flex flex-wrap gap-2 mb-4">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedTree("valid");
+            reset();
+          }}
+          className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-mono font-bold ${
+            selectedTree === "valid"
+              ? "bg-emerald-600 text-white"
+              : "border border-slate-300 bg-slate-50 text-slate-700"
+          }`}
+        >
+          ✓ Test Valid BST
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedTree("invalid");
+            reset();
+          }}
+          className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-mono font-bold ${
+            selectedTree === "invalid"
+              ? "bg-rose-600 text-white"
+              : "border border-slate-300 bg-slate-50 text-slate-700"
+          }`}
+        >
+          ✗ Test Invalid Tree (Hidden Trap)
+        </button>
+      </div>
+
+      <div className="flex gap-3 mb-4">
+        <button
+          type="button"
+          onClick={startValidate}
+          className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-xs font-mono font-bold"
+        >
+          Begin Range Check
+        </button>
+        <button
+          type="button"
+          onClick={nextStep}
+          disabled={steps.length === 0}
+          className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-slate-900 px-4 py-1.5 text-xs font-mono font-semibold"
+        >
+          Verify Next Node →
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="cursor-pointer rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-mono"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-xs font-mono min-h-[44px]">
+        {steps.length === 0 ? (
+          <p className="text-slate-500">
+            Click 'Begin Range Check' to test inherited [min, max] range at every node.
+          </p>
+        ) : (
+          steps.slice(0, stepIdx + 1).map((s, i) => (
+            <p
+              key={i}
+              className={s.valid ? "text-emerald-700 font-medium" : "text-rose-700 font-bold"}
+            >
+              {s.desc}
+            </p>
+          ))
+        )}
+      </div>
+
+      {finalValid !== null && (
+        <div
+          className={`p-3 rounded-lg font-mono text-xs font-bold mb-3 ${
+            finalValid
+              ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+              : "bg-rose-50 text-rose-800 border border-rose-300"
+          }`}
+        >
+          {finalValid
+            ? "✓ Confirmed: All nodes strictly satisfy ancestral bounds. This IS a valid BST."
+            : "✗ Confirmed: Found an ancestor boundary violation. This is NOT a valid BST."}
+        </div>
+      )}
+
+      <BSTTree root={tree} highlighted={highlighted} />
+    </div>
+  );
 }
 
-// For BST: [50, 30, 70, 20, 40, 60, 80]
-// In-order:    20 30 40 50 60 70 80  (sorted!)
-// Pre-order:   50 30 20 40 70 60 80
-// Post-order:  20 40 30 60 80 70 50
-// Level-order: 50 30 70 20 40 60 80`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
-
-                {/* VALIDATION */}
-                <Section id="validation">
-                    <SectionTitle>BST Validation</SectionTitle>
-                    <ValidationVisualizer />
-                    <Card>
-                        <CardTitle>C Code — BST Validation</CardTitle>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`#include <limits.h>
-#include <stdbool.h>
-
-// ❌ WRONG approach — only checks immediate children
-bool isValidBST_WRONG(Node* root) {
-    if (!root) return true;
-    if (root->left  && root->left->data  >= root->data) return false;
-    if (root->right && root->right->data <= root->data) return false;
-    return isValidBST_WRONG(root->left) && isValidBST_WRONG(root->right);
-    // FAILS for: 50→left=30→right=60  (60>50 but in left subtree of 50)
-}
-
-// ✅ CORRECT approach — pass valid range [min, max] bounds
-bool validate(Node* root, int min, int max) {
-    if (!root) return true;
-    if (root->data <= min || root->data >= max) return false;
-    return validate(root->left,  min,        root->data) &&
-           validate(root->right, root->data, max);
-}
-
-bool isValidBST(Node* root) {
-    return validate(root, INT_MIN, INT_MAX);
-}
-
-// Alternative: in-order traversal check
-bool isValidBST_Inorder(Node* root) {
-    static int prev = INT_MIN;
-    if (!root) return true;
-    if (!isValidBST_Inorder(root->left)) return false;
-    if (root->data <= prev) return false;
-    prev = root->data;
-    return isValidBST_Inorder(root->right);
-}`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
-
-                {/* BUILD YOUR OWN */}
-                <Section id="build">
-                    <SectionTitle>🛠 Build Your Own BST</SectionTitle>
-                    <p className="text-slate-300 text-lg mb-6 leading-8">
-                        Freely insert and delete nodes. Traversal results update live.
-                    </p>
-                    <BuildYourOwnBST />
-                </Section>
-
-                {/* C++ CODE */}
-                <Section id="cpp">
-                    <SectionTitle>C++ Complete Implementation</SectionTitle>
-                    <Card>
-                        <div className="w-full max-w-full overflow-hidden rounded-lg sm:rounded-xl bg-slate-950">
-                        <pre className="bg-slate-950 px-1 py-2.5 min-[380px]:px-1.5 sm:p-4 lg:p-5 text-green-400 font-mono text-[9px] min-[380px]:text-[10px] sm:text-[11px] lg:text-sm leading-[1.65] sm:leading-5 lg:leading-7 whitespace-pre-wrap break-words w-full max-w-full [tab-size:1] sm:[tab-size:2]">
-{`#include <iostream>
-#include <queue>
+/* ─────────────────────────────────────────
+   5. CURATED C++ CODE EXAMPLES
+───────────────────────────────────────── */
+const CODE_CPP_COMPLETE_BST = `#include <iostream>
 #include <climits>
+#include <queue>
 using namespace std;
 
 struct Node {
-    int data;
+    int val;
     Node *left, *right;
-    Node(int val) : data(val), left(nullptr), right(nullptr) {}
+    Node(int v) : val(v), left(nullptr), right(nullptr) {}
 };
 
-class BST {
+class BinarySearchTree {
 public:
     Node* root = nullptr;
 
-    void insert(int val) { root = insertRec(root, val); }
-    bool search(int val) { return searchRec(root, val); }
-    void remove(int val) { root = deleteRec(root, val); }
-    bool isValid()       { return validate(root, INT_MIN, INT_MAX); }
-    int  height()        { return getHeight(root); }
-    int  minimum()       { Node* m = findMin(root); return m ? m->data : -1; }
-    int  maximum()       { Node* m = findMax(root); return m ? m->data : -1; }
-
-    void inorder()    { inorderRec(root);     cout << "\\n"; }
-    void preorder()   { preorderRec(root);    cout << "\\n"; }
-    void postorder()  { postorderRec(root);   cout << "\\n"; }
-    void levelorder() {
-        if (!root) return;
-        queue<Node*> q;
-        q.push(root);
-        while (!q.empty()) {
-            Node* node = q.front(); q.pop();
-            cout << node->data << " ";
-            if (node->left)  q.push(node->left);
-            if (node->right) q.push(node->right);
+    // 1. SEARCH: O(h) time
+    bool search(int target) {
+        Node* cur = root;
+        while (cur) {
+            if (cur->val == target) return true;
+            cur = (target < cur->val) ? cur->left : cur->right;
         }
-        cout << "\\n";
+        return false;
+    }
+
+    // 2. INSERTION: O(h) time
+    void insert(int v) {
+        root = insertRec(root, v);
+    }
+
+    // 3. DELETION: O(h) time (handles leaf, 1-child, 2-children)
+    void remove(int v) {
+        root = deleteRec(root, v);
+    }
+
+    // 4. FIND MIN / MAX: O(h) time
+    int findMin() {
+        Node* cur = root;
+        while (cur && cur->left) cur = cur->left;
+        return cur ? cur->val : -1;
+    }
+
+    int findMax() {
+        Node* cur = root;
+        while (cur && cur->right) cur = cur->right;
+        return cur ? cur->val : -1;
     }
 
 private:
-    Node* insertRec(Node* root, int val) {
-        if (!root) return new Node(val);
-        if (val < root->data) root->left  = insertRec(root->left,  val);
-        else if (val > root->data) root->right = insertRec(root->right, val);
-        return root;
+    Node* insertRec(Node* node, int v) {
+        if (!node) return new Node(v);
+        if (v < node->val) node->left = insertRec(node->left, v);
+        else if (v > node->val) node->right = insertRec(node->right, v);
+        return node;
     }
-    bool searchRec(Node* root, int val) {
-        if (!root) return false;
-        if (root->data == val) return true;
-        return val < root->data ? searchRec(root->left, val) : searchRec(root->right, val);
-    }
-    Node* findMin(Node* root) {
-        while (root && root->left) root = root->left;
-        return root;
-    }
-    Node* findMax(Node* root) {
-        while (root && root->right) root = root->right;
-        return root;
-    }
-    Node* deleteRec(Node* root, int val) {
-        if (!root) return nullptr;
-        if (val < root->data)       root->left  = deleteRec(root->left,  val);
-        else if (val > root->data)  root->right = deleteRec(root->right, val);
+
+    Node* deleteRec(Node* node, int v) {
+        if (!node) return nullptr;
+        if (v < node->val) node->left = deleteRec(node->left, v);
+        else if (v > node->val) node->right = deleteRec(node->right, v);
         else {
-            if (!root->left)  return root->right;
-            if (!root->right) return root->left;
-            Node* succ = findMin(root->right);
-            root->data  = succ->data;
-            root->right = deleteRec(root->right, succ->data);
+            // Case 1 & 2: 0 or 1 child
+            if (!node->left) {
+                Node* temp = node->right;
+                delete node;
+                return temp;
+            } else if (!node->right) {
+                Node* temp = node->left;
+                delete node;
+                return temp;
+            }
+            // Case 3: 2 children -> replace with Inorder Successor
+            Node* succ = node->right;
+            while (succ->left) succ = succ->left;
+            node->val = succ->val;
+            node->right = deleteRec(node->right, succ->val);
         }
-        return root;
+        return node;
     }
-    bool validate(Node* root, int min, int max) {
-        if (!root) return true;
-        if (root->data <= min || root->data >= max) return false;
-        return validate(root->left, min, root->data) && validate(root->right, root->data, max);
-    }
-    int getHeight(Node* root) {
-        if (!root) return -1;
-        return 1 + max(getHeight(root->left), getHeight(root->right));
-    }
-    void inorderRec(Node* r)   { if (!r) return; inorderRec(r->left); cout<<r->data<<" "; inorderRec(r->right); }
-    void preorderRec(Node* r)  { if (!r) return; cout<<r->data<<" "; preorderRec(r->left); preorderRec(r->right); }
-    void postorderRec(Node* r) { if (!r) return; postorderRec(r->left); postorderRec(r->right); cout<<r->data<<" "; }
+};`;
+
+const CODE_CPP_SUCCESSOR_PREDECESSOR = `#include <iostream>
+using namespace std;
+
+struct Node {
+    int val;
+    Node *left, *right;
+    Node(int v) : val(v), left(nullptr), right(nullptr) {}
 };
 
-int main() {
-    BST bst;
-    for (int v : {50, 30, 70, 20, 40, 60, 80}) bst.insert(v);
+// Find Inorder Successor (smallest key > target) in O(h) time
+Node* getInorderSuccessor(Node* root, int target) {
+    Node* successor = nullptr;
+    Node* cur = root;
 
-    cout << "In-order:    "; bst.inorder();    // 20 30 40 50 60 70 80
-    cout << "Pre-order:   "; bst.preorder();   // 50 30 20 40 70 60 80
-    cout << "Post-order:  "; bst.postorder();  // 20 40 30 60 80 70 50
-    cout << "Level-order: "; bst.levelorder(); // 50 30 70 20 40 60 80
+    while (cur) {
+        if (target < cur->val) {
+            successor = cur; // Candidate ancestor
+            cur = cur->left;
+        } else {
+            cur = cur->right;
+        }
+    }
+    return successor;
+}
 
-    cout << "Search 40: "  << bst.search(40) << "\\n";  // 1 (true)
-    cout << "Height: "     << bst.height()   << "\\n";  // 2
-    cout << "Min: "        << bst.minimum()  << "\\n";  // 20
-    cout << "Max: "        << bst.maximum()  << "\\n";  // 80
-    cout << "Valid BST: "  << bst.isValid()  << "\\n";  // 1 (true)
+// Find Inorder Predecessor (largest key < target) in O(h) time
+Node* getInorderPredecessor(Node* root, int target) {
+    Node* predecessor = nullptr;
+    Node* cur = root;
 
-    bst.remove(50);  // Case 3: two children → replaced by 60
-    cout << "After deleting 50: "; bst.inorder(); // 20 30 40 60 70 80
-    return 0;
-}`}
-                        </pre>
-                        </div>
-                    </Card>
-                </Section>
+    while (cur) {
+        if (target > cur->val) {
+            predecessor = cur; // Candidate ancestor
+            cur = cur->right;
+        } else {
+            cur = cur->left;
+        }
+    }
+    return predecessor;
+}`;
 
-                {/* QUIZ */}
-                <Section id="quiz">
-                    <SectionTitle>BST MCQ Quiz</SectionTitle>
-                    <p className="text-slate-400 mb-2">{questions.length} questions — AKTU &amp; GATE exam-relevant.</p>
-                    <div className="flex flex-wrap gap-2 mb-6 text-xs">
-                        {[["Property","bg-emerald-500/20 text-emerald-400"],["Complexity","bg-yellow-500/20 text-yellow-400"],["Deletion","bg-red-500/20 text-red-400"],["Traversal","bg-blue-500/20 text-blue-400"],["Validation","bg-orange-500/20 text-orange-400"]].map(([l, c]) => (
-                            <span key={l} className={`px-2 py-0.5 rounded-full font-semibold ${c}`}>{l}</span>
-                        ))}
-                    </div>
-                    <Quiz />
-                </Section>
+const CODE_CPP_VALIDATE_BST = `#include <climits>
 
-                {/* INTERVIEW */}
-                <Section id="interview"><div className="[&_li]:!text-[8px] min-[380px]:[&_li]:!text-[9px] sm:[&_li]:!text-xs lg:[&_li]:!text-sm [&_li]:leading-4 sm:[&_li]:leading-5 [&_ul]:!space-y-1 sm:[&_ul]:!space-y-2">
-                    <SectionTitle>Important Interview Questions</SectionTitle>
-                    <BulletList items={[
-                        "Find the kth smallest element in a BST",
-                        "Find the lowest common ancestor (LCA) of two nodes in a BST",
-                        "Convert a sorted array to a balanced BST",
-                        "Find the floor and ceil of a given value in BST",
-                        "Check if two BSTs are identical",
-                        "Find all pairs with a given sum in a BST",
-                        "Convert BST to doubly linked list (in-place)",
-                        "Merge two BSTs into a single balanced BST",
-                        "Find the in-order successor and predecessor of a node",
-                        "Validate if a binary tree is a BST",
-                        "Find the largest BST subtree in a binary tree",
-                        "Count nodes in complete binary tree in O(log²n)",
-                        "Serialize and deserialize a BST",
-                        "Find the distance between two nodes in a BST",
-                    ]} />
-                </div>
-                </Section>
+struct Node {
+    int val;
+    Node *left, *right;
+};
 
-                {/* LEETCODE */}
-                <Section id="leetcode">
-                    <SectionTitle>Recommended LeetCode Problems</SectionTitle>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-3">
-                        {[
-                            { num: 700, title: "Search in a Binary Search Tree",             diff: "Easy",   tag: "BST Search" },
-                            { num: 701, title: "Insert into a Binary Search Tree",           diff: "Medium", tag: "BST Insert" },
-                            { num: 450, title: "Delete Node in a BST",                      diff: "Medium", tag: "BST Delete" },
-                            { num: 98,  title: "Validate Binary Search Tree",               diff: "Medium", tag: "BST Validation" },
-                            { num: 94,  title: "Binary Tree Inorder Traversal",             diff: "Easy",   tag: "Traversal" },
-                            { num: 230, title: "Kth Smallest Element in a BST",             diff: "Medium", tag: "In-Order" },
-                            { num: 235, title: "Lowest Common Ancestor of a BST",           diff: "Medium", tag: "BST Property" },
-                            { num: 108, title: "Convert Sorted Array to Binary Search Tree", diff: "Easy",   tag: "BST Construction" },
-                            { num: 530, title: "Minimum Absolute Difference in BST",        diff: "Easy",   tag: "In-Order" },
-                            { num: 501, title: "Find Mode in Binary Search Tree",           diff: "Easy",   tag: "In-Order" },
-                            { num: 285, title: "Inorder Successor in BST",                  diff: "Medium", tag: "BST Traversal" },
-                            { num: 538, title: "Convert BST to Greater Tree",               diff: "Medium", tag: "Reverse In-Order" },
-                            { num: 99,  title: "Recover Binary Search Tree",                diff: "Medium", tag: "BST Validation" },
-                            { num: 173, title: "Binary Search Tree Iterator",               diff: "Medium", tag: "Stack / In-Order" },
-                            { num: 1008, title: "Construct BST from Preorder Traversal",    diff: "Medium", tag: "BST Construction" },
-                        ].map(({ num, title, diff, tag }) => (
-                            <div key={num} className="bg-slate-800 rounded-lg sm:rounded-xl px-1.5 py-1.5 sm:p-3 lg:p-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-0.5 sm:gap-3 min-w-0">
-                                <div className="flex items-center gap-1 sm:gap-3 min-w-0">
-                                    <span className="text-slate-500 font-mono text-[5px] min-[380px]:text-[6px] sm:text-[10px] lg:text-sm w-6 sm:w-8 shrink-0 whitespace-nowrap">#{num}</span>
-                                    <span className="text-white text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-sm font-medium leading-tight min-w-0">{title}</span>
-                                </div>
-                                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                                    <span className="text-[4px] min-[380px]:text-[5px] sm:text-[10px] lg:text-xs bg-slate-700 text-slate-300 px-1 sm:px-2 py-0.5 rounded whitespace-nowrap">{tag}</span>
-                                    <span className={`text-[4px] min-[380px]:text-[5px] sm:text-[10px] lg:text-xs font-bold px-1 sm:px-2 py-0.5 rounded whitespace-nowrap
-                                        ${diff === "Easy"   ? "bg-green-500/20 text-green-400"   :
-                                          diff === "Medium" ? "bg-yellow-500/20 text-yellow-400" :
-                                          "bg-red-500/20 text-red-400"}`}>{diff}</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </Section>
+// Range-based validation: O(n) time, O(h) stack space
+bool validate(Node* root, long long minVal, long long maxVal) {
+    if (!root) return true;
+    if (root->val <= minVal || root->val >= maxVal) return false;
 
-                {/* QUICK REVISION */}
-                <div className="bg-emerald-950 border border-emerald-500 p-3 sm:p-5 lg:p-5 xl:p-6 rounded-xl sm:rounded-2xl lg:rounded-3xl mb-5 sm:mb-7 lg:mb-10">
-                    <h2 className="text-base min-[380px]:text-lg sm:text-xl lg:text-3xl xl:text-4xl font-bold text-emerald-400 mb-3 sm:mb-4 lg:mb-6">⚡ Quick Revision Notes</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-3">
-                        {[
-                            "BST property: left subtree < node < right subtree (for ALL ancestors, not just immediate parent)",
-                            "In-order traversal of BST always gives sorted ascending output",
-                            "Balanced BST: O(log n) for search/insert/delete. Skewed (worst): O(n)",
-                            "Deletion Case 1 (leaf): remove directly. Case 2 (1 child): bypass. Case 3 (2 children): replace with in-order successor",
-                            "In-order successor = smallest node in right subtree (keep going left from right child)",
-                            "BST validation: pass (min, max) bounds to each node — checking only immediate parent is WRONG",
-                            "Level-order traversal uses a QUEUE. All other traversals use STACK (recursion)",
-                            "Height of balanced BST with n nodes = ⌊log₂(n)⌋",
-                            "Minimum nodes in BST of height h = h+1 (skewed). Maximum = 2^(h+1) - 1 (perfect)",
-                            "Sorted insertion into BST produces a skewed tree (linked list) — O(n) operations",
-                        ].map((note, i) => (
-                            <div key={i} className="flex items-start gap-1 sm:gap-2 text-slate-300 text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm leading-4 sm:leading-5">
-                                <span className="text-emerald-400 mt-0.5">✓</span>
-                                <span>{note}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+    return validate(root->left, minVal, root->val) &&
+           validate(root->right, root->val, maxVal);
+}
 
-            </div>
+bool isValidBST(Node* root) {
+    return validate(root, LLONG_MIN, LLONG_MAX);
+}`;
+
+const CODE_CPP_LCA = `struct Node {
+    int val;
+    Node *left, *right;
+};
+
+// Lowest Common Ancestor in BST: O(h) time, O(1) space
+Node* lowestCommonAncestor(Node* root, Node* p, Node* q) {
+    Node* cur = root;
+    while (cur) {
+        if (p->val < cur->val && q->val < cur->val) {
+            cur = cur->left;
+        } else if (p->val > cur->val && q->val > cur->val) {
+            cur = cur->right;
+        } else {
+            return cur; // Split point: this is the LCA!
+        }
+    }
+    return nullptr;
+}`;
+
+const CODE_CPP_KTH_SMALLEST = `#include <stack>
+using namespace std;
+
+struct Node {
+    int val;
+    Node *left, *right;
+};
+
+// Kth Smallest Element using iterative inorder: O(h + k) time
+int kthSmallest(Node* root, int k) {
+    stack<Node*> st;
+    Node* cur = root;
+
+    while (cur || !st.empty()) {
+        while (cur) {
+            st.push(cur);
+            cur = cur->left;
+        }
+        cur = st.top();
+        st.pop();
+        if (--k == 0) return cur->val;
+        cur = cur->right;
+    }
+    return -1;
+}`;
+
+/* ─────────────────────────────────────────
+   6. COMPREHENSIVE BST FORMULA SHEET
+───────────────────────────────────────── */
+function BSTFormulaSheet() {
+  return (
+    <div className="w-full space-y-10 my-6">
+      {/* ── CONVENTIONS CALLOUT ── */}
+      <div className="border-l-2 border-blue-600 bg-blue-50/50 p-4 sm:p-5 rounded-r-xl">
+        <span className="text-blue-700 font-mono text-[11px] font-bold uppercase tracking-wider block mb-1">
+          STANDARD BST CONVENTIONS &amp; HEIGHT METRIC
+        </span>
+        <div className="text-xs sm:text-sm text-slate-800 space-y-1 font-medium leading-relaxed">
+          <p>
+            • <strong className="font-mono text-slate-900">Height (H):</strong> Measured in{" "}
+            <span className="font-mono font-bold text-blue-700">edges</span> on the longest downward path from the node to a leaf.
+            Height of a single-node BST = <span className="font-mono font-bold">0</span>; Height of empty BST ={" "}
+            <span className="font-mono font-bold">-1</span>.
+          </p>
+          <p>
+            • <strong className="font-mono text-slate-900">Ordering Invariant:</strong> For every node u, all keys in the left subtree &lt; u.val &lt; all keys in the right subtree. Keys are assumed distinct.
+          </p>
         </div>
+      </div>
+
+      {/* ── A. BST BASIC PROPERTIES & EDGE FORMULAS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION A</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            BST Basic Formulas &amp; Structural Bounds
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Universal graph and tree identities that apply directly to all Binary Search Trees.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total number of nodes / keys in the BST"],
+            ["E", "total number of edges"],
+            ["H", "height of the BST measured in edges"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="border-l-2 border-blue-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Edges in BST
+            </span>
+            <p className="font-mono text-sm font-bold text-blue-700 mb-1">E = N - 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Every key except the single root has exactly one incoming parent edge.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-blue-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Nodes from Edges
+            </span>
+            <p className="font-mono text-sm font-bold text-blue-700 mb-1">N = E + 1</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Given E edges, the BST contains exactly E + 1 nodes.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-emerald-600 pl-3.5 py-2 bg-white border border-slate-200/80 rounded-r-lg p-3">
+            <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-0.5">
+              Sum of Degrees
+            </span>
+            <p className="font-mono text-sm font-bold text-emerald-800 mb-1">Σ deg(v) = 2(N - 1)</p>
+            <p className="text-xs text-slate-600">
+              <strong className="text-slate-800">Meaning:</strong> Each edge contributes 2 to the sum of vertex degrees (Handshaking lemma).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── B. HEIGHT / NODE RELATIONSHIPS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION B</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Height &amp; Node Count Relationships
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Theoretical upper and lower bounds connecting total keys N and height H.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total keys in BST"],
+            ["H", "height measured in edges (root at height 0)"],
+          ]}
+        />
+
+        <div className="w-full overflow-x-auto border-t border-b border-slate-200 my-3">
+          <table className="w-full min-w-[640px] text-xs sm:text-sm border-collapse text-left">
+            <thead>
+              <tr className="border-b border-slate-300 bg-slate-100/70">
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-900">Metric / Property</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-blue-700">Formula</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-700">Short Meaning / Derivation</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-mono text-xs">
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max nodes for height H</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">2^(H+1) - 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Sum of geometric progression 1 + 2 + 4 + ... + 2^H.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Min nodes for height H</td>
+                <td className="py-2.5 px-3 font-bold text-blue-700">H + 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Degenerates into a single linear skewed path with 1 node per level.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Max possible height for N nodes</td>
+                <td className="py-2.5 px-3 font-bold text-rose-700">N - 1</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Worst-case skewed tree formed when keys are inserted in sorted order.</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Min possible height for N nodes</td>
+                <td className="py-2.5 px-3 font-bold text-emerald-700">⌈log₂(N + 1)⌉ - 1 = ⌊log₂ N⌋</td>
+                <td className="py-2.5 px-3 text-slate-600 font-sans">Achieved when the BST is completely height-balanced.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── C. PERFECT & FULL BST FORMULAS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION C</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Perfect &amp; Full Binary Search Tree Formulas
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Equations governing saturated and strictly branched BST structures.
+        </p>
+
+        <div className="grid sm:grid-cols-2 gap-6 my-2">
+          {/* Perfect BST */}
+          <div className="border border-slate-200 bg-white rounded-xl p-4 sm:p-5 shadow-2xs">
+            <h4 className="font-mono font-bold text-sm text-slate-900 uppercase tracking-wider mb-2">
+              Perfect BST (All Levels Full)
+            </h4>
+            <FormulaVariables
+              vars={[
+                ["N", "total keys"],
+                ["H", "height in edges"],
+                ["L", "leaf count"],
+                ["I", "internal nodes"],
+              ]}
+            />
+            <div className="space-y-2 font-mono text-xs border-t border-slate-100 pt-3">
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Keys (N):</span>
+                <span className="font-bold text-emerald-700 text-sm">N = 2^(H+1) - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Leaves (L):</span>
+                <span className="font-bold text-emerald-700 text-sm">L = 2^H</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Internal Nodes (I):</span>
+                <span className="font-bold text-slate-900 text-sm">I = 2^H - 1 = L - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-500">Total Nodes from Leaves:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2L - 1</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Full / Strict BST */}
+          <div className="border border-slate-200 bg-white rounded-xl p-4 sm:p-5 shadow-2xs">
+            <h4 className="font-mono font-bold text-sm text-slate-900 uppercase tracking-wider mb-2">
+              Full / Strict BST (0 or 2 Children)
+            </h4>
+            <FormulaVariables
+              vars={[
+                ["N", "total keys"],
+                ["I", "internal nodes (2 children)"],
+                ["L", "leaf nodes (0 children)"],
+              ]}
+            />
+            <div className="space-y-2 font-mono text-xs border-t border-slate-100 pt-3">
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Leaves vs Internal Nodes:</span>
+                <span className="font-bold text-blue-700 text-sm">L = I + 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes from I:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2I + 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-50">
+                <span className="text-slate-500">Total Nodes from L:</span>
+                <span className="font-bold text-slate-900 text-sm">N = 2L - 1</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-500">Internal Nodes from N:</span>
+                <span className="font-bold text-slate-900 text-sm">I = (N - 1) / 2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── D. BST COMPLEXITY & ASYMPTOTICS ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION D</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            BST Complexity Asymptotics (Balanced vs Skewed)
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          Search, Insert, and Delete follow a single root-to-leaf path and run in <code className="font-mono font-bold text-blue-700">O(H)</code> time.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "number of nodes"],
+            ["H", "tree height (H = O(log N) balanced, H = O(N) skewed)"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 gap-4 my-2">
+          <div className="border-l-2 border-emerald-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-emerald-800 uppercase tracking-wider block mb-1">
+              Balanced BST (Height-Balanced)
+            </span>
+            <div className="text-xs font-mono text-slate-800 space-y-1.5">
+              <p>• <strong className="text-slate-900">Height:</strong> <span className="font-bold text-emerald-700">H = O(log N)</span></p>
+              <p>• <strong className="text-slate-900">Search:</strong> <span className="font-bold text-emerald-700">O(log N)</span></p>
+              <p>• <strong className="text-slate-900">Insert:</strong> <span className="font-bold text-emerald-700">O(log N)</span></p>
+              <p>• <strong className="text-slate-900">Delete:</strong> <span className="font-bold text-emerald-700">O(log N)</span></p>
+            </div>
+          </div>
+
+          <div className="border-l-2 border-rose-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-rose-800 uppercase tracking-wider block mb-1">
+              Worst-Case Skewed BST (Degenerate)
+            </span>
+            <div className="text-xs font-mono text-slate-800 space-y-1.5">
+              <p>• <strong className="text-slate-900">Height:</strong> <span className="font-bold text-rose-700">H = N - 1</span></p>
+              <p>• <strong className="text-slate-900">Search:</strong> <span className="font-bold text-rose-700">O(N)</span> (degrades to linear linked list)</p>
+              <p>• <strong className="text-slate-900">Insert:</strong> <span className="font-bold text-rose-700">O(N)</span></p>
+              <p>• <strong className="text-slate-900">Delete:</strong> <span className="font-bold text-rose-700">O(N)</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── E. UNIQUE BSTs (CATALAN FORMULA) ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-blue-700 font-mono text-xs font-bold">SECTION E</span>
+          <span className="text-slate-300">/</span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Unique Binary Search Trees (Catalan Number Formula)
+          </h3>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-700 mb-3 leading-relaxed font-medium">
+          The number of structurally unique Binary Search Trees that can be formed from <span className="font-mono font-bold">N</span> distinct keys follows the <span className="font-mono font-bold text-blue-700">Catalan Number</span> C<sub>N</sub>.
+        </p>
+
+        <FormulaVariables
+          vars={[
+            ["N", "number of distinct keys"],
+            ["C_N", "number of structurally unique BSTs formed by N keys"],
+          ]}
+        />
+
+        <div className="grid sm:grid-cols-2 gap-4 my-2">
+          <div className="border-l-2 border-purple-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-purple-900 uppercase tracking-wider block mb-1">
+              Catalan Closed-Form Formula
+            </span>
+            <p className="font-mono text-sm font-bold text-purple-700 mb-1">
+              C_N = (1 / (N + 1)) × (2N)! / (N! × N!)
+            </p>
+            <p className="text-xs text-slate-600 font-sans">
+              Values: C₀ = 1, C₁ = 1, C₂ = 2, C₃ = 5, C₄ = 14, C₅ = 42.
+            </p>
+          </div>
+
+          <div className="border-l-2 border-purple-600 pl-3.5 py-2.5 bg-white border border-slate-200 rounded-r-lg">
+            <span className="font-mono text-xs font-bold text-purple-900 uppercase tracking-wider block mb-1">
+              Catalan Recurrence Relation
+            </span>
+            <p className="font-mono text-sm font-bold text-purple-700 mb-1">
+              C_N = Σ (C_i × C_(N - 1 - i)) for i = 0 to N - 1
+            </p>
+            <p className="text-xs text-slate-600 font-sans">
+              Each key i serves as the root, with i keys in the left subtree and N - 1 - i keys in the right subtree.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── F. QUICK BST EXAM TABLE ── */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-blue-700 font-mono text-xs font-bold">SECTION F</span>
+            <span className="text-slate-300">/</span>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+              ⚡ Most Important BST Formulas (Quick Exam Cheat Sheet)
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2 py-0.5 rounded">
+            AKTU / GATE / Interviews
+          </span>
+        </div>
+
+        <FormulaVariables
+          vars={[
+            ["N", "total nodes / keys"],
+            ["H", "height in edges"],
+            ["L", "leaf count"],
+            ["I", "internal nodes"],
+            ["BF", "balance factor"],
+            ["C_N", "Catalan number"],
+          ]}
+        />
+
+        <div className="w-full overflow-x-auto border-t border-b border-slate-200 my-2">
+          <table className="w-full min-w-[700px] text-xs sm:text-sm border-collapse text-left">
+            <thead>
+              <tr className="border-b border-slate-300 bg-slate-100/70">
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-900">Concept / Operation</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-blue-700">Primary Formula</th>
+                <th className="py-2.5 px-3 font-mono font-bold text-slate-700">Exam Note / Tip</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-mono text-xs">
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">BST Invariant</td>
+                <td className="py-2 px-3 font-bold text-blue-700">Left &lt; Root &lt; Right</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Must hold across entire left and right subtrees recursively.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Inorder Traversal</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">Inorder(BST) = Strictly Sorted</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Provides ascending sequence in linear O(N) time.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Search / Insert / Delete Time</td>
+                <td className="py-2 px-3 font-bold text-blue-700">O(H)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Follows a single root-to-leaf path.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Balanced BST Height</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">H = ⌊log₂ N⌋ = O(log N)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Guarantees logarithmic operational runtime.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Worst-Case Skewed Height</td>
+                <td className="py-2 px-3 font-bold text-rose-700">H = N - 1</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Occurs when inserting sorted keys (e.g. 1, 2, 3, 4).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Minimum Key Node</td>
+                <td className="py-2 px-3 font-bold text-blue-700">Leftmost node (while left != NULL)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Runs in O(H) time.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Maximum Key Node</td>
+                <td className="py-2 px-3 font-bold text-blue-700">Rightmost node (while right != NULL)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Runs in O(H) time.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Inorder Successor (has right child)</td>
+                <td className="py-2 px-3 font-bold text-purple-700">Min(node-&gt;right)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Leftmost node in the right subtree.</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">AVL Balance Factor</td>
+                <td className="py-2 px-3 font-bold text-emerald-700">BF = hL - hR ∈ [-1, 0, +1]</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">AVL is a strictly self-balancing BST enforcing O(log N).</td>
+              </tr>
+              <tr>
+                <td className="py-2 px-3 font-semibold text-slate-900">Number of Unique BSTs</td>
+                <td className="py-2 px-3 font-bold text-purple-700">C_N = (1 / (N+1)) × (2N choose N)</td>
+                <td className="py-2 px-3 text-slate-600 font-sans">Catalan number formula for N distinct keys.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   7. 25-QUESTION EXAM-GRADE BST QUIZ
+───────────────────────────────────────── */
+const questions = [
+  {
+    question: "What is the defining invariant of a Binary Search Tree (BST) for distinct keys?",
+    options: [
+      "All nodes must have exactly 2 children",
+      "Left subtree values < root value < right subtree values",
+      "Tree height is always strictly floor(log2 N)",
+      "All leaves must reside at the same depth",
+    ],
+    answer: "Left subtree values < root value < right subtree values",
+    explanation:
+      "For every node in a BST, all keys in its left subtree are strictly smaller, and all keys in its right subtree are strictly larger.",
+  },
+  {
+    question: "Which traversal of a Binary Search Tree produces elements in ascending sorted order?",
+    options: ["Preorder", "Inorder", "Postorder", "Level Order"],
+    answer: "Inorder",
+    explanation:
+      "Inorder visits Left Subtree (< root), then Root, then Right Subtree (> root), naturally generating a sorted sequence in O(N) time.",
+  },
+  {
+    question: "What is the worst-case time complexity of searching for a key in an unbalanced BST of N nodes?",
+    options: ["O(1)", "O(log N)", "O(N)", "O(N log N)"],
+    answer: "O(N)",
+    explanation:
+      "When keys are inserted in sorted or reverse-sorted order, the BST degenerates into a linear chain (linked list) of height N - 1, causing search to take O(N) time.",
+  },
+  {
+    question: "When deleting a node with two children from a BST, what replaces its value?",
+    options: [
+      "Its parent node",
+      "Its Inorder Successor or Inorder Predecessor",
+      "Its left child directly",
+      "The deepest right leaf",
+    ],
+    answer: "Its Inorder Successor or Inorder Predecessor",
+    explanation:
+      "Replacing with either the Inorder Successor (min in right subtree) or Inorder Predecessor (max in left subtree) preserves the BST ordering property.",
+  },
+  {
+    question: "Where is the minimum key located in any non-empty Binary Search Tree?",
+    options: [
+      "At the root node",
+      "At the leftmost node of the tree",
+      "At the rightmost node of the tree",
+      "At the first leaf in level order",
+    ],
+    answer: "At the leftmost node of the tree",
+    explanation:
+      "Because all left subtree keys are smaller than their parents, traversing left pointers until reaching NULL always leads to the minimum key.",
+  },
+  {
+    question: "In a BST with N nodes, what is the best-case (minimum) possible height measured in edges?",
+    options: ["floor(log2 N)", "N / 2", "N - 1", "2 * log2 N"],
+    answer: "floor(log2 N)",
+    explanation:
+      "When the BST is completely balanced and all levels are packed, the height in edges is given by floor(log2 N).",
+  },
+  {
+    question: "How is the Inorder Successor of a node found if the node has a non-empty right subtree?",
+    options: [
+      "The root of the whole tree",
+      "The right child directly",
+      "The leftmost node in the node's right subtree",
+      "The rightmost node in the node's left subtree",
+    ],
+    answer: "The leftmost node in the node's right subtree",
+    explanation:
+      "The Inorder Successor is the smallest key greater than the current key, which is the minimum (leftmost) element in its right subtree.",
+  },
+  {
+    question: "Why is validating a BST by simply checking 'left < root && right > root' at each node incorrect?",
+    options: [
+      "It only checks binary tree degree",
+      "It ignores ancestral bounds: a node in the left subtree might exceed an ancestor",
+      "It causes an infinite recursion loop",
+      "It fails when height exceeds 3",
+    ],
+    answer: "It ignores ancestral bounds: a node in the left subtree might exceed an ancestor",
+    explanation:
+      "BST constraints apply to the entire subtree. For example, 50 -> left=30 -> right=60 passes local checks (60>30) but violates the ancestor 50 (since 60 > 50 in left subtree).",
+  },
+  {
+    question: "What is the time complexity to find the Lowest Common Ancestor (LCA) of two nodes in a BST of height H?",
+    options: ["O(1)", "O(H)", "O(N log N)", "O(H^2)"],
+    answer: "O(H)",
+    explanation:
+      "Using the BST property, we traverse down from the root: if both values are smaller, go left; if both are greater, go right; otherwise, the current node is the LCA in O(H) time.",
+  },
+  {
+    question: "How can the Kth smallest element in a BST be retrieved most efficiently?",
+    options: [
+      "By sorting preorder traversal in O(N log N)",
+      "By stopping at the Kth visited node in an Inorder traversal in O(H + K) time",
+      "By taking the Kth level in BFS",
+      "By repeatedly deleting the root K times",
+    ],
+    answer: "By stopping at the Kth visited node in an Inorder traversal in O(H + K) time",
+    explanation:
+      "Since Inorder traversal visits nodes in ascending order, the Kth node visited during Inorder traversal is precisely the Kth smallest element.",
+  },
+  {
+    question: "How many structurally unique Binary Search Trees can be constructed using N = 3 distinct keys?",
+    options: ["3", "5", "6", "9"],
+    answer: "5",
+    explanation:
+      "The count of unique BSTs is the 3rd Catalan number: C_3 = (1 / 4) * (6! / (3! * 3!)) = (1 / 4) * 20 = 5.",
+  },
+  {
+    question: "If keys [10, 20, 30, 40, 50] are inserted in that exact order into an empty BST, what is the resulting height in edges?",
+    options: ["2", "3", "4", "5"],
+    answer: "4",
+    explanation:
+      "Each subsequent key is larger than the previous one, forming a single right-skewed chain of 5 nodes with 4 edges (H = N - 1 = 4).",
+  },
+  {
+    question: "What is the primary difference between a generic Binary Tree and a Binary Search Tree?",
+    options: [
+      "Binary Trees have at most 3 children; BSTs have 2",
+      "BST enforces an ordering property (left < root < right); generic Binary Tree does not",
+      "Binary Trees are always balanced; BSTs are never balanced",
+      "BST nodes cannot hold integer values",
+    ],
+    answer: "BST enforces an ordering property (left < root < right); generic Binary Tree does not",
+    explanation:
+      "A Binary Tree simply limits every node to at most two children without any value ordering constraints, whereas a BST enforces the left < root < right key ordering invariant.",
+  },
+  {
+    question: "What is the time complexity to find the Inorder Predecessor in a balanced BST of N nodes?",
+    options: ["O(1)", "O(log N)", "O(N)", "O(N log N)"],
+    answer: "O(log N)",
+    explanation:
+      "Finding predecessor involves either descending to the rightmost node of the left subtree or climbing ancestor links, both bounded by tree height H = O(log N).",
+  },
+  {
+    question: "When deleting a leaf node in a BST (Case 1), what restructuring is required?",
+    options: [
+      "Rotate the parent left",
+      "Simply set the parent's corresponding left/right pointer to NULL and free the node",
+      "Replace with the root value",
+      "Re-insert all nodes in the tree",
+    ],
+    answer: "Simply set the parent's corresponding left/right pointer to NULL and free the node",
+    explanation:
+      "Because a leaf node has no children, it can be deleted directly without any child promotion or replacement.",
+  },
+  {
+    question: "What is the formula for the number of edges E in any BST containing N nodes?",
+    options: ["E = N", "E = N - 1", "E = 2N", "E = log2 N"],
+    answer: "E = N - 1",
+    explanation:
+      "Every tree with N nodes is connected and acyclic, and always contains exactly E = N - 1 edges.",
+  },
+  {
+    question: "In a self-balancing AVL Tree (which is a balanced BST), what is the permissible range for a node's Balance Factor?",
+    options: ["[-2, +2]", "[-1, 0, +1]", "[0, 1]", "[-1, +1]"],
+    answer: "[-1, 0, +1]",
+    explanation:
+      "An AVL tree enforces that balance factor = height(left) - height(right) must stay in [-1, 0, +1] for every node to ensure O(log N) operations.",
+  },
+  {
+    question: "If a BST contains 15 nodes and is perfectly balanced, what is its height in edges?",
+    options: ["3", "4", "7", "14"],
+    answer: "3",
+    explanation:
+      "For a perfect tree, N = 2^(H+1) - 1. So 15 = 2^(H+1) - 1 => 2^(H+1) = 16 = 2^4 => H = 3 edges.",
+  },
+  {
+    question: "In Range Query on a BST within [low, high], when can the entire left subtree of node X be pruned?",
+    options: [
+      "When X.val > high",
+      "When X.val < low",
+      "When X.val == low",
+      "Left subtrees can never be pruned",
+    ],
+    answer: "When X.val < low",
+    explanation:
+      "If node X has key < low, all keys in its left subtree are even smaller (< X.val < low), so none can fall in [low, high] and the left subtree can be safely skipped.",
+  },
+  {
+    question: "What is the auxiliary space complexity of iterative BST search?",
+    options: ["O(1)", "O(log N)", "O(N)", "O(N^2)"],
+    answer: "O(1)",
+    explanation:
+      "Iterative search uses a simple pointer loop without recursion or stack allocation, requiring constant O(1) auxiliary space.",
+  },
+  {
+    question: "Given two traversal sequences, which traversal MUST be provided along with Preorder to uniquely reconstruct a Binary Tree?",
+    options: ["Level order", "Postorder", "Inorder", "Reverse preorder"],
+    answer: "Inorder",
+    explanation:
+      "Preorder identifies the root, but only Inorder partitions elements into left and right subtrees around that root.",
+  },
+  {
+    question: "In a full binary search tree with 12 leaf nodes, how many internal nodes does it contain?",
+    options: ["10", "11", "12", "23"],
+    answer: "11",
+    explanation:
+      "For any full binary tree, Leaves L = Internal Nodes I + 1. So I = L - 1 = 12 - 1 = 11.",
+  },
+  {
+    question: "What is the Catalan number recurrence formula used to count unique BSTs?",
+    options: [
+      "C_N = 2 * C_(N-1)",
+      "C_N = Σ (C_i * C_(N-1-i)) for i = 0 to N-1",
+      "C_N = C_(N-1) + C_(N-2)",
+      "C_N = N * C_(N-1)",
+    ],
+    answer: "C_N = Σ (C_i * C_(N-1-i)) for i = 0 to N-1",
+    explanation:
+      "Summing over all possible roots i: with i keys on the left (C_i trees) and N-1-i keys on the right (C_(N-1-i) trees) yields C_N = Σ (C_i * C_(N-1-i)).",
+  },
+  {
+    question: "When deleting a node with 1 child in a BST (Case 2), what replaces the target node?",
+    options: [
+      "Its parent",
+      "Its single child",
+      "Its sibling",
+      "The root node",
+    ],
+    answer: "Its single child",
+    explanation:
+      "The target node is bypassed by reconnecting its parent directly to its only existing child.",
+  },
+  {
+    question: "What is the time complexity of deleting a node with two children from a balanced BST?",
+    options: ["O(1)", "O(log N)", "O(N)", "O(N log N)"],
+    answer: "O(log N)",
+    explanation:
+      "Finding the inorder successor takes O(H) time, copying the value takes O(1), and deleting the successor takes O(H). In a balanced tree H = O(log N), so total time is O(log N).",
+  },
+];
+
+function Quiz() {
+  const [current, setCurrent] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [done, setDone] = useState(false);
+  const q = questions[current];
+
+  const choose = (opt) => {
+    if (selected) return;
+    setSelected(opt);
+    if (opt === q.answer) setScore((s) => s + 1);
+  };
+  const next = () => {
+    setSelected(null);
+    if (current + 1 < questions.length) setCurrent((c) => c + 1);
+    else setDone(true);
+  };
+  const restart = () => {
+    setCurrent(0);
+    setScore(0);
+    setSelected(null);
+    setDone(false);
+  };
+
+  if (done) {
+    const pct = Math.round((score / questions.length) * 100);
+    const color =
+      pct >= 80 ? "text-emerald-700" : pct >= 50 ? "text-amber-800" : "text-rose-700";
+    return (
+      <div className="text-center py-8 sm:py-10 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div className="text-4xl sm:text-5xl mb-3">{pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📖"}</div>
+        <SectionMarker>TEST COMPLETE</SectionMarker>
+        <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 mb-2 font-mono">
+          BST Assessment Finished!
+        </h3>
+        <p className={`text-5xl sm:text-6xl font-extrabold mb-2 font-mono ${color}`}>{pct}%</p>
+        <p className="text-slate-700 mb-6 text-sm font-mono font-semibold">
+          {score} / {questions.length} correct answers
+        </p>
+        {pct < 80 && (
+          <p className="text-slate-700 mb-6 text-xs sm:text-sm max-w-md mx-auto leading-relaxed font-medium">
+            Review the sections and formulas above and retake the quiz — aim for 80%+ to master Binary Search Trees!
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={restart}
+          className="cursor-pointer inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black font-mono active:scale-[0.98]"
+        >
+          <span>↻ RESTART QUIZ</span>
+        </button>
+      </div>
     );
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+      <div className="flex items-center gap-3 sm:gap-4 mb-5 sm:mb-6">
+        <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div
+            className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+            style={{ width: `${((current + 1) / questions.length) * 100}%` }}
+          />
+        </div>
+        <span className="text-slate-700 text-xs whitespace-nowrap font-mono font-semibold">
+          {current + 1} / {questions.length}
+        </span>
+      </div>
+
+      <p className="text-xs text-blue-700 font-bold mb-2 tracking-wider uppercase font-mono">
+        QUESTION {current + 1}
+      </p>
+      <h3 className="text-base sm:text-lg lg:text-xl text-slate-900 mb-5 leading-relaxed font-bold">
+        {q.question}
+      </h3>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        {q.options.map((opt, i) => {
+          let style = "border-slate-200 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/40";
+          let badgeStyle = "border-slate-300 bg-slate-100 text-slate-700";
+
+          if (selected) {
+            if (opt === q.answer) {
+              style = "border-emerald-500 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-500 font-semibold";
+              badgeStyle = "border-emerald-400 bg-emerald-100 text-emerald-900";
+            } else if (opt === selected) {
+              style = "border-red-400 bg-red-50 text-red-950 ring-1 ring-red-300 font-semibold";
+              badgeStyle = "border-red-300 bg-red-100 text-red-900";
+            } else {
+              style = "border-slate-200 bg-slate-50 text-slate-500 opacity-60";
+              badgeStyle = "border-slate-200 bg-transparent text-slate-400";
+            }
+          }
+
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => choose(opt)}
+              disabled={!!selected}
+              className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all duration-150 text-xs sm:text-sm font-medium min-h-[50px] ${style} ${
+                !selected ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold font-mono transition-colors ${badgeStyle}`}
+              >
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="flex-1 leading-relaxed">{opt}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 mb-5 font-mono text-xs leading-relaxed">
+          <p className="text-slate-800">
+            <span
+              className={`font-bold mr-2 ${
+                selected === q.answer ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
+              {selected === q.answer ? "✓ Correct!" : "✗ Incorrect."}
+            </span>
+            {q.explanation}
+          </p>
+        </div>
+      )}
+
+      {selected && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={next}
+            className="cursor-pointer inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white transition-all duration-150 hover:bg-black font-mono active:scale-[0.98]"
+          >
+            <span>{current + 1 === questions.length ? "Finish Quiz →" : "Next Question →"}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   8. INTERVIEW & LEETCODE DATA
+───────────────────────────────────────── */
+const JUMP_LINKS = [
+  ["Overview", "#overview"],
+  ["Properties", "#properties"],
+  ["Visualizer", "#visualizer"],
+  ["Search", "#search"],
+  ["Insertion", "#insertion"],
+  ["Deletion", "#deletion"],
+  ["Min/Max", "#minmax"],
+  ["Traversals", "#traversals"],
+  ["Validation", "#validation"],
+  ["Formulas", "#formulas"],
+  ["Code", "#code"],
+  ["Complexity", "#complexity"],
+  ["Quiz", "#quiz"],
+  ["Interview", "#interview"],
+  ["LeetCode", "#leetcode"],
+];
+
+const INTERVIEW_DATA = [
+  [1, "Validate if a Binary Tree is a valid BST (ancestral range bounds)", "validate-binary-search-tree"],
+  [2, "Delete node in a BST covering all 3 deletion cases", "delete-node-in-a-bst"],
+  [3, "Find Inorder Successor and Predecessor of a key in a BST", "inorder-successor-in-bst"],
+  [4, "Lowest Common Ancestor (LCA) of a Binary Search Tree", "lowest-common-ancestor-of-a-binary-search-tree"],
+  [5, "Find Kth Smallest Element in a BST (Inorder counting)", "kth-smallest-element-in-a-bst"],
+  [6, "Convert Sorted Array to Height-Balanced BST", "convert-sorted-array-to-binary-search-tree"],
+  [7, "Count number of structurally unique BSTs with N keys (Catalan number)", "unique-binary-search-trees"],
+  [8, "Implement Binary Search Tree Iterator with O(h) memory", "binary-search-tree-iterator"],
+  [9, "Trim a Binary Search Tree within range [low, high]", "trim-a-binary-search-tree"],
+  [10, "Recover Binary Search Tree where two nodes were swapped", "recover-binary-search-tree"],
+];
+
+const LEETCODE_DATA = [
+  { num: 700, title: "Search in a Binary Search Tree", diff: "Easy", tag: "Search / O(h)", slug: "search-in-a-binary-search-tree" },
+  { num: 701, title: "Insert into a Binary Search Tree", diff: "Medium", tag: "Insert / O(h)", slug: "insert-into-a-binary-search-tree" },
+  { num: 450, title: "Delete Node in a BST", diff: "Medium", tag: "Delete / 3 Cases", slug: "delete-node-in-a-bst" },
+  { num: 98, title: "Validate Binary Search Tree", diff: "Medium", tag: "Recursion / Range", slug: "validate-binary-search-tree" },
+  { num: 235, title: "Lowest Common Ancestor of a BST", diff: "Medium", tag: "BST Property", slug: "lowest-common-ancestor-of-a-binary-search-tree" },
+  { num: 230, title: "Kth Smallest Element in a BST", diff: "Medium", tag: "Inorder / Stack", slug: "kth-smallest-element-in-a-bst" },
+  { num: 108, title: "Convert Sorted Array to Binary Search Tree", diff: "Easy", tag: "Divide & Conquer", slug: "convert-sorted-array-to-binary-search-tree" },
+  { num: 669, title: "Trim a Binary Search Tree", diff: "Medium", tag: "Range Pruning", slug: "trim-a-binary-search-tree" },
+  { num: 653, title: "Two Sum IV - Input is a BST", diff: "Easy", tag: "Inorder / Two Ptr", slug: "two-sum-iv-input-is-a-bst" },
+  { num: 1382, title: "Balance a Binary Search Tree", diff: "Medium", tag: "Inorder Rebuild", slug: "balance-a-binary-search-tree" },
+  { num: 96, title: "Unique Binary Search Trees", diff: "Medium", tag: "Catalan DP", slug: "unique-binary-search-trees" },
+  { num: 173, title: "Binary Search Tree Iterator", diff: "Medium", tag: "Stack / O(h) Space", slug: "binary-search-tree-iterator" },
+];
+
+const REVISION_DATA = [
+  "BST Invariant: Left Subtree < Root < Right Subtree for every node across all descendants.",
+  "Inorder Traversal of any BST strictly produces elements in sorted ascending order.",
+  "Search, Insert, and Delete follow a single root-to-leaf path in O(H) time.",
+  "Balanced BST height is O(log N); Worst-case skewed BST height degrades to N - 1 (O(N)).",
+  "Deletion Case 1: Leaf node (detach directly).",
+  "Deletion Case 2: One child (bypass target node with its child).",
+  "Deletion Case 3: Two children (replace with Inorder Successor, then delete successor).",
+  "Inorder Successor is the leftmost node of the right subtree: Min(node->right).",
+  "Validation: Must pass inherited [min, max] range constraints; checking only immediate parent is WRONG.",
+  "Unique BSTs formed by N distinct keys is given by the Catalan number C_N = (1 / (N+1)) * (2N choose N).",
+];
+
+/* ─────────────────────────────────────────
+   9. MAIN BST PAGE COMPONENT (LIGHT EDITORIAL)
+───────────────────────────────────────── */
+export default function BST() {
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative">
+      <Navbar />
+
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+        {/* ── HERO / HEADER AREA ── */}
+        <header id="overview" className="w-full pb-10 sm:pb-12 border-b border-slate-200 scroll-mt-20">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <SectionMarker>DATA STRUCTURES · HIERARCHICAL ORDERED</SectionMarker>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-800">
+              TOPIC · 11
+            </span>
+          </div>
+
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight mb-4">
+            Binary Search Tree
+          </h1>
+
+          <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed max-w-4xl mb-6">
+            A <span className="text-blue-700 font-bold">Binary Search Tree (BST)</span> is a specialized binary tree enforcing
+            the universal ordering constraint: for every node, all values in its left subtree are strictly smaller, and all values
+            in its right subtree are strictly larger. This property bridges the fast lookup of binary search with the dynamic
+            insertion and deletion capabilities of linked structures.
+          </p>
+
+          <div className="border-l-2 border-blue-600 pl-4 py-1.5 mb-6 max-w-3xl">
+            <span className="text-blue-700 uppercase tracking-wider text-[11px] font-mono block font-bold mb-0.5">
+              Core Identity Invariant
+            </span>
+            <p className="font-mono text-xs sm:text-sm text-slate-900 font-semibold">
+              ∀ Node u: Keys(Left Subtree) &lt; u.val &lt; Keys(Right Subtree) | Inorder(BST) = Sorted Order
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-6">
+            {[
+              ["Search Time", "O(h) → O(log n) Balanced", "green"],
+              ["Insert / Delete", "O(h) Path Traverse", "cyan"],
+              ["Worst Case", "O(n) Skewed Chain", "red"],
+              ["Traversal", "Inorder = Sorted Order", "yellow"],
+            ].map(([op, tc, c]) => (
+              <div
+                key={op}
+                className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs"
+              >
+                <span className="text-slate-800 text-xs font-semibold">{op}</span>
+                <Badge color={c}>{tc}</Badge>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs font-medium text-slate-700 mb-6">
+            {[
+              "🌲 Ordered Hierarchy",
+              "🔍 O(h) Binary Search",
+              "➕ Dynamic Insert & Delete",
+              "✂️ 3 Deletion Cases",
+              "🔄 Inorder Sorted Guarantee",
+              "📐 Validation Range Check",
+              "↔️ Successor & Predecessor",
+              "⚡ Catalan Formula",
+            ].map((topic) => (
+              <span
+                key={topic}
+                className="px-3 py-1 rounded-md bg-white border border-slate-200 shadow-2xs font-mono"
+              >
+                {topic}
+              </span>
+            ))}
+          </div>
+
+          {/* JUMP TO NAVIGATION */}
+          <div className="pt-6 border-t border-slate-200">
+            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3">
+              JUMP TO:
+            </div>
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {JUMP_LINKS.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800 hover:text-slate-950 transition-colors text-xs font-mono font-semibold shadow-2xs"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        {/* ── 1. BST PROPERTIES & TERMINOLOGY ── */}
+        <Section id="properties">
+          <SectionTitle marker="FOUNDATION">BST Properties &amp; Terminology</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+            A standard Binary Search Tree assumes distinct keys. The ordering invariant enables binary decision-making
+            at each level, pruning half of the search space on each step in a balanced tree.
+          </p>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 my-6">
+            {[
+              ["Ordering Invariant", "All keys in left subtree < root < all keys in right subtree recursively.", "border-blue-600"],
+              ["Inorder = Sorted", "Inorder traversal visits L → Root → R, yielding strictly ascending sorted keys.", "border-emerald-600"],
+              ["Distinct Keys", "Standard textbook BST disallows duplicates; each key appears at most once.", "border-amber-600"],
+              ["Height Dependent", "Operations take O(H) time. H is O(log N) when balanced, but O(N) when skewed.", "border-rose-600"],
+            ].map(([title, desc, border]) => (
+              <div key={title} className={`border-l-2 ${border} pl-3 py-1.5 bg-white border border-slate-200/80 rounded-r-lg p-3`}>
+                <p className="font-mono font-bold text-xs uppercase tracking-wider text-slate-900 mb-0.5">
+                  {title}
+                </p>
+                <p className="text-xs text-slate-700 leading-relaxed font-medium">{desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <TipBox>
+            <h4 className="text-sm font-bold text-blue-950 font-mono mb-1.5">
+              💡 Binary Tree vs Binary Search Tree Distinction
+            </h4>
+            <p className="text-xs sm:text-sm text-blue-900 leading-relaxed font-medium">
+              A <strong>Binary Tree</strong> only restricts nodes to at most 2 children with no value constraints.
+              A <strong>BST</strong> adds the structural invariant that values are partitioned into left-smaller and right-greater subtrees.
+              A BST is <em>not automatically balanced</em> — inserting sorted elements produces a degenerate linear chain!
+            </p>
+          </TipBox>
+        </Section>
+
+        {/* ── 2. LIVE SANDBOX VISUALIZER ── */}
+        <Section id="visualizer">
+          <SectionTitle marker="SANDBOX &amp; PLAYGROUND">Interactive BST Sandbox</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Experiment with live node insertions, deletions, and preset shapes. Observe how tree layout, depth, and sorted inorder sequences update in real-time.
+          </p>
+          <BSTSandboxVisualizer />
+        </Section>
+
+        {/* ── 3. SEARCHING IN BST ── */}
+        <Section id="search">
+          <SectionTitle marker="SEARCH ALGORITHM">Searching in a BST</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            At every node, compare target with current key: if target &lt; node, branch left; if target &gt; node, branch right;
+            if equal, key is found. Maximum comparisons equals tree height <span className="font-mono font-bold text-blue-700">O(H)</span>.
+          </p>
+
+          <SearchVisualizer />
+
+          <div className="grid sm:grid-cols-4 gap-3 my-4 font-mono text-xs">
+            <div className="border border-slate-200 bg-white p-3 rounded-lg">
+              <span className="text-blue-700 font-bold block mb-1">01. Start at Root</span>
+              <span className="text-slate-600 font-sans">Begin comparison at root pointer.</span>
+            </div>
+            <div className="border border-slate-200 bg-white p-3 rounded-lg">
+              <span className="text-blue-700 font-bold block mb-1">02. Compare Key</span>
+              <span className="text-slate-600 font-sans">If Target &lt; Curr, descend to left child.</span>
+            </div>
+            <div className="border border-slate-200 bg-white p-3 rounded-lg">
+              <span className="text-blue-700 font-bold block mb-1">03. Branch Right</span>
+              <span className="text-slate-600 font-sans">If Target &gt; Curr, descend to right child.</span>
+            </div>
+            <div className="border border-slate-200 bg-white p-3 rounded-lg">
+              <span className="text-emerald-700 font-bold block mb-1">04. Terminate</span>
+              <span className="text-slate-600 font-sans">Stop when Target == Curr or reach NULL.</span>
+            </div>
+          </div>
+        </Section>
+
+        {/* ── 4. INSERTION IN BST ── */}
+        <Section id="insertion">
+          <SectionTitle marker="INSERTION ALGORITHM">Insertion into a BST</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Inserting a new key follows the same search path until an empty child pointer (NULL) is encountered.
+            The new node is linked as a leaf. Duplicates are ignored under distinct key semantics.
+          </p>
+
+          <InsertionVisualizer />
+        </Section>
+
+        {/* ── 5. DELETION IN BST ── */}
+        <Section id="deletion">
+          <SectionTitle marker="DELETION ALGORITHM">Deletion in a BST (All 3 Cases)</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            BST deletion requires careful pointer reconnection depending on the number of children possessed by the target node:
+          </p>
+
+          <DeletionVisualizer />
+
+          <div className="space-y-3 my-4">
+            <div className="border-l-2 border-emerald-600 pl-3.5 py-1 text-xs sm:text-sm text-slate-700">
+              <strong className="text-slate-900 font-mono">Case 1 (Leaf Node):</strong> Has 0 children. Unlink and deallocate directly.
+            </div>
+            <div className="border-l-2 border-amber-500 pl-3.5 py-1 text-xs sm:text-sm text-slate-700">
+              <strong className="text-slate-900 font-mono">Case 2 (One Child):</strong> Bypass target node by connecting its parent directly to its only child.
+            </div>
+            <div className="border-l-2 border-purple-600 pl-3.5 py-1 text-xs sm:text-sm text-slate-700">
+              <strong className="text-slate-900 font-mono">Case 3 (Two Children):</strong> Find Inorder Successor (min in right subtree). Overwrite target node value with successor value, then recursively delete the successor from the right subtree.
+            </div>
+          </div>
+        </Section>
+
+        {/* ── 6. MINIMUM & MAXIMUM ── */}
+        <Section id="minmax">
+          <SectionTitle marker="EXTREMES">Minimum and Maximum Elements</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Finding minimum or maximum requires traversing strictly left or strictly right until reaching a leaf:
+          </p>
+
+          <MinMaxVisualizer />
+        </Section>
+
+        {/* ── 7. TRAVERSALS IN BST ── */}
+        <Section id="traversals">
+          <SectionTitle marker="TRAVERSALS">Tree Traversals &amp; The Sorted Invariant</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Traversals systematically visit every node once in <span className="font-mono font-bold text-blue-700">O(N)</span> time.
+            The defining property of BST is that <span className="font-bold text-blue-700">Inorder Traversal strictly produces sorted output</span>.
+          </p>
+
+          <TraversalVisualizer />
+        </Section>
+
+        {/* ── 8. BST VALIDATION ── */}
+        <Section id="validation">
+          <SectionTitle marker="VERIFICATION">Validate Binary Search Tree</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Validating a BST requires verifying that every node satisfies inherited range constraints <span className="font-mono font-bold text-blue-700">(min, max)</span>.
+            Checking only immediate children fails because values deeper in a subtree might violate an ancestor's constraint.
+          </p>
+
+          <ValidationVisualizer />
+        </Section>
+
+        {/* ── 9. BST FORMULA SHEET ── */}
+        <Section id="formulas">
+          <SectionTitle marker="EXAM REFERENCE &amp; QUICK LOOKUP">BST Formula Sheet &amp; Theory</SectionTitle>
+          <p className="text-slate-700 text-sm mb-6 leading-relaxed font-medium">
+            A comprehensive, exam-grade compilation of all BST bounds, height equations, Catalan number formulas,
+            and operational complexities. Every subsection introduces its variable definitions before equations.
+          </p>
+          <BSTFormulaSheet />
+        </Section>
+
+        {/* ── 10. CURATED C++ CODE ── */}
+        <Section id="code">
+          <SectionTitle marker="IMPLEMENTATION">C++ Production Implementations</SectionTitle>
+          <p className="text-slate-700 text-sm mb-4 leading-relaxed font-medium">
+            Clean, modular single-column C++ implementations covering BST class operations, successor search, validation, and LCA.
+          </p>
+
+          <EditorialCode
+            title="C++ — Complete Binary Search Tree Class (Search, Insert, Delete)"
+            language="C++"
+            code={CODE_CPP_COMPLETE_BST}
+          />
+
+          <EditorialCode
+            title="C++ — Inorder Successor & Predecessor in O(h) Time"
+            language="C++"
+            code={CODE_CPP_SUCCESSOR_PREDECESSOR}
+          />
+
+          <EditorialCode
+            title="C++ — Validate Binary Search Tree (Range-Based Recursion)"
+            language="C++"
+            code={CODE_CPP_VALIDATE_BST}
+          />
+
+          <EditorialCode
+            title="C++ — Lowest Common Ancestor (LCA) in BST"
+            language="C++"
+            code={CODE_CPP_LCA}
+          />
+
+          <EditorialCode
+            title="C++ — Kth Smallest Element in BST (Iterative Inorder)"
+            language="C++"
+            code={CODE_CPP_KTH_SMALLEST}
+          />
+        </Section>
+
+        {/* ── 11. COMPLEXITY SUMMARY ── */}
+        <Section id="complexity">
+          <SectionTitle marker="TIME &amp; SPACE">Complexity Analysis Summary</SectionTitle>
+          <div className="w-full overflow-x-auto my-4 border-t border-b border-slate-200">
+            <table className="w-full min-w-[680px] text-xs sm:text-sm border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-300 bg-slate-100/70">
+                  <th className="py-3 px-3 text-slate-900 font-bold font-mono">Operation</th>
+                  <th className="py-3 px-3 text-center text-emerald-800 font-bold font-mono">Best Time</th>
+                  <th className="py-3 px-3 text-center text-blue-800 font-bold font-mono">Average (Balanced)</th>
+                  <th className="py-3 px-3 text-center text-rose-800 font-bold font-mono">Worst (Skewed)</th>
+                  <th className="py-3 px-3 text-center text-purple-800 font-bold font-mono">Aux Space</th>
+                  <th className="py-3 px-3 text-slate-700 font-bold font-mono">Algorithmic Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 font-mono text-xs">
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Search</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(log N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(1) iter / O(h) rec</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Single root-to-leaf comparison path.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Insertion</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(log N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(1) iter / O(h) rec</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Descends to empty leaf position.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Deletion</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(log N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(h) call stack</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Successor lookup and value replacement.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Find Min / Max</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(log N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Traverse strictly leftmost or rightmost pointers.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Inorder Traversal</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(h) stack</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Visits every node exactly once in sorted order.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">BST Validation</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(h) stack</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Passes (min, max) bounds to every node.</td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-semibold text-slate-900">Lowest Common Ancestor</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">O(1)</td>
+                  <td className="py-2.5 px-3 text-center text-blue-700 font-bold">O(log N)</td>
+                  <td className="py-2.5 px-3 text-center text-rose-700 font-bold">O(N)</td>
+                  <td className="py-2.5 px-3 text-center text-purple-700 font-bold">O(1) iter</td>
+                  <td className="py-2.5 px-3 text-slate-600 font-sans">Splits path based on p and q values.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        {/* ── 12. MCQ QUIZ (25 QUESTIONS) ── */}
+        <Section id="quiz">
+          <SectionTitle marker="KNOWLEDGE CHECK">BST MCQ Quiz</SectionTitle>
+          <p className="text-slate-700 text-sm mb-6 leading-relaxed font-medium">
+            Test your comprehension — {questions.length} questions covering BST invariants, searching, insertion, 3 deletion cases, traversals, height bounds, validation, and Catalan numbers.
+          </p>
+          <Quiz />
+        </Section>
+
+        {/* ── 13. INTERVIEW QUESTIONS ── */}
+        <Section id="interview">
+          <SectionTitle marker="INTERVIEW PREPARATION">Important Interview Questions</SectionTitle>
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+            {INTERVIEW_DATA.map(([num, title, slug]) => {
+              const content = (
+                <div className="flex items-center justify-between gap-3 w-full">
+                  <div className="flex items-center gap-3">
+                    <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                      {String(num).padStart(2, "0")}.
+                    </span>
+                    <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                      {title}
+                    </span>
+                  </div>
+                  {slug && (
+                    <span className="text-slate-500 text-xs font-mono group-hover:text-blue-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 font-bold">
+                      ↗
+                    </span>
+                  )}
+                </div>
+              );
+
+              return slug ? (
+                <a
+                  key={num}
+                  href={`https://leetcode.com/problems/${slug}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block"
+                >
+                  {content}
+                </a>
+              ) : (
+                <div
+                  key={num}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs"
+                >
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* ── 14. RECOMMENDED LEETCODE PROBLEMS ── */}
+        <Section id="leetcode">
+          <SectionTitle marker="PRACTICE TARGETS">Recommended LeetCode Problems</SectionTitle>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {LEETCODE_DATA.map(({ num, title, diff, tag, slug }) => (
+              <a
+                key={num}
+                href={`https://leetcode.com/problems/${slug}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-xl border border-slate-200 bg-white px-4 py-3.5 flex items-center justify-between gap-3 hover:border-blue-400 hover:bg-blue-50/20 hover:shadow-xs transition-all duration-150"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-slate-600 font-mono text-xs w-9 shrink-0 font-semibold">
+                    #{num}
+                  </span>
+                  <span className="text-slate-900 text-xs sm:text-sm font-semibold truncate group-hover:text-blue-700 transition-colors">
+                    {title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] bg-slate-100 border border-slate-300 text-slate-700 px-2 py-0.5 rounded font-mono font-semibold">
+                    {tag}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
+                      diff === "Easy"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : diff === "Medium"
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    }`}
+                  >
+                    {diff}
+                  </span>
+                  <span className="text-slate-500 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-700 font-bold">
+                    ↗
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 15. QUICK REVISION NOTES ── */}
+        <section className="w-full rounded-2xl border border-blue-300 bg-blue-50/60 p-6 sm:p-8 lg:p-10 mb-8 sm:mb-12 shadow-xs">
+          <SectionMarker>FINAL CHEATSHEET</SectionMarker>
+          <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mb-6 flex items-center gap-2 font-mono">
+            <span>⚡</span> Quick Revision Notes
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {REVISION_DATA.map((note, i) => (
+              <div key={i} className="flex items-start gap-2.5 text-slate-900 text-xs sm:text-sm font-medium">
+                <span className="text-blue-700 mt-0.5 shrink-0 font-bold">✓</span>
+                <span>{note}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── 16. BOTTOM NAVIGATION ── */}
+        <footer className="w-full pt-8 pb-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20">
+          <Link
+            to="/trees"
+            className="group inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors font-mono"
+          >
+            <span>← PREV: TREES</span>
+          </Link>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <Link
+              to="/quiz"
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98] font-mono"
+            >
+              <span>MCQ Simulator ↗</span>
+            </Link>
+
+            <Link
+              to="/heap"
+              onClick={() => navigate("/heap")}
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-xs active:scale-[0.98] font-mono relative z-30"
+            >
+              <span>NEXT: HEAP &amp; PRIORITY QUEUE →</span>
+            </Link>
+          </div>
+        </footer>
+      </main>
+    </div>
+  );
 }

@@ -1,39 +1,161 @@
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 
-// ─── Reusable Design System Components ───────────────────────────────────────
+/* ── LIGHT THEME SYNTAX HIGHLIGHTING & EDITORIAL CODE ── */
 
-function SectionTitle({ children, subtitle }) {
+const KW_LIST =
+  "int|void|char|bool|string|vector|queue|deque|priority_queue|size_t|for|while|if|else|return|using|namespace|NULL|nullptr|true|false|malloc|free|sizeof|printf|scanf|cout|cin|endl|struct|class|typedef|public|private";
+const KW = new RegExp(`^(?:${KW_LIST})$`);
+const TOKEN_SPLIT = new RegExp(
+  `(#include\\s*<[^>]+>|"[^"]*"|'[^']*'|\\b(?:${KW_LIST}|\\d+)\\b)`,
+  "g"
+);
+
+function highlightTokens(text) {
+  if (!text) return null;
+  return text.split(TOKEN_SPLIT).map((p, i) => {
+    if (!p) return null;
+    const c = p[0];
+    const cls =
+      c === "#"
+        ? "text-blue-700 font-semibold"
+        : c === '"' || c === "'"
+        ? "text-emerald-700 font-semibold"
+        : /\d/.test(c)
+        ? "text-amber-800 font-semibold"
+        : KW.test(p)
+        ? "text-blue-700 font-semibold"
+        : "text-slate-900";
+    return (
+      <span key={i} className={cls}>
+        {p}
+      </span>
+    );
+  });
+}
+
+function highlightLine(line) {
+  if (!line) return "\u00A0";
+  const c = line.indexOf("//");
+  if (c !== -1) {
+    return (
+      <>
+        {highlightTokens(line.slice(0, c))}
+        <span className="text-slate-500 italic font-medium">{line.slice(c)}</span>
+      </>
+    );
+  }
+  return highlightTokens(line);
+}
+
+function EditorialCode({ title, language = "C", code }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+
+  const lines = code.trim().split("\n");
+
   return (
-    <div className="mb-4 sm:mb-6 lg:mb-8">
-      <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-cyan-400 mb-1.5 sm:mb-2">{children}</h2>
-      {subtitle && <p className="text-slate-400 text-xs sm:text-sm lg:text-lg leading-relaxed">{subtitle}</p>}
+    <div className="w-full py-4 border-t border-slate-200 first:border-t-0 first:pt-0">
+      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+            {language}
+          </span>
+          <span className="text-slate-400 text-xs">/</span>
+          <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight font-mono">
+            {title}
+          </h4>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+        >
+          <span>{copied ? "✓ Copied" : "Copy"}</span>
+          <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">↗</span>
+        </button>
+      </div>
+
+      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-x-auto">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex items-start hover:bg-slate-100/70 py-[1px] -mx-2 px-2 rounded transition-colors"
+          >
+            <span className="text-slate-500 text-xs font-mono select-none w-7 sm:w-8 shrink-0 text-right pr-3 sm:pr-4 pt-0.5 font-medium">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <span className="text-slate-900 whitespace-pre-wrap break-words flex-1 font-mono">
+              {highlightLine(line)}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function Section({ children, className = "" }) {
+/* ── LIGHT THEME EDITORIAL PRIMITIVES ── */
+
+function SectionMarker({ children }) {
   return (
-    <section className={`bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-3 sm:p-5 lg:p-8 mb-4 sm:mb-6 lg:mb-8 min-w-0 ${className}`}>
+    <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-2.5 font-mono font-bold">
+      <span className="h-px w-8 bg-slate-400" />
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section
+      id={id}
+      className={`w-full py-10 sm:py-14 border-t border-slate-200/90 first:border-t-0 first:pt-0 scroll-mt-20 ${className}`}
+    >
       {children}
     </section>
   );
 }
 
-function Card({ children, className = "" }) {
+function SectionTitle({ children, marker }) {
   return (
-    <div className={`bg-slate-800 border border-slate-700 rounded-lg sm:rounded-xl p-3 sm:p-4 lg:p-6 min-w-0 ${className}`}>{children}</div>
+    <div className="mb-6 sm:mb-8">
+      {marker && <SectionMarker>{marker}</SectionMarker>}
+      <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+function EditorialCard({ children, className = "" }) {
+  return (
+    <div className={`rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:p-7 shadow-2xs ${className}`}>
+      {children}
+    </div>
   );
 }
 
 function CardTitle({ children }) {
-  return <h3 className="text-base sm:text-lg lg:text-xl font-semibold text-cyan-300 mb-2 sm:mb-3">{children}</h3>;
+  return (
+    <h3 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 mb-3 flex items-center justify-between font-mono">
+      {children}
+    </h3>
+  );
 }
 
 function NoteBox({ children }) {
   return (
-    <div className="bg-yellow-950/40 border border-yellow-700 rounded-lg sm:rounded-xl p-2.5 sm:p-3 lg:p-4 my-3 sm:my-4 text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed">
-      <span className="font-semibold text-yellow-400">📝 Note: </span>
+    <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 sm:p-5 mb-5 text-amber-950 shadow-2xs">
       {children}
     </div>
   );
@@ -41,211 +163,522 @@ function NoteBox({ children }) {
 
 function TipBox({ children }) {
   return (
-    <div className="bg-cyan-950/40 border border-cyan-700 rounded-lg sm:rounded-xl p-2.5 sm:p-3 lg:p-4 my-3 sm:my-4 text-green-200 text-[10px] sm:text-xs lg:text-sm leading-relaxed">
-      <span className="font-semibold text-green-400">💡 Tip: </span>
+    <div className="rounded-xl border border-blue-300 bg-blue-50/80 p-4 sm:p-5 mb-5 text-blue-950 shadow-2xs">
       {children}
     </div>
   );
 }
 
-function BulletList({ items, color = "text-cyan-400" }) {
-  return (
-    <ul className="space-y-2">
-      {items.map((item, i) => (
-        <li key={i} className="flex items-start gap-1.5 sm:gap-2 text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-4 sm:leading-5">
-          <span className={`mt-1 ${color}`}>▸</span>
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ComplexityBar({ label, value, color = "bg-cyan-500" }) {
-  const widths = {
-    "O(1)": "w-1/6",
-    "O(log n)": "w-1/3",
-    "O(n)": "w-1/2",
-    "O(n log n)": "w-2/3",
-    "O(n²)": "w-5/6",
+function Badge({ children, color = "cyan" }) {
+  const colors = {
+    cyan: "bg-blue-50 text-blue-700 border-blue-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    green: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    red: "bg-red-50 text-red-700 border-red-200",
   };
   return (
-    <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 mb-2">
-      <span className="text-slate-400 text-[9px] sm:text-xs lg:text-sm w-20 sm:w-24 lg:w-28 shrink-0">{label}</span>
-      <div className="flex-1 bg-slate-700 rounded-full h-2">
-        <div
-          className={`${color} h-2 rounded-full ${widths[value] || "w-1/4"} transition-all duration-700`}
-        />
-      </div>
-      <span className="text-white font-mono text-[9px] sm:text-xs lg:text-sm w-12 sm:w-16 lg:w-20 text-right">
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function Badge({ children, color = "bg-cyan-900 text-cyan-300" }) {
-  return (
-    <span className={`inline-block px-1 sm:px-2 py-0.5 rounded text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-semibold whitespace-nowrap ${color}`}>
+    <span
+      className={`text-[10px] sm:text-xs font-mono font-bold px-2.5 py-0.5 rounded-md border ${
+        colors[color] || colors.cyan
+      }`}
+    >
       {children}
     </span>
   );
 }
 
-// ─── Simple Queue Visualizer ──────────────────────────────────────────────────
+function EditorialAlgorithmSteps({ title, marker = "HOW IT WORKS", steps, complexity }) {
+  return (
+    <div className="w-full py-6 sm:py-7 my-2 border-t border-b border-slate-200/90">
+      {marker && (
+        <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-500 mb-2 font-mono font-bold">
+          <span className="h-px w-6 bg-slate-300" />
+          {marker}
+        </div>
+      )}
+      <h3 className="text-lg sm:text-xl font-bold text-slate-900 mb-6 font-mono tracking-tight uppercase">
+        {title}
+      </h3>
+
+      <div className="space-y-4 mb-7">
+        {steps.map(({ num, title: stepTitle, desc }, idx) => (
+          <div key={idx} className="flex items-start gap-4 sm:gap-6 group">
+            <span className="text-sm sm:text-base font-mono font-bold text-blue-700 select-none shrink-0 pt-0.5 w-6 sm:w-7">
+              {num}
+            </span>
+            <div className="flex-1 pb-3.5 border-b border-slate-100 last:border-b-0">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                {stepTitle}
+              </h4>
+              {desc && (
+                <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                  {desc}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {complexity && (
+        <div className="pt-5 border-t border-slate-200/90 flex flex-wrap gap-8 sm:gap-14">
+          {complexity.map(({ label, value, note }, idx) => (
+            <div key={idx} className="space-y-1">
+              <span className="text-[10px] font-mono tracking-widest uppercase text-slate-500 font-bold block">
+                {label}
+              </span>
+              <span className="text-sm sm:text-base font-mono font-bold text-slate-900 block">
+                {value}
+              </span>
+              {note && (
+                <span className="text-[11px] text-slate-500 font-sans block">
+                  {note}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   1. LIVE INTERACTIVE QUEUE VISUALIZER (FIFO)
+   (With real Enqueue from Rear, Dequeue from Front, Peek, Pointers, Overflow/Underflow)
+───────────────────────────────────────── */
 
 function SimpleQueueVisualizer() {
   const MAX = 6;
   const [queue, setQueue] = useState([10, 20, 30]);
-  const [status, setStatus] = useState("Queue initialized with [10, 20, 30]");
-  const [animIdx, setAnimIdx] = useState(null);
-  const [animType, setAnimType] = useState(null);
-  const counterRef = useRef(40);
+  const [inputVal, setInputVal] = useState("40");
+  const [status, setStatus] = useState("Queue initialized with [10, 20, 30]. FIFO: First In, First Out.");
+  const [statusType, setStatusType] = useState("info"); // info, success, error, warning
+  const [animType, setAnimType] = useState(null); // 'enqueue' | 'dequeue' | 'peek'
+  const [animVal, setAnimVal] = useState(null);
+  const [peekActive, setPeekActive] = useState(false);
+  const [stepHistory, setStepHistory] = useState([
+    { op: "INIT", val: "30", desc: "Initial queue state: [10, 20, 30]" }
+  ]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const playTimerRef = useRef(null);
 
-  function enqueue() {
+  // Clear peek highlight
+  useEffect(() => {
+    if (peekActive) {
+      const t = setTimeout(() => setPeekActive(false), 1500);
+      return () => clearTimeout(t);
+    }
+  }, [peekActive]);
+
+  // Real Enqueue: enters from REAR
+  const handleEnqueue = (customVal) => {
+    const val = (customVal !== undefined ? customVal : inputVal).trim();
+    if (!val) {
+      setStatus("Please enter a value to enqueue.");
+      setStatusType("warning");
+      return;
+    }
     if (queue.length >= MAX) {
-      setStatus("⚠️ Queue is FULL! Cannot enqueue.");
+      setStatus(`OVERFLOW: Queue capacity reached (${MAX}/${MAX}). Cannot enqueue "${val}".`);
+      setStatusType("error");
       return;
     }
-    const val = counterRef.current;
-    counterRef.current += 10;
-    setAnimIdx(queue.length);
+
     setAnimType("enqueue");
-    setQueue((q) => [...q, val]);
-    setStatus(`✅ Enqueued ${val} at Rear (index ${queue.length})`);
-    setTimeout(() => setAnimIdx(null), 500);
-  }
+    setAnimVal(val);
+    setStatus(`1. Value "${val}" entering from REAR (Index ${queue.length})...`);
+    setStatusType("info");
 
-  function dequeue() {
+    setTimeout(() => {
+      setQueue((prev) => {
+        const next = [...prev, val];
+        const newStep = {
+          op: "ENQUEUE",
+          val,
+          desc: `ENQUEUE(${val}) → Added at REAR index ${next.length - 1}. REAR pointer advanced.`
+        };
+        setStepHistory((hist) => [...hist, newStep]);
+        return next;
+      });
+      setAnimType(null);
+      setAnimVal(null);
+      setStatus(`ENQUEUE → "${val}" successfully inserted at REAR.`);
+      setStatusType("success");
+      setInputVal(String((parseInt(val, 10) || 40) + 10));
+    }, 450);
+  };
+
+  // Real Dequeue: removes from FRONT
+  const handleDequeue = () => {
     if (queue.length === 0) {
-      setStatus("⚠️ Queue is EMPTY! Cannot dequeue.");
+      setStatus("UNDERFLOW: Queue is EMPTY! Cannot dequeue from front.");
+      setStatusType("error");
       return;
     }
-    const val = queue[0];
-    setAnimIdx(0);
+
+    const frontVal = queue[0];
     setAnimType("dequeue");
+    setAnimVal(frontVal);
+    setStatus(`1. FRONT element "${frontVal}" is departing from the queue...`);
+    setStatusType("info");
+
     setTimeout(() => {
-      setQueue((q) => q.slice(1));
-      setAnimIdx(null);
-      setStatus(`✅ Dequeued ${val} from Front`);
+      setQueue((prev) => {
+        const next = prev.slice(1);
+        const newStep = {
+          op: "DEQUEUE",
+          val: frontVal,
+          desc: `DEQUEUE() → Removed "${frontVal}" from FRONT. Next element becomes FRONT.`
+        };
+        setStepHistory((hist) => [...hist, newStep]);
+        return next;
+      });
+      setAnimType(null);
+      setAnimVal(null);
+      setStatus(`DEQUEUE → "${frontVal}" removed from FRONT.`);
+      setStatusType("success");
     }, 400);
-  }
+  };
 
-  function reset() {
+  // Real Peek: highlights FRONT element without removal
+  const handlePeek = () => {
+    if (queue.length === 0) {
+      setStatus("QUEUE EMPTY: No element at FRONT to peek.");
+      setStatusType("error");
+      return;
+    }
+    const frontVal = queue[0];
+    setPeekActive(true);
+    setStatus(`PEEK → Current FRONT element is "${frontVal}" at index 0 (Queue remains unchanged).`);
+    setStatusType("info");
+    const newStep = {
+      op: "PEEK",
+      val: frontVal,
+      desc: `PEEK() → Inspected front element "${frontVal}" without modification.`
+    };
+    setStepHistory((hist) => [...hist, newStep]);
+  };
+
+  // Reset Queue
+  const handleReset = () => {
     setQueue([10, 20, 30]);
-    counterRef.current = 40;
-    setStatus("Queue reset to [10, 20, 30]");
-    setAnimIdx(null);
-  }
+    setInputVal("40");
+    setAnimType(null);
+    setAnimVal(null);
+    setPeekActive(false);
+    setStatus("Queue reset to default state [10, 20, 30].");
+    setStatusType("info");
+    setStepHistory([{ op: "INIT", val: "30", desc: "Reset queue to [10, 20, 30]" }]);
+    setIsPlaying(false);
+    if (playTimerRef.current) clearInterval(playTimerRef.current);
+  };
 
-  const boxes = Array(MAX)
-    .fill(null)
-    .map((_, i) => ({ value: queue[i] ?? null, filled: i < queue.length }));
+  // Auto demo playback
+  const demoOps = [
+    { type: "enqueue", val: "40" },
+    { type: "enqueue", val: "50" },
+    { type: "peek" },
+    { type: "dequeue" },
+    { type: "enqueue", val: "60" },
+    { type: "dequeue" },
+    { type: "dequeue" },
+  ];
+  const [demoIdx, setDemoIdx] = useState(0);
+
+  const stepNextDemo = () => {
+    if (demoIdx >= demoOps.length) {
+      setIsPlaying(false);
+      return;
+    }
+    const action = demoOps[demoIdx];
+    if (action.type === "enqueue") handleEnqueue(action.val);
+    else if (action.type === "dequeue") handleDequeue();
+    else if (action.type === "peek") handlePeek();
+    setDemoIdx((d) => d + 1);
+  };
+
+  useEffect(() => {
+    if (isPlaying) {
+      playTimerRef.current = setInterval(() => {
+        setDemoIdx((d) => {
+          if (d >= demoOps.length) {
+            setIsPlaying(false);
+            clearInterval(playTimerRef.current);
+            return 0;
+          }
+          const action = demoOps[d];
+          if (action.type === "enqueue") handleEnqueue(action.val);
+          else if (action.type === "dequeue") handleDequeue();
+          else if (action.type === "peek") handlePeek();
+          return d + 1;
+        });
+      }, 1200);
+    } else {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    }
+    return () => {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    };
+  }, [isPlaying]);
 
   return (
-    <Card className="mb-6">
-      <CardTitle>Interactive Simple Queue</CardTitle>
-      <div className="grid grid-cols-6 gap-[2px] min-[380px]:gap-0.5 sm:flex sm:gap-2 mb-2 sm:mb-6 w-full max-w-full overflow-hidden">
-        {boxes.map((box, i) => {
-          const isDequeuing = animType === "dequeue" && i === animIdx;
-          const isEnqueuing = animType === "enqueue" && i === animIdx;
-          return (
-            <div key={i} className="flex flex-col items-center gap-1">
-              <div
-                className={`w-6 h-6 min-[380px]:w-7 min-[380px]:h-7 sm:w-11 sm:h-11 lg:w-14 lg:h-14 rounded sm:rounded-lg border sm:border-2 flex items-center justify-center font-mono font-bold text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-lg transition-all duration-300
-                  ${box.filled ? "bg-cyan-900 border-cyan-400 text-cyan-200" : "bg-slate-700 border-slate-600 text-slate-500"}
-                  ${isDequeuing ? "scale-110 bg-red-900 border-red-400 text-red-200" : ""}
-                  ${isEnqueuing ? "scale-110 bg-green-900 border-green-400 text-green-200" : ""}
-                `}
-              >
-                {box.filled ? box.value : "—"}
-              </div>
-              <span className="text-[5px] min-[380px]:text-[6px] sm:text-[10px] lg:text-xs text-slate-500 leading-none">[{i}]</span>
-              {i === 0 && queue.length > 0 && (
-                <span className="text-[5px] sm:text-[9px] lg:text-xs text-yellow-400 font-bold leading-none">▲ Front</span>
-              )}
-              {i === queue.length - 1 && queue.length > 0 && i !== 0 && (
-                <span className="text-[5px] sm:text-[9px] lg:text-xs text-purple-400 font-bold leading-none">▲ Rear</span>
-              )}
-              {i === 0 && queue.length > 0 && queue.length === 1 && (
-                <span className="text-[5px] sm:text-[9px] lg:text-xs text-purple-400 font-bold leading-none">▲ Rear</span>
-              )}
-            </div>
-          );
-        })}
+    <EditorialCard className="mb-6 overflow-hidden">
+      {/* Visualizer Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+        <div>
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-blue-700 block mb-0.5">
+            INTERACTIVE ALGORITHM LAB
+          </span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono flex items-center gap-2">
+            <span>Simple Queue — Live Visualizer</span>
+            <span className="text-xs font-mono font-normal text-slate-500">
+              (FIFO Principle)
+            </span>
+          </h3>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-slate-500 font-medium">
+            Capacity:
+          </span>
+          <span
+            className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded border ${
+              queue.length >= MAX
+                ? "bg-red-50 text-red-700 border-red-300"
+                : queue.length === 0
+                ? "bg-amber-50 text-amber-800 border-amber-300"
+                : "bg-blue-50 text-blue-700 border-blue-200"
+            }`}
+          >
+            {queue.length} / {MAX}
+          </span>
+        </div>
       </div>
-      <div className="flex gap-1.5 sm:gap-3 flex-wrap mb-3 sm:mb-4">
-        <button
-          onClick={enqueue}
-          className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
+
+      {/* Main Visualizer Area — Linear FIFO representation with FRONT & REAR pointers */}
+      <div className="p-4 sm:p-6 bg-slate-50/70 rounded-xl border border-slate-200 mb-5">
+        <div className="flex items-center justify-between text-[11px] font-mono font-bold text-slate-500 uppercase tracking-wider mb-4">
+          <div className="flex items-center gap-1.5 text-blue-700">
+            <span>◀ DEQUEUE END</span>
+            <span className="text-slate-400 font-normal">(EXIT)</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-blue-700">
+            <span className="text-slate-400 font-normal">(ENTRY)</span>
+            <span>ENQUEUE END ▶</span>
+          </div>
+        </div>
+
+        {/* Pointer Alignment Row (Top Indicators) */}
+        <div className="w-full overflow-x-auto pb-2">
+          <div className="flex items-end gap-2 sm:gap-3 min-w-[340px] h-9 mb-1">
+            {Array.from({ length: MAX }).map((_, idx) => {
+              const isFront = idx === 0 && queue.length > 0;
+              const isRear = idx === queue.length - 1 && queue.length > 0;
+              return (
+                <div key={idx} className="flex-1 flex flex-col items-center justify-end">
+                  {isFront && isRear ? (
+                    <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 border border-blue-300 px-1.5 py-0.5 rounded animate-pulse">
+                      FRONT = REAR ↓
+                    </span>
+                  ) : isFront ? (
+                    <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 border border-blue-300 px-1.5 py-0.5 rounded">
+                      FRONT ↓
+                    </span>
+                  ) : isRear ? (
+                    <span className="text-[10px] font-mono font-bold text-slate-800 bg-slate-200 border border-slate-300 px-1.5 py-0.5 rounded">
+                      REAR ↓
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Queue Cells Horizontal Slot Container */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-[340px] p-2.5 bg-white border border-slate-300 rounded-xl shadow-inner">
+            {Array.from({ length: MAX }).map((_, idx) => {
+              const hasItem = idx < queue.length;
+              const val = queue[idx];
+              const isFront = idx === 0 && hasItem;
+              const isRear = idx === queue.length - 1 && hasItem;
+              const isPeeked = isFront && peekActive;
+              const isEnqueuing = animType === "enqueue" && isRear;
+              const isDequeuing = animType === "dequeue" && idx === 0;
+
+              return (
+                <div
+                  key={idx}
+                  className={`flex-1 h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center font-mono font-bold text-sm sm:text-base transition-all duration-200 ${
+                    isPeeked
+                      ? "bg-amber-100 border-amber-500 text-amber-950 ring-2 ring-amber-400 scale-105"
+                      : isDequeuing
+                      ? "bg-red-50 border-red-400 text-red-700 scale-95 opacity-50"
+                      : isEnqueuing
+                      ? "bg-emerald-50 border-emerald-500 text-emerald-900 scale-105"
+                      : isFront
+                      ? "bg-blue-50 border-blue-600 text-blue-900 ring-1 ring-blue-400"
+                      : hasItem
+                      ? "bg-white border-slate-300 text-slate-900 shadow-2xs"
+                      : "bg-slate-50/70 border-dashed border-slate-300 text-slate-400"
+                  }`}
+                >
+                  <span className="text-xs sm:text-sm font-extrabold">
+                    {hasItem ? val : "—"}
+                  </span>
+                  <span className="text-[9px] font-normal text-slate-400">
+                    [{idx}]
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Subtitle Labels Row */}
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 mt-2 min-w-[340px]">
+            <span>Index 0 (Front)</span>
+            <span>FIFO Pipeline Order</span>
+            <span>Index {MAX - 1} (Rear limit)</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Control Actions & Status Alert */}
+      <div className="space-y-3">
+        {/* Operation Controls */}
+        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          <div className="flex gap-2 flex-1">
+            <input
+              type="text"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleEnqueue()}
+              placeholder="Value"
+              maxLength={6}
+              className="w-28 sm:w-32 px-3 py-2 text-xs sm:text-sm font-mono font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+            />
+            <button
+              type="button"
+              onClick={() => handleEnqueue()}
+              disabled={animType !== null || queue.length >= MAX}
+              className="flex-1 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 disabled:opacity-40 disabled:hover:bg-blue-700 text-white font-mono text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            >
+              + Enqueue({inputVal || "x"})
+            </button>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleDequeue}
+              disabled={animType !== null || queue.length === 0}
+              className="px-3.5 py-2 rounded-lg bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-300 border border-slate-200 disabled:opacity-40 text-slate-700 font-mono text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            >
+              - Dequeue()
+            </button>
+            <button
+              type="button"
+              onClick={handlePeek}
+              disabled={animType !== null || queue.length === 0}
+              className="px-3.5 py-2 rounded-lg bg-white hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-slate-200 disabled:opacity-40 text-slate-700 font-mono text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            >
+              ⊙ Peek()
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-mono text-xs font-bold transition-all shadow-2xs cursor-pointer"
+            >
+              ↻ Reset
+            </button>
+          </div>
+        </div>
+
+        {/* State Status Banner */}
+        <div
+          className={`p-3 rounded-lg border text-xs sm:text-sm font-mono leading-relaxed transition-all ${
+            statusType === "error"
+              ? "bg-red-50 border-red-300 text-red-900"
+              : statusType === "success"
+              ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+              : statusType === "warning"
+              ? "bg-amber-50 border-amber-300 text-amber-900"
+              : "bg-blue-50/70 border-blue-200 text-blue-950"
+          }`}
         >
-          Enqueue
-        </button>
-        <button
-          onClick={dequeue}
-          className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-red-600 hover:bg-red-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
-        >
-          Dequeue
-        </button>
-        <button
-          onClick={reset}
-          className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
-        >
-          Reset
-        </button>
+          <span className="font-bold mr-1.5">
+            {statusType === "error" ? "⚠" : statusType === "success" ? "✓" : "ℹ"}
+          </span>
+          <span>{status}</span>
+        </div>
+
+        {/* Step Navigation & Demo Automation */}
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <span className="text-xs font-mono font-semibold text-slate-600">
+            Step {stepHistory.length} · {stepHistory[stepHistory.length - 1].op}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={stepNextDemo}
+              disabled={isPlaying}
+              className="px-2.5 py-1 text-xs font-mono font-bold bg-white border border-slate-200 rounded hover:bg-slate-50 text-slate-700 cursor-pointer shadow-2xs"
+            >
+              Next Demo Step →
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPlaying(!isPlaying)}
+              className={`px-3 py-1 text-xs font-mono font-bold rounded border shadow-2xs cursor-pointer ${
+                isPlaying
+                  ? "bg-amber-600 text-white border-amber-700"
+                  : "bg-slate-900 text-white border-slate-900 hover:bg-black"
+              }`}
+            >
+              {isPlaying ? "⏸ Pause" : "▶ Auto Demo"}
+            </button>
+          </div>
+        </div>
       </div>
-      <div className="bg-slate-950 rounded-lg px-2.5 sm:px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 text-[9px] sm:text-xs lg:text-sm text-slate-300 font-mono break-words">
-        {status}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2 sm:gap-4 text-[8px] sm:text-[10px] lg:text-xs">
-        <span className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded bg-yellow-400 inline-block" /> Front
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="w-3 h-3 rounded bg-purple-400 inline-block" /> Rear
-        </span>
-        <span className="text-slate-400">Size: {queue.length}/{MAX}</span>
-      </div>
-    </Card>
+    </EditorialCard>
   );
 }
 
-// ─── Circular Queue Visualizer ────────────────────────────────────────────────
+/* ─────────────────────────────────────────
+   2. CIRCULAR QUEUE VISUALIZER
+   (Modular arithmetic wrap-around demonstration)
+───────────────────────────────────────── */
 
 function CircularQueueVisualizer() {
   const SIZE = 6;
-  const [arr, setArr] = useState(Array(SIZE).fill(null));
-  const [front, setFront] = useState(-1);
-  const [rear, setRear] = useState(-1);
-  const [count, setCount] = useState(0);
-  const [status, setStatus] = useState("Circular queue is empty. Enqueue elements!");
-  const [animIdx, setAnimIdx] = useState(null);
-  const counterRef = useRef(10);
+  const [arr, setArr] = useState([10, 20, 30, null, null, null]);
+  const [front, setFront] = useState(0);
+  const [rear, setRear] = useState(2);
+  const [count, setCount] = useState(3);
+  const [status, setStatus] = useState("Circular Queue with 3 elements. Rear wraps around using (rear + 1) % SIZE.");
+  const counterRef = useRef(40);
 
   function enqueue() {
     if (count === SIZE) {
-      setStatus("⚠️ Circular Queue FULL!");
+      setStatus(`⚠️ Circular Queue FULL! count == ${SIZE}. Cannot enqueue.`);
       return;
     }
     const val = counterRef.current;
     counterRef.current += 10;
-    let newFront = front;
     const newRear = (rear + 1) % SIZE;
-    if (front === -1) newFront = 0;
+    const newFront = front === -1 ? 0 : front;
     const newArr = [...arr];
     newArr[newRear] = val;
     setArr(newArr);
     setFront(newFront);
     setRear(newRear);
     setCount((c) => c + 1);
-    setAnimIdx(newRear);
-    setStatus(`✅ Enqueued ${val} at index ${newRear} → rear = (${rear}+1)%${SIZE} = ${newRear}`);
-    setTimeout(() => setAnimIdx(null), 500);
+    setStatus(`✅ Enqueued ${val} at index ${newRear} → rear = (${rear} + 1) % ${SIZE} = ${newRear}`);
   }
 
   function dequeue() {
     if (count === 0) {
-      setStatus("⚠️ Circular Queue EMPTY!");
+      setStatus("⚠️ Circular Queue EMPTY! Cannot dequeue.");
       return;
     }
     const val = arr[front];
@@ -259,160 +692,311 @@ function CircularQueueVisualizer() {
     } else {
       newFront = (front + 1) % SIZE;
     }
-    setAnimIdx(front);
-    setTimeout(() => {
-      setArr(newArr);
-      setFront(newFront);
-      setRear(newRear);
-      setCount((c) => c - 1);
-      setAnimIdx(null);
-      setStatus(`✅ Dequeued ${val} from front index ${front}`);
-    }, 400);
+    setArr(newArr);
+    setFront(newFront);
+    setRear(newRear);
+    setCount((c) => c - 1);
+    setStatus(`✅ Dequeued ${val} from front index ${front} → front = (${front} + 1) % ${SIZE} = ${newFront}`);
   }
 
   function reset() {
-    setArr(Array(SIZE).fill(null));
-    setFront(-1);
-    setRear(-1);
-    setCount(0);
-    counterRef.current = 10;
-    setStatus("Circular queue reset.");
+    setArr([10, 20, 30, null, null, null]);
+    setFront(0);
+    setRear(2);
+    setCount(3);
+    counterRef.current = 40;
+    setStatus("Circular Queue reset to default [10, 20, 30, null, null, null].");
   }
 
-  // Arrange boxes in a circle
-  const radius = 90;
+  // SVG Ring Layout Dimensions
+  const radius = 80;
   const cx = 110;
   const cy = 110;
 
   return (
-    <Card className="mb-6">
-      <CardTitle>Interactive Circular Queue</CardTitle>
-      <div className="flex flex-col md:flex-row gap-3 sm:gap-4 lg:gap-6 items-center">
-        <svg viewBox="0 0 220 220" className="w-[170px] h-[170px] sm:w-[200px] sm:h-[200px] lg:w-[220px] lg:h-[220px] shrink-0">
+    <EditorialCard className="mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-blue-700 block mb-0.5">
+            MODULAR RING ARCHITECTURE
+          </span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Interactive Circular Queue (Wrap-Around)
+          </h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700">
+            Occupied: {count} / {SIZE}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col md:flex-row gap-6 items-center p-4 sm:p-6 bg-slate-50/70 rounded-xl border border-slate-200 mb-4">
+        {/* Ring SVG Display */}
+        <svg viewBox="0 0 220 220" className="w-[180px] h-[180px] sm:w-[210px] sm:h-[210px] shrink-0">
+          {/* Ring Guide Path */}
+          <circle cx={cx} cy={cy} r={radius} fill="none" stroke="#e2e8f0" strokeWidth="6" strokeDasharray="4 4" />
+          
           {arr.map((val, i) => {
             const angle = (i / SIZE) * 2 * Math.PI - Math.PI / 2;
             const x = cx + radius * Math.cos(angle);
             const y = cy + radius * Math.sin(angle);
-            const isFront = i === front;
-            const isRear = i === rear;
-            const isAnim = i === animIdx;
+            const isFront = i === front && count > 0;
+            const isRear = i === rear && count > 0;
             const filled = val !== null;
+
             return (
               <g key={i}>
                 <circle
                   cx={x}
                   cy={y}
-                  r={22}
-                  fill={
-                    isAnim
-                      ? "#134e4a"
-                      : filled
-                      ? "#164e63"
-                      : "#1e293b"
-                  }
+                  r={20}
+                  fill={isFront && isRear ? "#eff6ff" : isFront ? "#eff6ff" : filled ? "#ffffff" : "#f8fafc"}
                   stroke={
                     isFront && isRear
-                      ? "#a78bfa"
+                      ? "#1d4ed8"
                       : isFront
-                      ? "#facc15"
+                      ? "#2563eb"
                       : isRear
-                      ? "#c084fc"
+                      ? "#475569"
                       : filled
-                      ? "#22d3ee"
-                      : "#475569"
+                      ? "#94a3b8"
+                      : "#cbd5e1"
                   }
-                  strokeWidth={isFront || isRear ? 3 : 2}
+                  strokeWidth={isFront || isRear ? 3 : 1.5}
                 />
                 <text
                   x={x}
                   y={y + 1}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill={filled ? "#e2e8f0" : "#64748b"}
-                  fontSize={filled ? 13 : 11}
+                  fill={filled ? "#0f172a" : "#94a3b8"}
+                  fontSize={filled ? 12 : 10}
                   fontFamily="monospace"
                   fontWeight="bold"
                 >
                   {val ?? i}
                 </text>
+                {/* Front & Rear badges */}
                 {isFront && (
                   <text
                     x={x}
-                    y={y + 34}
+                    y={y + 30}
                     textAnchor="middle"
-                    fill="#facc15"
-                    fontSize={9}
+                    fill="#1d4ed8"
+                    fontSize={10}
+                    fontFamily="monospace"
                     fontWeight="bold"
                   >
-                    F
+                    F[{i}]
                   </text>
                 )}
-                {isRear && (
+                {isRear && !isFront && (
                   <text
                     x={x}
-                    y={isFront ? y + 44 : y + 34}
+                    y={y + 30}
                     textAnchor="middle"
-                    fill="#c084fc"
-                    fontSize={9}
+                    fill="#475569"
+                    fontSize={10}
+                    fontFamily="monospace"
                     fontWeight="bold"
                   >
-                    R
+                    R[{i}]
                   </text>
                 )}
               </g>
             );
           })}
-          <text x={cx} y={cy - 8} textAnchor="middle" fill="#94a3b8" fontSize={11}>
-            SIZE={SIZE}
+
+          <text x={cx} y={cy - 6} textAnchor="middle" fill="#475569" fontSize={11} fontFamily="monospace" fontWeight="bold">
+            SIZE = {SIZE}
           </text>
-          <text x={cx} y={cy + 8} textAnchor="middle" fill="#94a3b8" fontSize={11}>
-            Count={count}
+          <text x={cx} y={cy + 10} textAnchor="middle" fill="#64748b" fontSize={10} fontFamily="monospace">
+            count = {count}
           </text>
         </svg>
-        <div className="flex-1">
-          <div className="flex gap-1.5 sm:gap-3 flex-wrap mb-3 sm:mb-4">
+
+        {/* Circular Queue Controls & Formula Details */}
+        <div className="flex-1 space-y-3 w-full">
+          <div className="flex gap-2 flex-wrap">
             <button
+              type="button"
               onClick={enqueue}
-              className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
+              disabled={count === SIZE}
+              className="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 disabled:opacity-40 text-white rounded-lg font-mono text-xs font-bold cursor-pointer transition shadow-2xs"
             >
-              Enqueue
+              + Enqueue
             </button>
             <button
+              type="button"
               onClick={dequeue}
-              className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-red-600 hover:bg-red-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
+              disabled={count === 0}
+              className="px-3.5 py-1.5 bg-white hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 disabled:opacity-40 rounded-lg font-mono text-xs font-bold cursor-pointer transition shadow-2xs"
             >
-              Dequeue
+              - Dequeue
             </button>
             <button
+              type="button"
               onClick={reset}
-              className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-md sm:rounded-lg text-[9px] sm:text-xs lg:text-sm font-semibold transition"
+              className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-mono text-xs font-bold cursor-pointer transition shadow-2xs"
             >
-              Reset
+              ↻ Reset
             </button>
           </div>
-          <div className="bg-slate-950 rounded-lg px-2.5 sm:px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 text-[9px] sm:text-xs lg:text-sm text-slate-300 font-mono mb-3 break-words">
+
+          <div className="p-3 bg-white border border-slate-200 rounded-lg text-xs font-mono text-slate-800">
             {status}
           </div>
-          <div className="text-[8px] sm:text-[10px] lg:text-xs space-y-1 text-slate-400">
-            <div>
-              <span className="text-yellow-400 font-bold">F</span> = Front index:{" "}
-              {front}
+
+          <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-600">
+            <div className="p-2 bg-white rounded border border-slate-200">
+              <span className="text-blue-700 font-bold">Front index:</span> {front}
             </div>
-            <div>
-              <span className="text-purple-400 font-bold">R</span> = Rear index:{" "}
-              {rear}
+            <div className="p-2 bg-white rounded border border-slate-200">
+              <span className="text-slate-800 font-bold">Rear index:</span> {rear}
             </div>
-            <div>Formula: rear = (rear + 1) % SIZE</div>
           </div>
+
+          <p className="text-[11px] text-slate-500 font-mono">
+            Modular wrap formula: <code>rear = (rear + 1) % {SIZE}</code>
+          </p>
         </div>
       </div>
-    </Card>
+    </EditorialCard>
   );
 }
 
-// ─── Quiz Component ───────────────────────────────────────────────────────────
+/* ─────────────────────────────────────────
+   3. LINKED-LIST QUEUE VISUALIZER
+───────────────────────────────────────── */
 
-const quizQuestions = [
+function LinkedListQueueVisualizer() {
+  const [nodes, setNodes] = useState([10, 20, 30]);
+  const [inputVal, setInputVal] = useState("40");
+  const [msg, setMsg] = useState("Linked List Queue: FRONT deletes at head; REAR inserts at tail.");
+
+  const handleEnqueue = () => {
+    const val = inputVal.trim();
+    if (!val) return;
+    setNodes((prev) => [...prev, val]);
+    setMsg(`Enqueued node "${val}" at tail (REAR pointer updated).`);
+    setInputVal(String((parseInt(val, 10) || 40) + 10));
+  };
+
+  const handleDequeue = () => {
+    if (nodes.length === 0) {
+      setMsg("UNDERFLOW: Queue is empty. Nothing to dequeue.");
+      return;
+    }
+    const removed = nodes[0];
+    setNodes((prev) => prev.slice(1));
+    setMsg(`Dequeued head node "${removed}" (FRONT pointer advanced).`);
+  };
+
+  return (
+    <EditorialCard className="mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-blue-700 block mb-0.5">
+            NODE & POINTER REPRESENTATION
+          </span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 font-mono">
+            Linked-List-Based Queue
+          </h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={inputVal}
+            onChange={(e) => setInputVal(e.target.value)}
+            className="w-20 px-2 py-1 text-xs font-mono font-semibold bg-white border border-slate-300 rounded"
+            placeholder="Val"
+          />
+          <button
+            type="button"
+            onClick={handleEnqueue}
+            className="px-3 py-1 bg-blue-700 hover:bg-blue-800 text-white rounded font-mono text-xs font-bold cursor-pointer"
+          >
+            + Enqueue
+          </button>
+          <button
+            type="button"
+            onClick={handleDequeue}
+            disabled={nodes.length === 0}
+            className="px-3 py-1 bg-white hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 rounded font-mono text-xs font-bold cursor-pointer disabled:opacity-40"
+          >
+            - Dequeue
+          </button>
+          <button
+            type="button"
+            onClick={() => setNodes([10, 20, 30])}
+            className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded font-mono text-xs font-bold cursor-pointer"
+          >
+            ↻
+          </button>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6 bg-slate-50/70 rounded-xl border border-slate-200 overflow-x-auto">
+        <div className="flex items-center gap-2.5 min-w-max">
+          {nodes.length === 0 ? (
+            <div className="text-slate-400 font-mono text-xs font-bold">
+              FRONT = REAR = NULL (Empty Queue)
+            </div>
+          ) : (
+            nodes.map((val, idx) => {
+              const isFront = idx === 0;
+              const isRear = idx === nodes.length - 1;
+              return (
+                <div key={idx} className="flex items-center gap-2">
+                  <div className="flex flex-col items-center">
+                    {/* Node Pointer Label */}
+                    <div className="h-5 text-[10px] font-mono font-bold">
+                      {isFront && isRear ? (
+                        <span className="text-blue-700">FRONT / REAR</span>
+                      ) : isFront ? (
+                        <span className="text-blue-700">FRONT</span>
+                      ) : isRear ? (
+                        <span className="text-slate-800">REAR</span>
+                      ) : null}
+                    </div>
+
+                    {/* Node Box */}
+                    <div className="flex rounded-lg border border-slate-300 bg-white shadow-2xs overflow-hidden">
+                      <div className="px-3 py-2 font-mono text-sm font-extrabold text-slate-900 border-r border-slate-200 bg-slate-50/50">
+                        {val}
+                      </div>
+                      <div className="px-2.5 py-2 font-mono text-[10px] font-semibold text-slate-500 bg-white flex items-center">
+                        next
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-slate-400 font-mono text-sm font-bold pt-4">
+                    →
+                  </span>
+                </div>
+              );
+            })
+          )}
+          {nodes.length > 0 && (
+            <div className="pt-4">
+              <span className="px-2 py-1 rounded border border-dashed border-slate-300 text-slate-400 font-mono text-xs font-bold bg-white">
+                NULL
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="text-xs font-mono text-slate-600 mt-3">{msg}</p>
+    </EditorialCard>
+  );
+}
+
+/* ─────────────────────────────────────────
+   4. MCQ QUIZ COMPONENT (10 QUESTIONS PRESERVED)
+───────────────────────────────────────── */
+
+const QUEUE_QUIZ_QUESTIONS = [
   {
     q: "What does FIFO stand for in Queue data structure?",
     options: [
@@ -423,7 +1007,7 @@ const quizQuestions = [
     ],
     answer: 0,
     explanation:
-      "FIFO = First In, First Out. The element inserted first is the first one to be removed — just like a real-world queue.",
+      "FIFO = First In, First Out. The element inserted first is the first one to be removed — just like a real-world checkout line.",
   },
   {
     q: "What is the formula for rear pointer in a circular queue of size N?",
@@ -435,21 +1019,21 @@ const quizQuestions = [
     ],
     answer: 1,
     explanation:
-      "rear = (rear + 1) % N ensures wrap-around. When rear reaches N-1, the next position wraps back to 0, solving false overflow.",
+      "rear = (rear + 1) % N guarantees wrap-around. When rear reaches N-1, the next position wraps back to 0, solving false overflow.",
   },
   {
     q: "Which operation removes an element from the Front of a queue?",
     options: ["Enqueue", "Push", "Dequeue", "Pop"],
     answer: 2,
     explanation:
-      "Dequeue removes from Front (FIFO). Enqueue adds to Rear. Push/Pop are Stack operations.",
+      "Dequeue removes from Front (FIFO). Enqueue adds to Rear. Push and Pop are Stack operations (LIFO).",
   },
   {
     q: "What is the time complexity of Enqueue and Dequeue in a simple queue?",
     options: ["O(n) and O(1)", "O(1) and O(n)", "O(1) and O(1)", "O(n) and O(n)"],
     answer: 2,
     explanation:
-      "Both Enqueue (add to rear) and Dequeue (remove from front) are O(1) in a properly implemented queue with front/rear pointers.",
+      "Both Enqueue (append at rear) and Dequeue (delete from front) execute in strict O(1) constant time with front and rear pointers.",
   },
   {
     q: "Which type of queue allows insertion and deletion from both ends?",
@@ -461,14 +1045,14 @@ const quizQuestions = [
     ],
     answer: 2,
     explanation:
-      "Deque (Double Ended Queue) supports insertFront, insertRear, deleteFront, and deleteRear — all O(1).",
+      "Deque (Double Ended Queue) supports insertFront, insertRear, deleteFront, and deleteRear — all in O(1) time.",
   },
   {
     q: "In a Priority Queue implemented with a Max Heap, what is the time complexity of insertion?",
     options: ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
     answer: 1,
     explanation:
-      "Insertion in a Max Heap requires heapify-up (bubble up) which takes O(log n) — the height of the heap.",
+      "Insertion in a Max Heap requires heapify-up (bubble up) along tree height, taking logarithmic O(log n) time.",
   },
   {
     q: "Which problem does Circular Queue solve that Simple Queue cannot?",
@@ -480,7 +1064,7 @@ const quizQuestions = [
     ],
     answer: 2,
     explanation:
-      "In a simple queue, dequeued spaces at front are wasted. Circular queue reuses those spaces by wrapping the rear pointer around.",
+      "In a simple array queue, dequeued front slots are permanently stranded. Circular Queue reuses those positions by wrapping pointers around.",
   },
   {
     q: "std::priority_queue in C++ implements which type by default?",
@@ -492,14 +1076,14 @@ const quizQuestions = [
     ],
     answer: 1,
     explanation:
-      "C++ std::priority_queue is a Max Heap by default. For Min Heap use: priority_queue<int, vector<int>, greater<int>>.",
+      "C++ std::priority_queue defaults to a Max Heap. For Min Heap use: priority_queue<int, vector<int>, greater<int>>.",
   },
   {
     q: "BFS (Breadth First Search) uses which data structure?",
     options: ["Stack", "Priority Queue", "Queue", "Deque"],
     answer: 2,
     explanation:
-      "BFS uses a Queue to explore nodes level by level. It enqueues neighbors and dequeues to process — classic FIFO usage.",
+      "BFS visits graph nodes level by level using a Queue (FIFO). Neighbors are enqueued and dequeued sequentially in arrival order.",
   },
   {
     q: "When implementing a Queue using two Stacks, Method 2 (make dequeue costly) has which complexity?",
@@ -511,344 +1095,241 @@ const quizQuestions = [
     ],
     answer: 2,
     explanation:
-      "Method 2: Enqueue pushes to stack1 in O(1). Dequeue transfers all from stack1 to stack2 (if stack2 empty) then pops — amortized O(n) worst case.",
+      "Method 2 pushes to s1 in O(1). Dequeue transfers all items from s1 to s2 (when s2 is empty) then pops — amortized O(1) with O(n) worst case.",
   },
 ];
 
-function Quiz() {
+function QueueQuiz() {
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
-  const [answered, setAnswered] = useState(false);
   const [score, setScore] = useState(0);
-  const [finished, setFinished] = useState(false);
+  const [done, setDone] = useState(false);
 
-  function handleSelect(idx) {
-    if (answered) return;
+  const q = QUEUE_QUIZ_QUESTIONS[current];
+
+  const choose = (idx) => {
+    if (selected !== null) return;
     setSelected(idx);
-    setAnswered(true);
-    if (idx === quizQuestions[current].answer) setScore((s) => s + 1);
-  }
+    if (idx === q.answer) setScore((s) => s + 1);
+  };
 
-  function next() {
-    if (current + 1 >= quizQuestions.length) {
-      setFinished(true);
-    } else {
-      setCurrent((c) => c + 1);
-      setSelected(null);
-      setAnswered(false);
-    }
-  }
-
-  function restart() {
-    setCurrent(0);
+  const next = () => {
     setSelected(null);
-    setAnswered(false);
-    setScore(0);
-    setFinished(false);
-  }
+    if (current + 1 < QUEUE_QUIZ_QUESTIONS.length) {
+      setCurrent((c) => c + 1);
+    } else {
+      setDone(true);
+    }
+  };
 
-  if (finished) {
-    const pct = Math.round((score / quizQuestions.length) * 100);
+  const restart = () => {
+    setCurrent(0);
+    setScore(0);
+    setSelected(null);
+    setDone(false);
+  };
+
+  if (done) {
+    const pct = Math.round((score / QUEUE_QUIZ_QUESTIONS.length) * 100);
     return (
-      <Card className="text-center">
-        <div className="text-5xl mb-4">{pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📚"}</div>
-        <h3 className="text-2xl font-bold text-white mb-2">Quiz Complete!</h3>
-        <p className="text-slate-400 mb-4">
-          You scored{" "}
-          <span className="text-cyan-400 font-bold text-2xl">
-            {score}/{quizQuestions.length}
-          </span>{" "}
-          ({pct}%)
-        </p>
-        <div className="w-full bg-slate-700 rounded-full h-3 mb-6">
-          <div
-            className={`h-3 rounded-full transition-all duration-1000 ${pct >= 80 ? "bg-green-500" : pct >= 50 ? "bg-yellow-500" : "bg-red-500"}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-        <p className="text-slate-400 mb-6 text-sm">
-          {pct >= 80
-            ? "Excellent! You've mastered Queue concepts."
-            : pct >= 50
-            ? "Good effort! Review the sections you missed."
-            : "Keep studying! Revisit the Queue fundamentals."}
+      <div className="text-center py-8 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs">
+        <div className="text-5xl mb-3">{pct >= 80 ? "🏆" : pct >= 50 ? "👍" : "📖"}</div>
+        <h3 className="text-2xl font-extrabold text-slate-900 mb-2 font-mono">
+          Quiz Complete!
+        </h3>
+        <p className="text-4xl font-extrabold text-blue-700 mb-2 font-mono">{pct}%</p>
+        <p className="text-slate-600 mb-6 text-sm">
+          {score} out of {QUEUE_QUIZ_QUESTIONS.length} questions answered correctly
         </p>
         <button
+          type="button"
           onClick={restart}
-          className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold transition"
+          className="bg-blue-700 hover:bg-blue-800 text-white px-6 py-2.5 rounded-lg font-mono font-bold text-sm transition-colors cursor-pointer shadow-2xs"
         >
-          Retake Quiz
+          Restart Quiz ↻
         </button>
-      </Card>
+      </div>
     );
   }
 
-  const q = quizQuestions[current];
-  const progress = ((current + 1) / quizQuestions.length) * 100;
-
   return (
-    <Card>
-      <div className="flex justify-between text-sm text-slate-400 mb-2">
-        <span>
-          Question {current + 1} of {quizQuestions.length}
+    <EditorialCard>
+      <div className="flex items-center justify-between gap-4 mb-4">
+        <div className="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div
+            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+            style={{ width: `${((current + 1) / QUEUE_QUIZ_QUESTIONS.length) * 100}%` }}
+          />
+        </div>
+        <span className="text-xs font-mono font-semibold text-slate-500 whitespace-nowrap">
+          {current + 1} / {QUEUE_QUIZ_QUESTIONS.length}
         </span>
-        <span>Score: {score}</span>
       </div>
-      <div className="w-full bg-slate-700 rounded-full h-1.5 mb-6">
-        <div
-          className="bg-cyan-500 h-1.5 rounded-full transition-all duration-500"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-      <p className="text-white font-semibold text-xs sm:text-sm lg:text-lg mb-3 sm:mb-5 leading-relaxed">{q.q}</p>
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-3 mb-4 sm:mb-5">
+
+      <span className="text-[11px] font-mono font-bold text-blue-700 uppercase tracking-wider block mb-1">
+        Question {current + 1}
+      </span>
+      <h3 className="text-base sm:text-lg font-bold text-slate-900 mb-4 leading-snug">
+        {q.q}
+      </h3>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
         {q.options.map((opt, i) => {
-          let cls =
-            "w-full text-left px-2 sm:px-3 lg:px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 sm:py-2.5 lg:py-3 rounded-md sm:rounded-lg border text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm font-medium leading-snug transition-all ";
-          if (!answered) {
-            cls += "border-slate-600 bg-slate-700 text-slate-200 hover:border-cyan-500 hover:bg-slate-600 cursor-pointer";
-          } else if (i === q.answer) {
-            cls += "border-green-500 bg-green-950 text-green-200 cursor-default";
-          } else if (i === selected && i !== q.answer) {
-            cls += "border-red-500 bg-red-950 text-red-200 cursor-default";
-          } else {
-            cls += "border-slate-700 bg-slate-800 text-slate-500 cursor-default";
+          let style = "bg-white border-slate-200 text-slate-800 hover:bg-slate-50 hover:border-slate-300";
+          if (selected !== null) {
+            if (i === q.answer) {
+              style = "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold ring-2 ring-emerald-300";
+            } else if (i === selected) {
+              style = "bg-red-50 border-red-400 text-red-900 ring-2 ring-red-300";
+            } else {
+              style = "bg-slate-50 border-slate-200 text-slate-400 opacity-60";
+            }
           }
           return (
-            <button key={i} className={cls} onClick={() => handleSelect(i)}>
-              <span className="mr-1 sm:mr-2 lg:mr-3 font-bold text-slate-400">
+            <button
+              key={i}
+              type="button"
+              onClick={() => choose(i)}
+              disabled={selected !== null}
+              className={`p-3 rounded-lg text-left transition-all border text-xs sm:text-sm font-medium flex items-start gap-2.5 shadow-2xs ${style} ${
+                selected === null ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <span className="font-mono text-slate-500 font-bold shrink-0">
                 {["A", "B", "C", "D"][i]}.
               </span>
-              {opt}
-              {answered && i === q.answer && (
-                <span className="ml-2 text-green-400">✓</span>
-              )}
-              {answered && i === selected && i !== q.answer && (
-                <span className="ml-2 text-red-400">✗</span>
-              )}
+              <span>{opt}</span>
             </button>
           );
         })}
       </div>
-      {answered && (
-        <div className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 sm:p-3 lg:p-4 mb-4 text-[9px] sm:text-xs lg:text-sm text-slate-300 leading-relaxed">
-          <span className="font-semibold text-cyan-400">Explanation: </span>
-          {q.explanation}
+
+      {selected !== null && (
+        <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 mb-4 text-xs sm:text-sm leading-relaxed">
+          <p className="font-bold mb-1">
+            {selected === q.answer ? (
+              <span className="text-emerald-700">✓ Correct!</span>
+            ) : (
+              <span className="text-red-700">✗ Incorrect.</span>
+            )}
+          </p>
+          <p className="text-slate-700">{q.explanation}</p>
         </div>
       )}
-      {answered && (
-        <button
-          onClick={next}
-          className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold text-sm transition"
-        >
-          {current + 1 >= quizQuestions.length ? "See Results" : "Next Question →"}
-        </button>
+
+      {selected !== null && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={next}
+            className="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-lg font-mono font-bold text-xs sm:text-sm transition-colors cursor-pointer shadow-2xs"
+          >
+            {current + 1 < QUEUE_QUIZ_QUESTIONS.length ? "Next Question →" : "See Results"}
+          </button>
+        </div>
       )}
-    </Card>
+    </EditorialCard>
   );
 }
 
-// ─── Main Page Component ──────────────────────────────────────────────────────
+/* ─────────────────────────────────────────
+   5. PRESERVED INTERVIEW & LEETCODE DATA
+───────────────────────────────────────── */
 
-export default function Queues() {
-  return (
-    <div className="min-h-screen bg-slate-950 text-white  max-w-full">
-      <Navbar />
+const QUEUE_INTERVIEW_QUESTIONS = [
+  ["01", "Explain FIFO vs LIFO — When would you use each in system design?", null],
+  ["02", "What is false overflow in a simple queue? How does circular queue resolve it?", null],
+  ["03", "Implement a Queue using Two Stacks — Discuss Method 1 vs Method 2", "implement-queue-using-stacks"],
+  ["04", "What is a Deque? Explain Input-Restricted and Output-Restricted variants", "design-circular-deque"],
+  ["05", "Explain Priority Queue mechanics — Why is a Binary Heap the ideal backing store?", null],
+  ["06", "Time and space complexity of heap-based priority queue operations", null],
+  ["07", "How does BFS differ from DFS in terms of memory and data structures used?", null],
+  ["08", "Design a Circular Queue with enqueue, dequeue, isEmpty, and isFull operations", "design-circular-queue"],
+  ["09", "Sliding Window Maximum implementation using a Monotonic Deque in O(n)", "sliding-window-maximum"],
+  ["10", "Compare std::queue, std::deque, and std::priority_queue in C++ STL", null],
+];
 
-      <div className="w-full max-w-none px-3 sm:px-6 md:px-8 lg:px-10 xl:px-14 py-5 sm:py-8 lg:py-10">
+const QUEUE_LEETCODE_PROBLEMS = [
+  { num: 232,  title: "Implement Queue using Stacks",             diff: "Easy",   tag: "Queue / Stack",   slug: "implement-queue-using-stacks" },
+  { num: 225,  title: "Implement Stack using Queues",             diff: "Easy",   tag: "Stack / Queue",   slug: "implement-stack-using-queues" },
+  { num: 933,  title: "Number of Recent Calls",                   diff: "Easy",   tag: "Queue / Sliding", slug: "number-of-recent-calls" },
+  { num: 622,  title: "Design Circular Queue",                    diff: "Medium", tag: "Design / Array",  slug: "design-circular-queue" },
+  { num: 641,  title: "Design Circular Deque",                    diff: "Medium", tag: "Design / Deque",  slug: "design-circular-deque" },
+  { num: 994,  title: "Rotting Oranges",                          diff: "Medium", tag: "BFS / Matrix",    slug: "rotting-oranges" },
+  { num: 542,  title: "01 Matrix",                                diff: "Medium", tag: "BFS / Queue",     slug: "01-matrix" },
+  { num: 239,  title: "Sliding Window Maximum",                   diff: "Hard",   tag: "Monotonic Deque", slug: "sliding-window-maximum" },
+  { num: 1670, title: "Design Front Middle Back Queue",           diff: "Medium", tag: "Design / Deque",  slug: "design-front-middle-back-queue" },
+  { num: 103,  title: "Binary Tree Zigzag Level Order Traversal", diff: "Medium", tag: "BFS / Tree",     slug: "binary-tree-zigzag-level-order-traversal" },
+];
 
-        {/* ── 1. Hero ── */}
-        <section className="mb-5 sm:mb-8 lg:mb-12 text-center py-7 sm:py-10 lg:py-14 px-3 sm:px-5 rounded-xl sm:rounded-2xl lg:rounded-3xl bg-gradient-to-br from-slate-900 via-cyan-950 to-slate-900 border border-cyan-900">
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 bg-cyan-900 border border-cyan-700 rounded-full text-cyan-300 text-[10px] sm:text-xs lg:text-sm font-medium mb-3 sm:mb-4 lg:mb-6">
-            📦 Data Structures
-          </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold text-white mb-2 sm:mb-3 lg:mb-4 tracking-tight">
-            Queues
-          </h1>
-          <p className="text-slate-300 text-xs sm:text-sm lg:text-xl max-w-2xl mx-auto mb-4 sm:mb-6 leading-relaxed">
-            A linear data structure following the{" "}
-            <span className="text-cyan-400 font-bold">FIFO</span> (First In,
-            First Out) principle — the first element added is the first to leave.
-          </p>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap justify-center gap-1.5 sm:gap-3 text-[9px] sm:text-xs lg:text-sm">
-            {["🖨️ Printer Queue", "⚙️ CPU Scheduling", "🔍 BFS Traversal", "📞 Call Centers"].map((tag) => (
-              <span
-                key={tag}
-                className="px-2 sm:px-3 py-1 sm:py-1.5 bg-slate-800 border border-slate-700 rounded-full text-slate-300"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        </section>
+const QUEUE_REVISION_DATA = [
+  "Queue follows FIFO (First In, First Out) ordering strictly: Enqueue at Rear, Dequeue from Front.",
+  "Simple Queue executes Enqueue and Dequeue in O(1) time but suffers from false overflow in fixed arrays.",
+  "Circular Queue uses modular arithmetic rear = (rear + 1) % SIZE to recycle freed front array slots.",
+  "Circular Queue is full when (rear + 1) % SIZE == front (or when count == SIZE).",
+  "Deque (Double Ended Queue) supports O(1) insertFront, insertRear, deleteFront, deleteRear.",
+  "Priority Queue dequeues elements based on numerical priority, backed by Binary Heap (O(log n) insert/extract).",
+  "std::queue provides push, pop, front, back, size. std::priority_queue is Max Heap by default in C++.",
+  "Queue using 2 Stacks: Method 2 (lazy transfer from s1 to s2 on dequeue) is preferred in practice.",
+  "Breadth-First Search (BFS) strictly relies on a FIFO queue to discover graph nodes level by level.",
+  "Key LeetCode patterns: Multi-source BFS (994, 542), Monotonic Deque (239), and Design (622, 641, 232)."
+];
 
-        {/* ── 2. Definition & Characteristics ── */}
-        <Section>
-          <SectionTitle subtitle="Understanding the core FIFO principle and key terminology">
-            Definition & Characteristics
-          </SectionTitle>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6 mb-4 sm:mb-6">
-            <Card>
-              <CardTitle>What is a Queue?</CardTitle>
-              <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-4">
-                A Queue is a linear data structure where elements are inserted at
-                one end (Rear) and removed from the other end (Front). It models
-                real-world queues — like a line at a ticket counter — where the
-                person who arrives first is served first.
-              </p>
-              <BulletList
-                items={[
-                  "Insertion always happens at the REAR",
-                  "Deletion always happens at the FRONT",
-                  "Random access is NOT allowed",
-                  "Can be implemented using arrays or linked lists",
-                ]}
-              />
-            </Card>
-            <Card>
-              <CardTitle>Key Terminology</CardTitle>
-              <div className="space-y-2 text-sm">
-                {[
-                  ["Front", "Pointer to the first element", "text-yellow-400"],
-                  ["Rear", "Pointer to the last element", "text-purple-400"],
-                  ["Enqueue", "Insert element at Rear", "text-cyan-400"],
-                  ["Dequeue", "Remove element from Front", "text-red-400"],
-                  ["Peek", "View Front element without removing", "text-green-400"],
-                  ["isEmpty", "Check if queue has no elements", "text-yellow-400"],
-                  ["isFull", "Check if queue has reached max size", "text-orange-400"],
-                ].map(([term, desc, color]) => (
-                  <div key={term} className="flex gap-3">
-                    <span className={`${color} font-semibold w-20 shrink-0`}>{term}</span>
-                    <span className="text-slate-400">{desc}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-          {/* FIFO Diagram */}
-          <Card>
-            <CardTitle>FIFO Visual Diagram</CardTitle>
-            <div className="flex items-center justify-center gap-1 sm:gap-2 flex-nowrap w-full max-w-full">
-              <div className="flex flex-col items-center">
-                <span className="text-yellow-400 text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-bold mb-0.5 sm:mb-1">FRONT</span>
-                <span className="text-yellow-400 text-[10px] sm:text-sm lg:text-lg">▶</span>
-              </div>
-              {[10, 20, 30, 40, 50].map((v, i) => (
-                <div
-                  key={i}
-                  className="w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 sm:w-11 sm:h-11 lg:w-14 lg:h-14 bg-cyan-900 border border-cyan-500 sm:border-2 rounded-md sm:rounded-lg flex items-center justify-center font-mono font-bold text-[9px] sm:text-xs lg:text-base text-cyan-200 shrink-0"
-                >
-                  {v}
-                </div>
-              ))}
-              <div className="flex flex-col items-center">
-                <span className="text-purple-400 text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-bold mb-0.5 sm:mb-1">REAR</span>
-                <span className="text-purple-400 text-[10px] sm:text-sm lg:text-lg">◀</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 mt-2 sm:mt-3 gap-2 sm:gap-4 text-[7px] sm:text-[10px] lg:text-xs text-slate-400 leading-tight">
-              <span>Dequeue ← removes from Front</span>
-              <span className="border-l border-slate-700 pl-2 sm:pl-4">
-                Enqueue → inserts at Rear
-              </span>
-            </div>
-          </Card>
-        </Section>
+const JUMP_LINKS = [
+  ["Overview", "#overview"],
+  ["Types", "#types"],
+  ["Simple Queue", "#simple-queue"],
+  ["Circular Queue", "#circular-queue"],
+  ["Deque", "#deque"],
+  ["Priority Queue", "#priority-queue"],
+  ["Queue via Stacks", "#queue-stacks"],
+  ["Complexity", "#complexity"],
+  ["Applications", "#applications"],
+  ["Quiz", "#quiz"],
+  ["Interview Qs", "#interview"],
+  ["LeetCode", "#leetcode"],
+];
 
-        {/* ── 3. Types Overview ── */}
-        <Section>
-          <SectionTitle subtitle="Four major variants of the Queue data structure">
-            Types of Queues
-          </SectionTitle>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 lg:gap-4">
-            {[
-              {
-                icon: "📋",
-                title: "Simple Queue",
-                desc: "Basic FIFO queue. Enqueue at rear, dequeue from front. Suffers from false overflow in array implementation.",
-                color: "border-cyan-700",
-              },
-              {
-                icon: "🔄",
-                title: "Circular Queue",
-                desc: "Rear wraps around to front using modular arithmetic. Solves false overflow, efficiently reuses array space.",
-                color: "border-purple-700",
-              },
-              {
-                icon: "↔️",
-                title: "Double Ended Queue (Deque)",
-                desc: "Insert and delete from both ends. Two variants: Input Restricted and Output Restricted Deque.",
-                color: "border-green-700",
-              },
-              {
-                icon: "⭐",
-                title: "Priority Queue",
-                desc: "Each element has a priority. Highest (or lowest) priority element is served first. Implemented using heaps.",
-                color: "border-orange-700",
-              },
-            ].map((t) => (
-              <Card key={t.title} className={`border-l-4 ${t.color}`}>
-                <div className="text-2xl mb-2">{t.icon}</div>
-                <CardTitle>{t.title}</CardTitle>
-                <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm">{t.desc}</p>
-              </Card>
-            ))}
-          </div>
-        </Section>
+const QUEUE_ALGO_STEPS = [
+  { num: "01", title: "Enqueue Operation (Insert at Rear)", desc: "Check isFull(). If not full, advance rear index (rear = rear + 1 or circular (rear + 1) % MAX) and store value at arr[rear]." },
+  { num: "02", title: "Dequeue Operation (Remove from Front)", desc: "Check isEmpty(). If not empty, read value at arr[front] and advance front pointer to next element." },
+  { num: "03", title: "Peek / Front Inspection", desc: "Inspect element residing at arr[front] in O(1) time without modifying queue contents or pointer states." },
+  { num: "04", title: "FIFO Pointer Synchronization", desc: "Front pointer marks the earliest unserved arrival; Rear marks the most recent addition. Element order remains invariant." }
+];
 
-        {/* ── 4. Simple Queue ── */}
-        <Section>
-          <SectionTitle subtitle="The fundamental queue — linear array or linked list based">
-            Simple Queue
-          </SectionTitle>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-6">
-            A simple queue maintains two pointers: <strong className="text-cyan-400">front</strong> (pointing to the first element) and{" "}
-            <strong className="text-purple-400">rear</strong> (pointing to the last element). Enqueue increments rear and adds; dequeue increments front and removes. The main drawback is that once front advances, those positions cannot be reused in array implementation — leading to "false overflow."
-          </p>
+const QUEUE_COMPLEXITY = [
+  { label: "ENQUEUE", value: "O(1)", note: "Constant time append at rear" },
+  { label: "DEQUEUE", value: "O(1)", note: "Constant time removal from front" },
+  { label: "PEEK / FRONT", value: "O(1)", note: "Inspect front without removal" },
+  { label: "SPACE", value: "O(n)", note: "Linear memory for n items" },
+];
 
-          <div className="mb-6">
-            <h4 className="text-white font-semibold mb-3">Time & Space Complexity</h4>
-            <ComplexityBar label="Enqueue" value="O(1)" color="bg-cyan-500" />
-            <ComplexityBar label="Dequeue" value="O(1)" color="bg-cyan-500" />
-            <ComplexityBar label="Peek" value="O(1)" color="bg-cyan-500" />
-            <ComplexityBar label="Space" value="O(n)" color="bg-purple-500" />
-          </div>
+/* ── PRESERVED CODE STRINGS ── */
 
-          <SimpleQueueVisualizer />
-
-          {/* Array implementation in C */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6 min-w-0">
-            <Card className="mb-0">
-              <CardTitle>Array Implementation in C</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
+const CODE_SIMPLE_C = `#include <stdio.h>
 #include <stdlib.h>
 
 #define MAX 5
 
-// Queue structure
 typedef struct {
     int arr[MAX];
     int front;
     int rear;
 } Queue;
 
-// Initialize queue
 void initQueue(Queue *q) {
     q->front = -1;
     q->rear = -1;
 }
 
-// Check if queue is empty
 int isEmpty(Queue *q) {
     return (q->front == -1);
 }
 
-// Check if queue is full
 int isFull(Queue *q) {
     return (q->rear == MAX - 1);
 }
 
-// Enqueue: add element at rear
 void enqueue(Queue *q, int data) {
     if (isFull(q)) {
         printf("Queue Overflow! Cannot enqueue %d\\n", data);
@@ -861,7 +1342,6 @@ void enqueue(Queue *q, int data) {
     printf("Enqueued: %d\\n", data);
 }
 
-// Dequeue: remove element from front
 int dequeue(Queue *q) {
     if (isEmpty(q)) {
         printf("Queue Underflow! Queue is empty.\\n");
@@ -869,7 +1349,6 @@ int dequeue(Queue *q) {
     }
     int val = q->arr[q->front];
     if (q->front == q->rear) {
-        // Queue becomes empty
         q->front = -1;
         q->rear = -1;
     } else {
@@ -879,7 +1358,6 @@ int dequeue(Queue *q) {
     return val;
 }
 
-// Peek: view front element
 int peek(Queue *q) {
     if (isEmpty(q)) {
         printf("Queue is empty.\\n");
@@ -888,77 +1366,47 @@ int peek(Queue *q) {
     return q->arr[q->front];
 }
 
-// Display all elements
-void display(Queue *q) {
-    if (isEmpty(q)) {
-        printf("Queue is empty.\\n");
-        return;
-    }
-    printf("Queue [Front -> Rear]: ");
-    for (int i = q->front; i <= q->rear; i++) {
-        printf("%d ", q->arr[i]);
-    }
-    printf("\\n");
-}
-
 int main() {
     Queue q;
     initQueue(&q);
 
-    enqueue(&q, 10);  // Enqueued: 10
-    enqueue(&q, 20);  // Enqueued: 20
-    enqueue(&q, 30);  // Enqueued: 30
-    display(&q);      // Queue [Front -> Rear]: 10 20 30
+    enqueue(&q, 10);
+    enqueue(&q, 20);
+    enqueue(&q, 30);
 
-    printf("Front element: %d\\n", peek(&q)); // Front element: 10
-
-    dequeue(&q);      // Dequeued: 10
-    dequeue(&q);      // Dequeued: 20
-    display(&q);      // Queue [Front -> Rear]: 30
-
+    printf("Front: %d\\n", peek(&q)); // 10
+    dequeue(&q);                      // 10
+    dequeue(&q);                      // 20
     return 0;
-}
-`}</pre>
-            </Card>
+}`;
 
-            {/* Linked List implementation in C */}
-            <Card className="mb-0">
-              <CardTitle>Linked List Implementation in C</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
+const CODE_LL_C = `#include <stdio.h>
 #include <stdlib.h>
 
-// Node structure
 typedef struct Node {
     int data;
     struct Node *next;
 } Node;
 
-// Queue using linked list
 typedef struct {
     Node *front;
     Node *rear;
     int size;
 } Queue;
 
-// Initialize
 void initQueue(Queue *q) {
     q->front = NULL;
     q->rear = NULL;
     q->size = 0;
 }
 
-// Enqueue at rear
 void enqueue(Queue *q, int data) {
     Node *newNode = (Node *)malloc(sizeof(Node));
-    if (!newNode) {
-        printf("Memory allocation failed!\\n");
-        return;
-    }
+    if (!newNode) return;
     newNode->data = data;
     newNode->next = NULL;
 
     if (q->rear == NULL) {
-        // Empty queue: front and rear both point to new node
         q->front = q->rear = newNode;
     } else {
         q->rear->next = newNode;
@@ -968,7 +1416,6 @@ void enqueue(Queue *q, int data) {
     printf("Enqueued: %d\\n", data);
 }
 
-// Dequeue from front
 int dequeue(Queue *q) {
     if (q->front == NULL) {
         printf("Queue Underflow!\\n");
@@ -979,7 +1426,7 @@ int dequeue(Queue *q) {
     q->front = q->front->next;
 
     if (q->front == NULL) {
-        q->rear = NULL; // Queue is now empty
+        q->rear = NULL;
     }
     free(temp);
     q->size--;
@@ -987,21 +1434,8 @@ int dequeue(Queue *q) {
     return val;
 }
 
-// Peek
 int peek(Queue *q) {
-    if (!q->front) return -1;
-    return q->front->data;
-}
-
-// Display
-void display(Queue *q) {
-    Node *curr = q->front;
-    printf("Queue: ");
-    while (curr) {
-        printf("%d -> ", curr->data);
-        curr = curr->next;
-    }
-    printf("NULL\\n");
+    return q->front ? q->front->data : -1;
 }
 
 int main() {
@@ -1011,122 +1445,37 @@ int main() {
     enqueue(&q, 10);
     enqueue(&q, 20);
     enqueue(&q, 30);
-    display(&q);    // Queue: 10 -> 20 -> 30 -> NULL
 
-    dequeue(&q);    // Dequeued: 10
-    display(&q);    // Queue: 20 -> 30 -> NULL
-
-    printf("Peek: %d\\n", peek(&q)); // Peek: 20
-
+    dequeue(&q); // 10
+    printf("Peek: %d\\n", peek(&q)); // 20
     return 0;
-}
-`}</pre>
-            </Card>
-          </div>
+}`;
 
-          {/* C++ std::queue */}
-          <Card className="mb-6">
-            <CardTitle>C++ Implementation using std::queue</CardTitle>
-            <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <iostream>
+const CODE_STD_QUEUE_CPP = `#include <iostream>
 #include <queue>
 using namespace std;
 
 int main() {
     queue<int> q;
 
-    // Enqueue (push)
+    // Enqueue
     q.push(10);
     q.push(20);
     q.push(30);
 
-    cout << "Front: " << q.front() << endl; // Front: 10
-    cout << "Rear:  " << q.back()  << endl; // Rear:  30
-    cout << "Size:  " << q.size()  << endl; // Size:  3
+    cout << "Front: " << q.front() << endl; // 10
+    cout << "Rear:  " << q.back()  << endl; // 30
+    cout << "Size:  " << q.size()  << endl; // 3
 
-    // Dequeue (pop)
-    q.pop();  // Removes 10
+    // Dequeue
+    q.pop(); // Removes 10
     cout << "After pop, Front: " << q.front() << endl; // 20
-
-    // Check empty
     cout << "Is empty: " << (q.empty() ? "Yes" : "No") << endl;
 
-    // Traverse (by popping)
-    cout << "Elements: ";
-    while (!q.empty()) {
-        cout << q.front() << " ";
-        q.pop();
-    }
-    cout << endl; // Elements: 20 30
-
     return 0;
-}
-`}</pre>
-          </Card>
+}`;
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            <Card>
-              <CardTitle>✅ Advantages</CardTitle>
-              <BulletList
-                items={[
-                  "Simple to implement and understand",
-                  "O(1) enqueue and dequeue operations",
-                  "Efficient for order-preserving processing",
-                  "Linked list version has no size limit",
-                ]}
-                color="text-green-400"
-              />
-            </Card>
-            <Card>
-              <CardTitle>❌ Disadvantages</CardTitle>
-              <BulletList
-                items={[
-                  "Array: false overflow after many operations",
-                  "Array: fixed size, no dynamic resizing",
-                  "No random access to middle elements",
-                  "Linked list: extra memory for pointers",
-                ]}
-                color="text-red-400"
-              />
-            </Card>
-          </div>
-        </Section>
-
-        {/* ── 5. Circular Queue ── */}
-        <Section>
-          <SectionTitle subtitle="Eliminating false overflow with modular arithmetic">
-            Circular Queue
-          </SectionTitle>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-4">
-            In a simple queue, once elements are dequeued from the front, those
-            array slots remain empty but cannot be reused — even if there's
-            space. This is called <strong className="text-red-400">false overflow</strong>.
-          </p>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-6">
-            A Circular Queue treats the array as a ring: after the last index
-            (N-1), the next position wraps back to index 0 using the formula{" "}
-            <code className="text-cyan-400 bg-slate-800 px-2 py-0.5 rounded">
-              rear = (rear + 1) % SIZE
-            </code>. The queue is full when{" "}
-            <code className="text-cyan-400 bg-slate-800 px-2 py-0.5 rounded">
-              (rear + 1) % SIZE == front
-            </code>.
-          </p>
-
-          <div className="mb-6">
-            <h4 className="text-white font-semibold mb-3">Complexity</h4>
-            <ComplexityBar label="Enqueue" value="O(1)" color="bg-purple-500" />
-            <ComplexityBar label="Dequeue" value="O(1)" color="bg-purple-500" />
-            <ComplexityBar label="Peek" value="O(1)" color="bg-purple-500" />
-            <ComplexityBar label="Space" value="O(n)" color="bg-slate-500" />
-          </div>
-
-          <CircularQueueVisualizer />
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6 min-w-0">
-            <Card className="mb-0">
-              <CardTitle>Array Implementation in C</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
-
+const CODE_CIRCULAR_C = `#include <stdio.h>
 #define SIZE 5
 
 typedef struct {
@@ -1142,13 +1491,8 @@ void initQueue(CircularQueue *q) {
     q->count = 0;
 }
 
-int isEmpty(CircularQueue *q) {
-    return (q->count == 0);
-}
-
-int isFull(CircularQueue *q) {
-    return (q->count == SIZE);
-}
+int isEmpty(CircularQueue *q) { return (q->count == 0); }
+int isFull(CircularQueue *q)  { return (q->count == SIZE); }
 
 void enqueue(CircularQueue *q, int data) {
     if (isFull(q)) {
@@ -1156,9 +1500,9 @@ void enqueue(CircularQueue *q, int data) {
         return;
     }
     q->arr[q->rear] = data;
-    q->rear = (q->rear + 1) % SIZE;  // Wrap around!
+    q->rear = (q->rear + 1) % SIZE;  // Wrap around
     q->count++;
-    printf("Enqueued: %d  (rear now at %d)\\n", data, q->rear);
+    printf("Enqueued: %d\\n", data);
 }
 
 int dequeue(CircularQueue *q) {
@@ -1167,26 +1511,10 @@ int dequeue(CircularQueue *q) {
         return -1;
     }
     int val = q->arr[q->front];
-    q->front = (q->front + 1) % SIZE;  // Wrap around!
+    q->front = (q->front + 1) % SIZE;  // Wrap around
     q->count--;
-    printf("Dequeued: %d  (front now at %d)\\n", val, q->front);
+    printf("Dequeued: %d\\n", val);
     return val;
-}
-
-int peek(CircularQueue *q) {
-    if (isEmpty(q)) return -1;
-    return q->arr[q->front];
-}
-
-void display(CircularQueue *q) {
-    if (isEmpty(q)) { printf("Empty\\n"); return; }
-    printf("Circular Queue: ");
-    int idx = q->front;
-    for (int i = 0; i < q->count; i++) {
-        printf("%d ", q->arr[idx]);
-        idx = (idx + 1) % SIZE;
-    }
-    printf("\\n");
 }
 
 int main() {
@@ -1197,24 +1525,16 @@ int main() {
     enqueue(&cq, 20);
     enqueue(&cq, 30);
     enqueue(&cq, 40);
-    enqueue(&cq, 50);  // Queue FULL after this
+    enqueue(&cq, 50);
 
-    dequeue(&cq);      // Removes 10, front wraps
-    enqueue(&cq, 60);  // 60 fills the reused slot!
-    display(&cq);      // 20 30 40 50 60
-
+    dequeue(&cq);     // Removes 10
+    enqueue(&cq, 60); // 60 fills slot 0 through wrap-around!
     return 0;
-}
-`}</pre>
-            </Card>
+}`;
 
-            <Card className="mb-0">
-              <CardTitle>C++ Implementation</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <iostream>
-#include <queue>   // std::queue also works as circular internally
+const CODE_CIRCULAR_CPP = `#include <iostream>
 using namespace std;
 
-// Manual circular queue in C++
 class CircularQueue {
     int *arr;
     int front, rear, count, size;
@@ -1243,83 +1563,19 @@ public:
     }
 
     int peek() { return isEmpty() ? -1 : arr[front]; }
-
-    void display() {
-        int idx = front;
-        for (int i = 0; i < count; i++) {
-            cout << arr[idx] << " ";
-            idx = (idx + 1) % size;
-        }
-        cout << "\\n";
-    }
 };
 
 int main() {
     CircularQueue cq(5);
-    cq.enqueue(10); cq.enqueue(20); cq.enqueue(30);
-    cq.dequeue();          // Removes 10
-    cq.enqueue(40);
-    cq.display();          // 20 30 40
-    cout << cq.peek();     // 20
-}
-`}</pre>
-            </Card>
-          </div>
+    cq.enqueue(10);
+    cq.enqueue(20);
+    cq.dequeue();
+    cq.enqueue(30);
+    cout << "Peek: " << cq.peek() << endl; // 20
+    return 0;
+}`;
 
-          <TipBox>
-            Use Circular Queue when you need a fixed-size buffer that is
-            continuously filled and drained — network packet buffers, audio
-            streaming buffers, and real-time data logging systems are classic
-            use cases.
-          </TipBox>
-        </Section>
-
-        {/* ── 6. Deque ── */}
-        <Section>
-          <SectionTitle subtitle="Insert and delete from both ends in O(1)">
-            Double Ended Queue (Deque)
-          </SectionTitle>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-4">
-            A Deque (pronounced "deck") supports four primary operations:{" "}
-            <strong className="text-cyan-400">insertFront</strong>,{" "}
-            <strong className="text-cyan-400">insertRear</strong>,{" "}
-            <strong className="text-red-400">deleteFront</strong>, and{" "}
-            <strong className="text-red-400">deleteRear</strong>. It is a
-            generalization of both Queue and Stack.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-4 sm:mb-6">
-            <Card>
-              <CardTitle>Input Restricted Deque</CardTitle>
-              <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm">
-                Insertion is allowed only at one end (Rear), but deletion can
-                happen from both Front and Rear. Useful when you need a queue
-                with the ability to undo/remove from the back.
-              </p>
-            </Card>
-            <Card>
-              <CardTitle>Output Restricted Deque</CardTitle>
-              <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm">
-                Deletion is allowed only from one end (Front), but insertion can
-                happen at both Front and Rear. Useful for priority-like access at
-                the front.
-              </p>
-            </Card>
-          </div>
-
-          <div className="mb-6">
-            <h4 className="text-white font-semibold mb-3">Complexity — All O(1)</h4>
-            <ComplexityBar label="insertFront" value="O(1)" color="bg-green-500" />
-            <ComplexityBar label="insertRear" value="O(1)" color="bg-green-500" />
-            <ComplexityBar label="deleteFront" value="O(1)" color="bg-green-500" />
-            <ComplexityBar label="deleteRear" value="O(1)" color="bg-green-500" />
-            <ComplexityBar label="Space" value="O(n)" color="bg-slate-500" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6 min-w-0">
-            <Card className="mb-0">
-              <CardTitle>Array Implementation in C</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
+const CODE_DEQUE_C = `#include <stdio.h>
 #define MAX 10
 
 typedef struct {
@@ -1338,22 +1594,19 @@ void initDeque(Deque *d) {
 int isEmpty(Deque *d) { return d->size == 0; }
 int isFull(Deque *d)  { return d->size == MAX; }
 
-// Insert at Front
 void insertFront(Deque *d, int val) {
     if (isFull(d)) { printf("Deque Full!\\n"); return; }
     if (isEmpty(d)) {
         d->front = d->rear = 0;
     } else if (d->front == 0) {
-        d->front = MAX - 1;  // Wrap around
+        d->front = MAX - 1; // Wrap around
     } else {
         d->front--;
     }
     d->arr[d->front] = val;
     d->size++;
-    printf("insertFront: %d\\n", val);
 }
 
-// Insert at Rear
 void insertRear(Deque *d, int val) {
     if (isFull(d)) { printf("Deque Full!\\n"); return; }
     if (isEmpty(d)) {
@@ -1363,12 +1616,10 @@ void insertRear(Deque *d, int val) {
     }
     d->arr[d->rear] = val;
     d->size++;
-    printf("insertRear: %d\\n", val);
 }
 
-// Delete from Front
 int deleteFront(Deque *d) {
-    if (isEmpty(d)) { printf("Deque Empty!\\n"); return -1; }
+    if (isEmpty(d)) return -1;
     int val = d->arr[d->front];
     d->size--;
     if (d->size == 0) {
@@ -1376,13 +1627,11 @@ int deleteFront(Deque *d) {
     } else {
         d->front = (d->front + 1) % MAX;
     }
-    printf("deleteFront: %d\\n", val);
     return val;
 }
 
-// Delete from Rear
 int deleteRear(Deque *d) {
-    if (isEmpty(d)) { printf("Deque Empty!\\n"); return -1; }
+    if (isEmpty(d)) return -1;
     int val = d->arr[d->rear];
     d->size--;
     if (d->size == 0) {
@@ -1392,150 +1641,47 @@ int deleteRear(Deque *d) {
     } else {
         d->rear--;
     }
-    printf("deleteRear: %d\\n", val);
     return val;
 }
-
-int getFront(Deque *d) { return isEmpty(d) ? -1 : d->arr[d->front]; }
-int getRear(Deque *d)  { return isEmpty(d) ? -1 : d->arr[d->rear];  }
 
 int main() {
     Deque d;
     initDeque(&d);
-
-    insertRear(&d, 10);   // insertRear: 10
-    insertRear(&d, 20);   // insertRear: 20
-    insertFront(&d, 5);   // insertFront: 5
-    // Deque: [5, 10, 20]
-
-    printf("Front: %d\\n", getFront(&d));  // Front: 5
-    printf("Rear:  %d\\n", getRear(&d));   // Rear:  20
-
-    deleteRear(&d);        // deleteRear: 20
-    deleteFront(&d);       // deleteFront: 5
-    printf("Front: %d\\n", getFront(&d));  // Front: 10
-
+    insertRear(&d, 10);
+    insertRear(&d, 20);
+    insertFront(&d, 5); // [5, 10, 20]
+    printf("Front: %d\\n", d.arr[d.front]); // 5
+    deleteRear(&d); // 20 removed
     return 0;
-}
-`}</pre>
-            </Card>
+}`;
 
-            <Card className="mb-0">
-              <CardTitle>C++ Implementation using std::deque</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <iostream>
+const CODE_DEQUE_CPP = `#include <iostream>
 #include <deque>
+#include <vector>
 using namespace std;
 
 int main() {
     deque<int> dq;
 
-    // Insert at both ends
-    dq.push_back(10);    // Rear  → [10]
-    dq.push_back(20);    // Rear  → [10, 20]
-    dq.push_front(5);    // Front → [5, 10, 20]
-    dq.push_front(1);    // Front → [1, 5, 10, 20]
+    dq.push_back(10);
+    dq.push_back(20);
+    dq.push_front(5);
+    dq.push_front(1);  // [1, 5, 10, 20]
 
-    cout << "Front: " << dq.front() << endl;  // 1
-    cout << "Rear:  " << dq.back()  << endl;  // 20
-    cout << "Size:  " << dq.size()  << endl;  // 4
+    cout << "Front: " << dq.front() << endl; // 1
+    cout << "Back:  " << dq.back()  << endl; // 20
 
-    // Delete from both ends
-    dq.pop_front();  // Removes 1 → [5, 10, 20]
-    dq.pop_back();   // Removes 20 → [5, 10]
+    dq.pop_front();    // [5, 10, 20]
+    dq.pop_back();     // [5, 10]
 
-    cout << "After pops: ";
-    for (int x : dq) cout << x << " ";  // 5 10
+    cout << "Remaining: ";
+    for (int x : dq) cout << x << " "; // 5 10
     cout << endl;
 
-    // Random access (unlike std::queue)
-    cout << "Element at index 1: " << dq[1] << endl;  // 10
-
-    // Sliding Window Maximum (Monotonic Deque pattern)
-    // Keep deque in decreasing order of values
-    deque<int> window;
-    vector<int> nums = {3, 1, 2, 5, 4};
-    int k = 3; // window size
-
-    cout << "Window maximums: ";
-    for (int i = 0; i < nums.size(); i++) {
-        // Remove elements out of window
-        while (!window.empty() && window.front() < i - k + 1)
-            window.pop_front();
-        // Remove smaller elements from back
-        while (!window.empty() && nums[window.back()] < nums[i])
-            window.pop_back();
-        window.push_back(i);
-        if (i >= k - 1)
-            cout << nums[window.front()] << " ";
-    }
-    cout << endl;  // 3 5 5
-
     return 0;
-}
-`}</pre>
-            </Card>
-          </div>
+}`;
 
-          <NoteBox>
-            Real-world uses of Deque: Browser back/forward history navigation,
-            Undo/Redo in text editors, Sliding Window Maximum (LeetCode 239),
-            and Palindrome checking where you compare from both ends.
-          </NoteBox>
-        </Section>
-
-        {/* ── 7. Priority Queue ── */}
-        <Section>
-          <SectionTitle subtitle="Elements served by priority, not arrival order">
-            Priority Queue
-          </SectionTitle>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-4">
-            A Priority Queue is an abstract data type where each element has an
-            associated <strong className="text-yellow-400">priority</strong>. The
-            element with the <em>highest priority</em> (Max Priority Queue) or{" "}
-            <em>lowest priority</em> (Min Priority Queue) is dequeued first,
-            regardless of insertion order. The most efficient implementation uses
-            a <strong className="text-cyan-400">Binary Heap</strong>.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-4 sm:mb-6">
-            <Card>
-              <CardTitle>Max Priority Queue</CardTitle>
-              <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm mb-3">
-                Highest priority (largest value) element is removed first. Backed
-                by a Max Heap where the root is always the maximum.
-              </p>
-              <BulletList
-                items={["Root = Maximum element", "Parent ≥ Children always", "Used in: Dijkstra (max variant), task scheduling"]}
-                color="text-orange-400"
-              />
-            </Card>
-            <Card>
-              <CardTitle>Min Priority Queue</CardTitle>
-              <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm mb-3">
-                Lowest priority (smallest value) element is removed first. Backed
-                by a Min Heap where the root is always the minimum.
-              </p>
-              <BulletList
-                items={["Root = Minimum element", "Parent ≤ Children always", "Used in: Dijkstra, Prim's, Huffman coding"]}
-                color="text-yellow-400"
-              />
-            </Card>
-          </div>
-
-          <div className="mb-6">
-            <h4 className="text-white font-semibold mb-3">Heap-based Complexity</h4>
-            <ComplexityBar label="Insert" value="O(log n)" color="bg-orange-500" />
-            <ComplexityBar label="Delete Max" value="O(log n)" color="bg-orange-500" />
-            <ComplexityBar label="Peek Max" value="O(1)" color="bg-orange-500" />
-            <ComplexityBar label="Build Heap" value="O(n)" color="bg-yellow-600" />
-            <ComplexityBar label="Space" value="O(n)" color="bg-slate-500" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 lg:gap-6 min-w-0">
-            <Card className="mb-0">
-              <CardTitle>Max Heap Priority Queue in C</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
-
+const CODE_PQ_C = `#include <stdio.h>
 #define MAX 100
 
 typedef struct {
@@ -1545,7 +1691,6 @@ typedef struct {
 
 void initHeap(MaxHeap *h) { h->size = 0; }
 
-// Heapify up (after insert)
 void heapifyUp(MaxHeap *h, int idx) {
     int parent = (idx - 1) / 2;
     if (idx > 0 && h->arr[idx] > h->arr[parent]) {
@@ -1556,7 +1701,6 @@ void heapifyUp(MaxHeap *h, int idx) {
     }
 }
 
-// Heapify down (after delete)
 void heapifyDown(MaxHeap *h, int idx) {
     int largest = idx;
     int left  = 2 * idx + 1;
@@ -1573,536 +1717,790 @@ void heapifyDown(MaxHeap *h, int idx) {
     }
 }
 
-// Insert (Enqueue with priority)
 void insert(MaxHeap *h, int val) {
-    if (h->size == MAX) { printf("Heap Full!\\n"); return; }
+    if (h->size == MAX) return;
     h->arr[h->size++] = val;
     heapifyUp(h, h->size - 1);
-    printf("Inserted: %d\\n", val);
 }
 
-// Extract Max (Dequeue highest priority)
 int extractMax(MaxHeap *h) {
-    if (h->size == 0) { printf("Heap Empty!\\n"); return -1; }
+    if (h->size == 0) return -1;
     int max = h->arr[0];
     h->arr[0] = h->arr[--h->size];
     heapifyDown(h, 0);
-    printf("Extracted Max: %d\\n", max);
     return max;
-}
-
-// Peek
-int peek(MaxHeap *h) {
-    return (h->size == 0) ? -1 : h->arr[0];
 }
 
 int main() {
     MaxHeap h;
     initHeap(&h);
-
     insert(&h, 15);
-    insert(&h, 10);
     insert(&h, 30);
-    insert(&h, 5);
-    insert(&h, 20);
-
-    printf("Max (peek): %d\\n", peek(&h));  // 30
-
-    extractMax(&h);  // Extracted Max: 30
-    extractMax(&h);  // Extracted Max: 20
-    extractMax(&h);  // Extracted Max: 15
-
+    insert(&h, 10);
+    printf("Max: %d\\n", extractMax(&h)); // 30
+    printf("Max: %d\\n", extractMax(&h)); // 15
     return 0;
-}
-`}</pre>
-            </Card>
+}`;
 
-            <Card className="mb-0">
-              <CardTitle>C++ std::priority_queue (Max & Min)</CardTitle>
-              <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <iostream>
+const CODE_PQ_CPP = `#include <iostream>
 #include <queue>
 #include <vector>
-#include <functional>
 using namespace std;
 
 int main() {
-    // ── Max Priority Queue (default) ──
+    // Max Priority Queue by default
     priority_queue<int> maxPQ;
     maxPQ.push(15);
-    maxPQ.push(10);
     maxPQ.push(30);
-    maxPQ.push(5);
-    maxPQ.push(20);
+    maxPQ.push(10);
+    cout << "Max Top: " << maxPQ.top() << endl; // 30
 
-    cout << "Max PQ - Top: " << maxPQ.top() << endl;  // 30
-
-    cout << "Max order: ";
-    while (!maxPQ.empty()) {
-        cout << maxPQ.top() << " ";  // 30 20 15 10 5
-        maxPQ.pop();
-    }
-    cout << endl;
-
-    // ── Min Priority Queue ──
+    // Min Priority Queue
     priority_queue<int, vector<int>, greater<int>> minPQ;
     minPQ.push(15);
-    minPQ.push(10);
     minPQ.push(30);
-    minPQ.push(5);
-    minPQ.push(20);
-
-    cout << "Min PQ - Top: " << minPQ.top() << endl;  // 5
-
-    cout << "Min order: ";
-    while (!minPQ.empty()) {
-        cout << minPQ.top() << " ";  // 5 10 15 20 30
-        minPQ.pop();
-    }
-    cout << endl;
-
-    // ── Custom priority (pairs: priority, value) ──
-    priority_queue<pair<int,string>> taskPQ;
-    taskPQ.push({3, "Low priority task"});
-    taskPQ.push({9, "Critical task"});
-    taskPQ.push({6, "Medium task"});
-
-    cout << "Task order:" << endl;
-    while (!taskPQ.empty()) {
-        auto [pri, task] = taskPQ.top();
-        cout << "  [" << pri << "] " << task << endl;
-        taskPQ.pop();
-    }
-    // [9] Critical task
-    // [6] Medium task
-    // [3] Low priority task
+    minPQ.push(10);
+    cout << "Min Top: " << minPQ.top() << endl; // 10
 
     return 0;
-}
-`}</pre>
-            </Card>
-          </div>
+}`;
 
-          <TipBox>
-            Priority Queues power Dijkstra's shortest path, Prim's MST, Huffman
-            encoding, A* search, and CPU process scheduling. Whenever you need
-            "give me the best/cheapest/closest next item," reach for a priority
-            queue.
-          </TipBox>
-        </Section>
-
-        {/* ── 8. Queue Using Stacks ── */}
-        <Section>
-          <SectionTitle subtitle="Simulating FIFO behaviour using two LIFO structures">
-            Queue Using Two Stacks
-          </SectionTitle>
-          <p className="text-slate-300 text-[10px] sm:text-xs lg:text-sm leading-relaxed mb-6">
-            A classic interview problem: implement a Queue using only two Stacks.
-            Two strategies exist, each making one operation costly.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-4 sm:mb-6">
-            <Card className="border-l-4 border-cyan-700">
-              <CardTitle>Method 1: Enqueue Costly</CardTitle>
-              <div className="text-sm text-slate-400 mb-3">Enqueue O(n) · Dequeue O(1)</div>
-              <BulletList
-                items={[
-                  "On enqueue: move all from s1 to s2",
-                  "Push new element to s1",
-                  "Move all back from s2 to s1",
-                  "On dequeue: simply pop from s1",
-                  "Front is always at top of s1",
-                ]}
-              />
-            </Card>
-            <Card className="border-l-4 border-purple-700">
-              <CardTitle>Method 2: Dequeue Costly</CardTitle>
-              <div className="text-sm text-slate-400 mb-3">Enqueue O(1) · Dequeue O(n)</div>
-              <BulletList
-                items={[
-                  "On enqueue: simply push to s1",
-                  "On dequeue: if s2 is empty, move all from s1 to s2",
-                  "Pop from s2",
-                  "Amortized O(1) dequeue with lazy transfer",
-                  "Method 2 is preferred in practice",
-                ]}
-              />
-            </Card>
-          </div>
-
-          <Card className="mb-4">
-            <CardTitle>C Implementation — Both Methods</CardTitle>
-            <pre className="bg-slate-950 p-2.5 sm:p-4 lg:p-5 rounded-lg sm:rounded-xl overflow-hidden max-w-full text-green-400 text-[8px] sm:text-[10px] lg:text-sm leading-4 sm:leading-5 lg:leading-7">{`#include <stdio.h>
-#include <stdlib.h>
+const CODE_STACK_QUEUE_C = `#include <stdio.h>
 #define MAX 100
 
-// ── Stack ──
 typedef struct {
     int arr[MAX];
     int top;
 } Stack;
 
 void initStack(Stack *s)      { s->top = -1; }
-int  isStackEmpty(Stack *s)   { return s->top == -1; }
+int  isEmpty(Stack *s)         { return s->top == -1; }
 void push(Stack *s, int val)  { s->arr[++s->top] = val; }
 int  pop(Stack *s)            { return s->arr[s->top--]; }
-int  peek_stack(Stack *s)     { return s->arr[s->top]; }
 
-// ════════════════════════════════════════
-// METHOD 1: Make Enqueue Costly — O(n)
-// ════════════════════════════════════════
-typedef struct { Stack s1, s2; } QueueM1;
-
-void initM1(QueueM1 *q) { initStack(&q->s1); initStack(&q->s2); }
-
-void enqueueM1(QueueM1 *q, int val) {
-    // Move all from s1 to s2
-    while (!isStackEmpty(&q->s1))
-        push(&q->s2, pop(&q->s1));
-    // Push new element to s1
-    push(&q->s1, val);
-    // Move all back from s2 to s1
-    while (!isStackEmpty(&q->s2))
-        push(&q->s1, pop(&q->s2));
-    printf("[M1] Enqueued: %d\\n", val);
-}
-
-int dequeueM1(QueueM1 *q) {
-    if (isStackEmpty(&q->s1)) { printf("Empty!\\n"); return -1; }
-    int val = pop(&q->s1);
-    printf("[M1] Dequeued: %d\\n", val);
-    return val;
-}
-
-int peekM1(QueueM1 *q) {
-    return isStackEmpty(&q->s1) ? -1 : peek_stack(&q->s1);
-}
-
-// ════════════════════════════════════════
-// METHOD 2: Make Dequeue Costly — O(n)
-// ════════════════════════════════════════
+// METHOD 2: Dequeue Costly (Preferred in Practice)
 typedef struct { Stack s1, s2; } QueueM2;
 
 void initM2(QueueM2 *q) { initStack(&q->s1); initStack(&q->s2); }
 
-void enqueueM2(QueueM2 *q, int val) {
-    push(&q->s1, val);  // Just push to s1
-    printf("[M2] Enqueued: %d\\n", val);
+void enqueue(QueueM2 *q, int val) {
+    push(&q->s1, val);  // Always O(1) push to s1
 }
 
-int dequeueM2(QueueM2 *q) {
-    if (isStackEmpty(&q->s1) && isStackEmpty(&q->s2)) {
-        printf("Empty!\\n"); return -1;
-    }
-    // Transfer s1 to s2 only when s2 is empty
-    if (isStackEmpty(&q->s2)) {
-        while (!isStackEmpty(&q->s1))
+int dequeue(QueueM2 *q) {
+    if (isEmpty(&q->s1) && isEmpty(&q->s2)) return -1;
+    // Lazy transfer: transfer only when s2 is empty
+    if (isEmpty(&q->s2)) {
+        while (!isEmpty(&q->s1))
             push(&q->s2, pop(&q->s1));
     }
-    int val = pop(&q->s2);
-    printf("[M2] Dequeued: %d\\n", val);
-    return val;
+    return pop(&q->s2);
 }
 
 int main() {
-    printf("=== Method 1 ===\\n");
-    QueueM1 q1; initM1(&q1);
-    enqueueM1(&q1, 10);
-    enqueueM1(&q1, 20);
-    enqueueM1(&q1, 30);
-    dequeueM1(&q1);   // 10
-    dequeueM1(&q1);   // 20
-
-    printf("\\n=== Method 2 ===\\n");
-    QueueM2 q2; initM2(&q2);
-    enqueueM2(&q2, 10);
-    enqueueM2(&q2, 20);
-    enqueueM2(&q2, 30);
-    dequeueM2(&q2);   // 10
-    dequeueM2(&q2);   // 20
-
+    QueueM2 q;
+    initM2(&q);
+    enqueue(&q, 10);
+    enqueue(&q, 20);
+    enqueue(&q, 30);
+    printf("Dequeued: %d\\n", dequeue(&q)); // 10
+    printf("Dequeued: %d\\n", dequeue(&q)); // 20
     return 0;
-}
-/* Output:
-=== Method 1 ===
-[M1] Enqueued: 10
-[M1] Enqueued: 20
-[M1] Enqueued: 30
-[M1] Dequeued: 10
-[M1] Dequeued: 20
+}`;
 
-=== Method 2 ===
-[M2] Enqueued: 10
-[M2] Enqueued: 20
-[M2] Enqueued: 30
-[M2] Dequeued: 10
-[M2] Dequeued: 20
-*/
-`}</pre>
-          </Card>
-        </Section>
+/* ─────────────────────────────────────────
+   MAIN QUEUE PAGE COMPONENT
+───────────────────────────────────────── */
 
-        {/* ── 9. Complexity Table ── */}
-        <Section>
-          <SectionTitle subtitle="All queue variants at a glance">
-            Time & Space Complexity Table
-          </SectionTitle>
-          <div className="overflow-hidden max-w-full">
-            <table className="w-full table-fixed text-[6px] min-[380px]:text-[7px] sm:text-xs lg:text-sm border-collapse">
-              <thead>
-                <tr className="bg-slate-800">
-                  <th className="text-left px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-slate-300 rounded-tl-lg">Queue Type</th>
-                  <th className="text-center px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-cyan-400">Enqueue</th>
-                  <th className="text-center px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-cyan-400">Dequeue</th>
-                  <th className="text-center px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-cyan-400">Peek</th>
-                  <th className="text-center px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-purple-400 rounded-tr-lg">Space</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ["Simple Queue (Array)", "O(1)", "O(1)", "O(1)", "O(n)"],
-                  ["Simple Queue (LL)", "O(1)", "O(1)", "O(1)", "O(n)"],
-                  ["Circular Queue", "O(1)", "O(1)", "O(1)", "O(n)"],
-                  ["Deque (Array)", "O(1)", "O(1)", "O(1)", "O(n)"],
-                  ["Priority Queue (Heap)", "O(log n)", "O(log n)", "O(1)", "O(n)"],
-                  ["Queue via Stack M1", "O(n)", "O(1)", "O(1)", "O(n)"],
-                  ["Queue via Stack M2", "O(1)", "O(n)*", "O(1)", "O(n)"],
-                ].map(([type, en, de, pe, sp], i) => (
-                  <tr
-                    key={i}
-                    className={`border-t border-slate-700 ${i % 2 === 0 ? "bg-slate-900" : "bg-slate-800/40"}`}
-                  >
-                    <td className="px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-slate-300 font-medium">{type}</td>
-                    <td className="px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-center font-mono text-green-400">{en}</td>
-                    <td className="px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-center font-mono text-green-400">{de}</td>
-                    <td className="px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-center font-mono text-green-400">{pe}</td>
-                    <td className="px-1 py-1.5 sm:px-2 sm:py-2 lg:px-4 lg:py-3 text-center font-mono text-yellow-400">{sp}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+export default function Queues() {
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative">
+      <Navbar />
+
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+        {/* ── HERO / HEADER AREA ── */}
+        <header className="w-full pb-10 sm:pb-12 border-b border-slate-200">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <SectionMarker>DATA STRUCTURES · LINEAR</SectionMarker>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-800 shadow-2xs">
+              TOPIC · 06
+            </span>
           </div>
-          <p className="text-slate-500 text-xs mt-3">* Amortized O(1) with lazy transfer strategy</p>
-        </Section>
 
-        {/* ── 10. Applications ── */}
-        <Section>
-          <SectionTitle subtitle="Where queues appear in real systems">
-            Applications of Queue
-          </SectionTitle>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight mb-4">
+            Queue Data Structure
+          </h1>
+
+          <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed max-w-4xl mb-6 font-medium">
+            A Queue is a linear data structure adhering strictly to the{" "}
+            <span className="text-blue-700 font-bold">FIFO (First In, First Out)</span> operational discipline.
+            Elements enter exclusively from the <span className="text-blue-700 font-bold">REAR</span> and depart
+            from the <span className="text-blue-700 font-bold">FRONT</span>. It powers asynchronous message queues,
+            operating system CPU schedulers, printer buffers, and breadth-first search traversals.
+          </p>
+
+          <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-8">
             {[
-              {
-                icon: "🔍",
-                title: "BFS Traversal",
-                desc: "Breadth First Search uses a queue to explore nodes level by level in graphs and trees.",
-              },
-              {
-                icon: "⚙️",
-                title: "CPU Scheduling",
-                desc: "OS process schedulers use queues (round-robin, FCFS) to manage process execution order.",
-              },
-              {
-                icon: "🖨️",
-                title: "Printer Spooling",
-                desc: "Print jobs are queued and processed in FIFO order, ensuring no job is skipped.",
-              },
-              {
-                icon: "⌨️",
-                title: "Keyboard Buffer",
-                desc: "Keystrokes are buffered in a queue before the CPU can process them, preventing loss.",
-              },
-              {
-                icon: "💾",
-                title: "I/O Buffers",
-                desc: "Disk read/write requests and network packet buffers use queues to manage data flow.",
-              },
-              {
-                icon: "📞",
-                title: "Call Center Systems",
-                desc: "Customer calls wait in a queue and are routed to the next available agent (FIFO).",
-              },
-            ].map((app) => (
-              <Card key={app.title}>
-                <div className="text-2xl mb-2">{app.icon}</div>
-                <CardTitle>{app.title}</CardTitle>
-                <p className="text-slate-400 text-[10px] sm:text-xs lg:text-sm">{app.desc}</p>
-              </Card>
-            ))}
-          </div>
-        </Section>
-
-        {/* ── 11. Quiz ── */}
-        <Section>
-          <SectionTitle subtitle="Test your Queue knowledge — 10 questions">
-            MCQ Quiz
-          </SectionTitle>
-          <Quiz />
-        </Section>
-
-        {/* ── 12. Interview Questions ── */}
-        <Section>
-          <SectionTitle subtitle="Frequently asked in top tech interviews">
-            Interview Questions
-          </SectionTitle>
-          <div className="grid lg:grid-cols-2 gap-3">
-            {[
-              "Explain FIFO and how it differs from LIFO (Stack). When would you use each?",
-              "What is false overflow in a simple queue? How does a circular queue solve it?",
-              "How would you implement a Queue using two Stacks? Discuss both methods.",
-              "What is a Deque? How is it different from a regular queue and a stack?",
-              "Explain how a Priority Queue works. What data structure backs it?",
-              "What is the time complexity of insertion and deletion in a heap-based priority queue?",
-              "How is BFS different from DFS in terms of data structure used?",
-              "Design a circular queue with enqueue, dequeue, isEmpty, and isFull operations.",
-              "How would you implement the Sliding Window Maximum using a Deque?",
-              "What is the difference between std::queue, std::deque, and std::priority_queue in C++?",
-            ].map((q, i) => (
+              ["Enqueue Operation", "O(1)", "green"],
+              ["Dequeue Operation", "O(1)", "green"],
+              ["Peek / Front", "O(1)", "cyan"],
+              ["Auxiliary Space", "O(n)", "yellow"],
+              ["Operational Order", "FIFO Discipline", "cyan"],
+            ].map(([op, tc, c]) => (
               <div
-                key={i}
-                className="flex gap-1.5 sm:gap-3 lg:gap-4 bg-slate-800 border border-slate-700 rounded-md sm:rounded-lg px-2 py-2 sm:px-3 sm:py-2.5 lg:px-4 lg:py-3"
+                key={op}
+                className="rounded-lg border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-2xs"
               >
-                <span className="text-cyan-500 font-bold text-[8px] sm:text-[10px] lg:text-sm w-4 sm:w-5 lg:w-6 shrink-0 mt-0.5">
-                  {i + 1}.
-                </span>
-                <p className="text-slate-300 text-[9px] min-[380px]:text-[10px] sm:text-xs lg:text-sm leading-4 sm:leading-5">{q}</p>
+                <span className="text-slate-800 text-xs font-semibold">{op}</span>
+                <Badge color={c}>{tc}</Badge>
               </div>
             ))}
           </div>
-        </Section>
 
-        {/* ── 13. LeetCode Problems ── */}
-        <Section>
-          <SectionTitle subtitle="Practice these problems to master Queues">
-            LeetCode Problems
-          </SectionTitle>
-          <div className="grid lg:grid-cols-2 gap-3">
-            {[
-              {
-                num: 232,
-                title: "Implement Queue using Stacks",
-                diff: "Easy",
-                tags: ["Queue", "Stack", "Design"],
-              },
-              {
-                num: 225,
-                title: "Implement Stack using Queues",
-                diff: "Easy",
-                tags: ["Queue", "Stack", "Design"],
-              },
-              {
-                num: 933,
-                title: "Number of Recent Calls",
-                diff: "Easy",
-                tags: ["Queue", "Sliding Window"],
-              },
-              {
-                num: 622,
-                title: "Design Circular Queue",
-                diff: "Medium",
-                tags: ["Queue", "Array", "Design"],
-              },
-              {
-                num: 641,
-                title: "Design Circular Deque",
-                diff: "Medium",
-                tags: ["Deque", "Design", "Array"],
-              },
-              {
-                num: 994,
-                title: "Rotting Oranges",
-                diff: "Medium",
-                tags: ["BFS", "Queue", "Grid"],
-              },
-              {
-                num: 542,
-                title: "01 Matrix",
-                diff: "Medium",
-                tags: ["BFS", "Queue", "DP"],
-              },
-              {
-                num: 239,
-                title: "Sliding Window Maximum",
-                diff: "Hard",
-                tags: ["Deque", "Sliding Window", "Monotonic Queue"],
-              },
-              {
-                num: 1670,
-                title: "Design Front Middle Back Queue",
-                diff: "Medium",
-                tags: ["Deque", "Design", "Linked List"],
-              },
-              {
-                num: 103,
-                title: "Binary Tree Zigzag Level Order Traversal",
-                diff: "Medium",
-                tags: ["BFS", "Queue", "Tree"],
-              },
-            ].map((p) => (
-              <div
-                key={p.num}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-3 bg-slate-800 border border-slate-700 rounded-md sm:rounded-lg px-2 py-2 sm:px-3 sm:py-2.5 lg:px-4 lg:py-3 min-w-0"
-              >
-                <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-                  <span className="text-slate-500 font-mono text-[7px] min-[380px]:text-[8px] sm:text-[10px] lg:text-sm shrink-0 whitespace-nowrap">
-                    #{p.num}
-                  </span>
-                  <span className="text-white text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm font-medium leading-tight min-w-0">
-                    {p.title}
-                  </span>
-                </div>
-                <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
-                <Badge
-                  color={
-                    p.diff === "Easy"
-                      ? "bg-emerald-900 text-emerald-300"
-                      : p.diff === "Medium"
-                      ? "bg-yellow-900 text-yellow-300"
-                      : "bg-rose-900 text-rose-300"
-                  }
-                >
-                  {p.diff}
-                </Badge>
-                  <div className="hidden min-[380px]:flex gap-1 flex-wrap justify-end max-w-[105px] sm:max-w-none">
-                    {p.tags.slice(0, 2).map((t) => (
-                      <span key={t} className="px-1 sm:px-2 py-0.5 rounded text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-semibold bg-slate-700 text-slate-300 whitespace-nowrap">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Section>
-
-        {/* ── 14. Quick Revision Notes ── */}
-        <Section>
-          <SectionTitle subtitle="Everything you need to remember about Queues">
-            Quick Revision Notes
-          </SectionTitle>
-          <Card>
-            <div className="grid lg:grid-cols-2 gap-x-8">
-              <BulletList
-                items={[
-                  "Queue follows FIFO — First In, First Out. Enqueue at Rear, Dequeue from Front.",
-                  "Simple Queue has O(1) enqueue/dequeue but suffers from false overflow in array form.",
-                  "Circular Queue uses rear = (rear + 1) % SIZE to wrap around and reuse space. Full when (rear+1)%SIZE == front.",
-                  "Deque supports O(1) insert/delete at both ends. Ideal for sliding window problems and undo/redo.",
-                  "Priority Queue serves highest (or lowest) priority first. Implemented via Binary Heap — O(log n) insert/delete.",
-                ]}
-              />
-              <BulletList
-                items={[
-                  "std::queue uses push/pop/front/back. std::priority_queue is Max Heap by default; use greater<T> for Min Heap.",
-                  "Queue using 2 Stacks: Method 2 (lazy transfer) is preferred — O(1) enqueue, amortized O(1) dequeue.",
-                  "BFS always uses a Queue to explore level by level. DFS uses a Stack (or recursion).",
-                  "Heap Insert: add at end → heapify-up. Heap Delete: swap root with last → remove → heapify-down.",
-                  "Key LeetCode patterns: BFS on grids (542, 994), Sliding Window (239), Design (622, 641, 232).",
-                ]}
-              />
+          {/* Jump To Navigation */}
+          <div className="pt-6 border-t border-slate-200">
+            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3">
+              JUMP TO:
             </div>
-          </Card>
+            <div className="flex flex-wrap items-center gap-2 max-w-full">
+              {JUMP_LINKS.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  className="text-xs font-mono px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 hover:border-blue-500 hover:text-blue-700 transition-colors shadow-2xs font-semibold"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        {/* ── 1. DEFINITION & FIFO CONCEPT ── */}
+        <Section id="overview">
+          <SectionTitle marker="FOUNDATIONAL ARCHITECTURE">1. What is a Queue? (FIFO Discipline)</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            In a Queue, elements are inserted at one endpoint (the{" "}
+            <span className="text-blue-700 font-bold">Rear</span>) and removed from the opposite endpoint (the{" "}
+            <span className="text-blue-700 font-bold">Front</span>). It mirrors a physical service counter:
+            the first customer to arrive is the first customer served. Random access to middle items is disallowed.
+          </p>
+
+          {/* FIFO Architectural Diagram */}
+          <div className="p-5 sm:p-7 bg-white rounded-xl border border-slate-200 shadow-2xs mb-6">
+            <div className="text-xs font-mono font-bold text-slate-500 uppercase tracking-widest mb-4">
+              FIFO Operational Architecture
+            </div>
+            <div className="flex flex-col items-center justify-center space-y-3 font-mono text-xs sm:text-sm">
+              <div className="flex items-center gap-3 flex-wrap justify-center">
+                <span className="px-3 py-1 bg-red-50 text-red-800 border border-red-200 rounded font-bold">
+                  DEQUEUE (FRONT)
+                </span>
+                <span className="text-slate-400 font-bold">◀──────</span>
+                <div className="flex items-center gap-1.5 border-2 border-slate-800 rounded-lg p-2 bg-slate-50 shadow-inner">
+                  {[10, 20, 30, 40, 50].map((v, i) => (
+                    <div
+                      key={v}
+                      className={`w-10 sm:w-12 h-10 sm:h-12 flex items-center justify-center rounded border font-bold text-xs sm:text-sm ${
+                        i === 0
+                          ? "bg-blue-50 border-blue-600 text-blue-900"
+                          : i === 4
+                          ? "bg-slate-200 border-slate-400 text-slate-900"
+                          : "bg-white border-slate-300 text-slate-800"
+                      }`}
+                    >
+                      {v}
+                    </div>
+                  ))}
+                </div>
+                <span className="text-slate-400 font-bold">──────◀</span>
+                <span className="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded font-bold">
+                  ENQUEUE (REAR)
+                </span>
+              </div>
+              <div className="flex justify-between w-full max-w-md text-[11px] font-mono text-slate-500 pt-1">
+                <span>Front = [0] (removes 10)</span>
+                <span>Rear = [4] (inserts at 5)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Key Terminology Reference */}
+          <EditorialCard className="mb-6">
+            <CardTitle>Core Terminology & Operations</CardTitle>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm border-collapse min-w-[560px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th className="p-3 text-left font-bold font-mono text-slate-900">Term</th>
+                    <th className="p-3 text-left font-bold font-mono text-slate-900">Role & Action</th>
+                    <th className="p-3 text-center font-bold font-mono text-emerald-800">Time</th>
+                    <th className="p-3 text-center font-bold font-mono text-blue-800">Space</th>
+                    <th className="p-3 text-left font-bold font-mono text-slate-700">Boundary Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ["Front", "Pointer/index addressing the first valid element", "—", "—", "Advances on Dequeue"],
+                    ["Rear", "Pointer/index addressing the most recently added item", "—", "—", "Advances on Enqueue"],
+                    ["enqueue(x)", "Inserts element x at the rear of the queue", "O(1)", "O(1)", "Overflow if capacity reached"],
+                    ["dequeue()", "Removes and returns element from the front", "O(1)", "O(1)", "Underflow if queue empty"],
+                    ["peek() / front()", "Inspects front item without deletion", "O(1)", "O(1)", "Returns sentinel if empty"],
+                    ["isEmpty()", "Checks if queue contains zero elements", "O(1)", "O(1)", "front == -1 / head == NULL"],
+                    ["isFull()", "Checks if bounded array capacity is exhausted", "O(1)", "O(1)", "rear == MAX - 1"],
+                  ].map(([term, desc, time, space, note], idx) => (
+                    <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50/70">
+                      <td className="p-3 font-mono font-bold text-blue-700">{term}</td>
+                      <td className="p-3 text-slate-800 font-medium">{desc}</td>
+                      <td className="p-3 text-center font-mono font-bold text-emerald-800">{time}</td>
+                      <td className="p-3 text-center font-mono font-bold text-blue-800">{space}</td>
+                      <td className="p-3 text-slate-600 text-xs font-mono">{note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </EditorialCard>
+
+          {/* Underflow & Overflow Alerts */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <NoteBox>
+              <h4 className="text-sm sm:text-base font-bold text-amber-950 mb-1 font-mono">
+                ⚠️ Queue Overflow State
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
+                Occurs when attempting an <code className="font-bold font-mono">enqueue()</code> on a fixed-size queue
+                where all slots are occupied (<code>rear == MAX - 1</code> in linear queues).
+              </p>
+            </NoteBox>
+            <NoteBox>
+              <h4 className="text-sm sm:text-base font-bold text-amber-950 mb-1 font-mono">
+                ⚠️ Queue Underflow State
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
+                Occurs when attempting a <code className="font-bold font-mono">dequeue()</code> on an empty queue
+                (<code>front == -1</code>). Software must check <code>isEmpty()</code> prior to extracting elements.
+              </p>
+            </NoteBox>
+          </div>
         </Section>
-      </div>
+
+        {/* ── 2. TYPES OVERVIEW ── */}
+        <Section id="types">
+          <SectionTitle marker="TAXONOMY">2. Major Types of Queues</SectionTitle>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
+            {[
+              {
+                name: "Simple Queue",
+                tag: "Linear FIFO",
+                desc: "Basic FIFO queue. Enqueue at rear, dequeue from front. Prone to false overflow in plain array implementations.",
+              },
+              {
+                name: "Circular Queue",
+                tag: "Ring Buffer",
+                desc: "Rear wraps around to front via modular arithmetic (rear + 1) % SIZE, recycling freed array space.",
+              },
+              {
+                name: "Double Ended Queue",
+                tag: "Deque",
+                desc: "Supports O(1) insertions and deletions at both Front and Rear endpoints. Generalizes both stack and queue.",
+              },
+              {
+                name: "Priority Queue",
+                tag: "Heap Backed",
+                desc: "Elements are served according to priority values rather than arrival time. Implemented via Binary Heaps in O(log n).",
+              },
+            ].map(({ name, tag, desc }) => (
+              <EditorialCard key={name} className="p-5">
+                <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 block mb-2 w-max">
+                  {tag}
+                </span>
+                <h4 className="font-mono text-sm sm:text-base font-bold text-slate-900 mb-1.5">
+                  {name}
+                </h4>
+                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed font-medium">
+                  {desc}
+                </p>
+              </EditorialCard>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 3. SIMPLE QUEUE & LIVE VISUALIZER ── */}
+        <Section id="simple-queue">
+          <SectionTitle marker="INTERACTIVE ALGORITHM LAB">3. Simple Queue Operations Visualizer</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            Interact directly with the FIFO pipeline. Perform <span className="text-blue-700 font-bold">Enqueue</span> at the Rear,{" "}
+            <span className="text-blue-700 font-bold">Dequeue</span> from the Front, and inspect elements via{" "}
+            <span className="text-blue-700 font-bold">Peek</span>.
+          </p>
+
+          {/* 1. Live Interactive Visualizer */}
+          <SimpleQueueVisualizer />
+
+          {/* 2. ALGORITHM / HOW IT WORKS directly below visualizer */}
+          <EditorialAlgorithmSteps
+            title="How Queue Operations Work"
+            marker="ALGORITHM STEPS"
+            steps={QUEUE_ALGO_STEPS}
+            complexity={QUEUE_COMPLEXITY}
+          />
+
+          {/* 3. C Implementation (Array) */}
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Array-Based Simple Queue</CardTitle>
+            <EditorialCode
+              title="queue_array.c"
+              language="C"
+              code={CODE_SIMPLE_C}
+            />
+          </EditorialCard>
+
+          {/* 4. Linked List Implementation */}
+          <LinkedListQueueVisualizer />
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Linked-List-Based Queue</CardTitle>
+            <EditorialCode
+              title="queue_linkedlist.c"
+              language="C"
+              code={CODE_LL_C}
+            />
+          </EditorialCard>
+
+          {/* 5. C++ std::queue */}
+          <EditorialCard className="mb-6">
+            <CardTitle>C++ Standard Library Implementation (std::queue)</CardTitle>
+            <EditorialCode
+              title="std_queue.cpp"
+              language="C++"
+              code={CODE_STD_QUEUE_CPP}
+            />
+          </EditorialCard>
+
+          {/* Advantages & Disadvantages */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <TipBox>
+              <h4 className="text-sm sm:text-base font-bold text-blue-950 mb-2 font-mono">
+                ✅ Simple Queue Advantages
+              </h4>
+              <ul className="space-y-1 text-slate-800 text-xs sm:text-sm font-medium">
+                <li>• Strict O(1) time complexity for enqueue and dequeue.</li>
+                <li>• Guarantees fair, arrival-order processing without starvation.</li>
+                <li>• Linked list implementation scales dynamically without capacity limits.</li>
+              </ul>
+            </TipBox>
+            <NoteBox>
+              <h4 className="text-sm sm:text-base font-bold text-amber-950 mb-2 font-mono">
+                ❌ Simple Queue Disadvantages
+              </h4>
+              <ul className="space-y-1 text-slate-800 text-xs sm:text-sm font-medium">
+                <li>• <strong>False Overflow:</strong> Linear array slots before Front are stranded and unusable.</li>
+                <li>• Fixed capacity bound in array mode.</li>
+                <li>• Zero random index access to interior elements.</li>
+              </ul>
+            </NoteBox>
+          </div>
+        </Section>
+
+        {/* ── 4. CIRCULAR QUEUE ── */}
+        <Section id="circular-queue">
+          <SectionTitle marker="MODULAR RING BUFFER">4. Circular Queue (Solving False Overflow)</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            In a simple linear queue, dequeued positions at the front cannot be re-inserted into, causing{" "}
+            <span className="text-red-700 font-bold">false overflow</span>. A Circular Queue models memory as a ring:
+            when rear reaches index <code>N - 1</code>, it wraps around to index <code>0</code> via{" "}
+            <code>rear = (rear + 1) % SIZE</code>.
+          </p>
+
+          {/* Circular Queue Visualizer */}
+          <CircularQueueVisualizer />
+
+          {/* C Implementation */}
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Circular Queue</CardTitle>
+            <EditorialCode
+              title="circular_queue.c"
+              language="C"
+              code={CODE_CIRCULAR_C}
+            />
+          </EditorialCard>
+
+          {/* C++ Implementation */}
+          <EditorialCard className="mb-6">
+            <CardTitle>C++ Implementation — CircularQueue Class</CardTitle>
+            <EditorialCode
+              title="CircularQueue.cpp"
+              language="C++"
+              code={CODE_CIRCULAR_CPP}
+            />
+          </EditorialCard>
+
+          <TipBox>
+            <h4 className="text-sm sm:text-base font-bold text-blue-950 mb-1.5 font-mono">
+              💡 Production Use Cases for Circular Queues
+            </h4>
+            <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
+              Circular ring buffers power continuous streaming pipelines, network card packet rings, audio playback
+              buffers, and operating system inter-process communication (IPC) pipes.
+            </p>
+          </TipBox>
+        </Section>
+
+        {/* ── 5. DOUBLE ENDED QUEUE (DEQUE) ── */}
+        <Section id="deque">
+          <SectionTitle marker="BIDIRECTIONAL ADT">5. Double Ended Queue (Deque)</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            A Deque supports insertion and deletion from both endpoints in constant O(1) time:{" "}
+            <code>insertFront</code>, <code>insertRear</code>, <code>deleteFront</code>, and <code>deleteRear</code>.
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-4 mb-6">
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Input-Restricted Deque
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                Insertion is allowed strictly at one end (Rear), while deletion is permitted from both Front and Rear.
+              </p>
+            </EditorialCard>
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Output-Restricted Deque
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                Deletion is allowed strictly at one end (Front), while insertion is permitted at both Front and Rear.
+              </p>
+            </EditorialCard>
+          </div>
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Circular Array Deque</CardTitle>
+            <EditorialCode
+              title="deque.c"
+              language="C"
+              code={CODE_DEQUE_C}
+            />
+          </EditorialCard>
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C++ Implementation — std::deque</CardTitle>
+            <EditorialCode
+              title="std_deque.cpp"
+              language="C++"
+              code={CODE_DEQUE_CPP}
+            />
+          </EditorialCard>
+        </Section>
+
+        {/* ── 6. PRIORITY QUEUE ── */}
+        <Section id="priority-queue">
+          <SectionTitle marker="HEAP BACKED ADT">6. Priority Queue</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            Elements are extracted in order of priority rather than arrival time. Backed by a{" "}
+            <span className="text-blue-700 font-bold">Binary Heap</span>, insertions and deletions operate in{" "}
+            <code>O(log n)</code> time, with <code>O(1)</code> top-priority inspection.
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-4 mb-6">
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Max Priority Queue
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                The highest priority (largest value) element is always positioned at root and popped first.
+              </p>
+            </EditorialCard>
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Min Priority Queue
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                The lowest priority (smallest value) element is always positioned at root and popped first.
+              </p>
+            </EditorialCard>
+          </div>
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Max Heap Priority Queue</CardTitle>
+            <EditorialCode
+              title="priority_queue.c"
+              language="C"
+              code={CODE_PQ_C}
+            />
+          </EditorialCard>
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C++ Implementation — std::priority_queue (Max & Min)</CardTitle>
+            <EditorialCode
+              title="std_priority_queue.cpp"
+              language="C++"
+              code={CODE_PQ_CPP}
+            />
+          </EditorialCard>
+        </Section>
+
+        {/* ── 7. QUEUE USING TWO STACKS ── */}
+        <Section id="queue-stacks">
+          <SectionTitle marker="ALGORITHMIC SIMULATION">7. Queue Using Two Stacks</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            Simulating FIFO queue behavior using two LIFO stacks is an interview staple. Two primary patterns exist:
+          </p>
+
+          <div className="grid sm:grid-cols-2 gap-4 mb-6">
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Method 1: Enqueue Costly — O(n)
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                Transfers elements to stack 2, pushes new element to stack 1, then transfers back. Dequeue is O(1).
+              </p>
+            </EditorialCard>
+            <EditorialCard>
+              <h4 className="font-mono text-sm font-bold text-blue-700 mb-1.5">
+                Method 2: Dequeue Costly — Amortized O(1)
+              </h4>
+              <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                Enqueue pushes directly to stack 1 in O(1). Dequeue pops from stack 2; transfers only when stack 2 is empty.
+              </p>
+            </EditorialCard>
+          </div>
+
+          <EditorialCard className="mb-6">
+            <CardTitle>C Implementation — Queue via Two Stacks (Method 2)</CardTitle>
+            <EditorialCode
+              title="queue_using_stacks.c"
+              language="C"
+              code={CODE_STACK_QUEUE_C}
+            />
+          </EditorialCard>
+        </Section>
+
+        {/* ── 8. TIME & SPACE COMPLEXITY TABLE ── */}
+        <Section id="complexity">
+          <SectionTitle marker="METRICS & BENCHMARKS">8. Complete Queue Complexity Comparison</SectionTitle>
+          <EditorialCard className="mb-6">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm border-collapse min-w-[560px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th className="p-3 text-left font-bold font-mono text-slate-900">Queue Variant</th>
+                    <th className="p-3 text-center font-bold font-mono text-emerald-800">Enqueue</th>
+                    <th className="p-3 text-center font-bold font-mono text-emerald-800">Dequeue</th>
+                    <th className="p-3 text-center font-bold font-mono text-blue-800">Peek</th>
+                    <th className="p-3 text-center font-bold font-mono text-amber-800">Space</th>
+                    <th className="p-3 text-left font-bold font-mono text-slate-700">Memory Allocation</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ["Simple Queue (Array)", "O(1)", "O(1)", "O(1)", "O(n)", "Fixed contiguous buffer"],
+                    ["Simple Queue (Linked List)", "O(1)", "O(1)", "O(1)", "O(n)", "Dynamic heap nodes"],
+                    ["Circular Queue", "O(1)", "O(1)", "O(1)", "O(n)", "Fixed ring buffer"],
+                    ["Deque (Array)", "O(1)", "O(1)", "O(1)", "O(n)", "Circular double-ended buffer"],
+                    ["Priority Queue (Heap)", "O(log n)", "O(log n)", "O(1)", "O(n)", "Complete binary tree in array"],
+                    ["Queue via Stacks (M2)", "O(1)", "Amortized O(1)", "O(1)", "O(n)", "Two auxiliary stacks"],
+                  ].map(([variant, enq, deq, peek, space, mem], idx) => (
+                    <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50/70">
+                      <td className="p-3 font-mono font-bold text-slate-900">{variant}</td>
+                      <td className="p-3 text-center font-mono font-bold text-emerald-800">{enq}</td>
+                      <td className="p-3 text-center font-mono font-bold text-emerald-800">{deq}</td>
+                      <td className="p-3 text-center font-mono font-bold text-blue-800">{peek}</td>
+                      <td className="p-3 text-center font-mono font-bold text-amber-800">{space}</td>
+                      <td className="p-3 text-slate-600 text-xs font-mono">{mem}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </EditorialCard>
+        </Section>
+
+        {/* ── 9. APPLICATIONS ── */}
+        <Section id="applications">
+          <SectionTitle marker="SYSTEMS ARCHITECTURE">9. Real-World Applications</SectionTitle>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 mb-6">
+            {[
+              {
+                title: "BFS Graph Traversal",
+                desc: "Breadth-First Search traverses graphs and tree levels in natural arrival order using a FIFO queue."
+              },
+              {
+                title: "CPU Process Scheduling",
+                desc: "Operating system task schedulers (Round-Robin, First-Come-First-Served) manage ready task execution via queues."
+              },
+              {
+                title: "Printer Spooling",
+                desc: "Print documents are buffered in a queue and printed in chronological arrival order."
+              },
+              {
+                title: "Hardware Keyboard Buffer",
+                desc: "Keystrokes are buffered in a circular queue when typing fast, preventing input loss while CPU is busy."
+              },
+              {
+                title: "I/O & Network Buffers",
+                desc: "Socket packets and disk read/write requests queue up to smoothly absorb traffic bursts."
+              },
+              {
+                title: "Call Center Dispatch",
+                desc: "Customer support telephony routes calls to the next available agent based on wait queue order."
+              },
+            ].map(({ title, desc }) => (
+              <EditorialCard key={title} className="p-4 sm:p-5">
+                <h4 className="font-mono text-xs sm:text-sm font-bold text-blue-700 mb-1.5">
+                  {title}
+                </h4>
+                <p className="text-slate-700 text-xs sm:text-sm leading-relaxed font-medium">
+                  {desc}
+                </p>
+              </EditorialCard>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 10. MCQ KNOWLEDGE QUIZ ── */}
+        <Section id="quiz">
+          <SectionTitle marker="KNOWLEDGE CHECK">10. Queue MCQ Knowledge Quiz</SectionTitle>
+          <p className="text-slate-800 text-xs sm:text-sm lg:text-base mb-6 leading-relaxed font-medium">
+            Test your understanding across {QUEUE_QUIZ_QUESTIONS.length} questions covering FIFO principles, modular arithmetic, deques, and priority heaps.
+          </p>
+          <QueueQuiz />
+        </Section>
+
+        {/* ── 11. INTERVIEW QUESTIONS (2 COLUMNS DESKTOP) ── */}
+        <Section id="interview">
+          <SectionTitle marker="INTERVIEW PREPARATION">11. Important Interview Questions</SectionTitle>
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+            {QUEUE_INTERVIEW_QUESTIONS.map(([num, title, slug]) => {
+              const content = (
+                <div className="flex items-center justify-between gap-3 w-full">
+                  <div className="flex items-center gap-3">
+                    <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                      {num}.
+                    </span>
+                    <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                      {title}
+                    </span>
+                  </div>
+                  {slug && (
+                    <span className="text-slate-500 text-xs font-mono group-hover:text-blue-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 font-bold">
+                      ↗
+                    </span>
+                  )}
+                </div>
+              );
+
+              return slug ? (
+                <a
+                  key={num}
+                  href={`https://leetcode.com/problems/${slug}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block"
+                >
+                  {content}
+                </a>
+              ) : (
+                <div
+                  key={num}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs"
+                >
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* ── 12. LEETCODE PROBLEMS (2 COLUMNS DESKTOP) ── */}
+        <Section id="leetcode">
+          <SectionTitle marker="PRACTICE TARGETS">12. Recommended LeetCode Problems</SectionTitle>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {QUEUE_LEETCODE_PROBLEMS.map(({ num, title, diff, tag, slug }) => (
+              <a
+                key={num}
+                href={`https://leetcode.com/problems/${slug}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-xl border border-slate-200 bg-white px-4 py-3.5 flex items-center justify-between gap-3 hover:border-blue-400 hover:bg-blue-50/20 hover:shadow-xs transition-all duration-150 cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-slate-600 font-mono text-xs w-9 shrink-0 font-semibold">
+                    #{num}
+                  </span>
+                  <span className="text-slate-900 text-xs sm:text-sm font-semibold truncate group-hover:text-blue-700 transition-colors">
+                    {title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline-block text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                    {tag}
+                  </span>
+                  <span
+                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                      diff === "Easy"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : diff === "Medium"
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    }`}
+                  >
+                    {diff}
+                  </span>
+                  <span className="text-slate-400 group-hover:text-blue-700 group-hover:translate-x-0.5 transition-all text-xs font-mono font-bold">
+                    ↗
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        </Section>
+
+        {/* ── 13. QUICK REVISION NOTES ── */}
+        <section className="w-full rounded-2xl border border-blue-300 bg-blue-50/60 p-6 sm:p-8 lg:p-10 mb-8 sm:mb-12 shadow-xs">
+          <SectionMarker>FINAL CHEATSHEET</SectionMarker>
+          <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mb-6 flex items-center gap-2 font-mono">
+            <span>⚡</span> Quick Revision Notes
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {QUEUE_REVISION_DATA.map((note, i) => (
+              <div key={i} className="flex items-start gap-2.5 text-slate-900 text-xs sm:text-sm font-medium">
+                <span className="text-blue-700 mt-0.5 shrink-0 font-bold">✓</span>
+                <span>{note}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── 14. FOOTER NAVIGATION ── */}
+        <footer className="w-full pt-10 pb-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20">
+          <Link
+            to="/stack"
+            className="group inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors font-mono"
+          >
+            <span>← PREV: STACK</span>
+          </Link>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <Link
+              to="/quiz"
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98] font-mono"
+            >
+              <span>MCQ Simulator ↗</span>
+            </Link>
+
+            <Link
+              to="/linked-list"
+              onClick={() => navigate("/linked-list")}
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-xs active:scale-[0.98] font-mono relative z-30"
+            >
+              <span>NEXT: LINKED LIST →</span>
+            </Link>
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }

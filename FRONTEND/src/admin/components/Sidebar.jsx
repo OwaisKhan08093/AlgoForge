@@ -5,6 +5,7 @@ import {
     FaUsers,
     FaHistory,
     FaSignOutAlt,
+    FaDesktop,
 } from "react-icons/fa";
 
 const Sidebar = () => {
@@ -24,67 +25,61 @@ const Sidebar = () => {
             path: "/admin/login-history",
             icon: <FaHistory />,
         },
+        {
+            name: "Active Sessions",
+            path: "/admin/active-sessions",
+            icon: <FaDesktop />,
+        },
     ];
 
     return (
-        <aside className="w-64 lg:w-72 min-h-screen bg-[#0B1020] border-r border-cyan-500/20 flex flex-col">
+        <aside className="w-64 lg:w-72 min-h-screen bg-[#0D0E0E] border-r border-white/10 flex flex-col">
             {/* Logo */}
-            <div className="px-5 lg:px-8 py-6 lg:py-8">
-
-                <h1 className="text-2xl lg:text-3xl font-bold text-white">
-                    DSA Admin
-                </h1>
-
-                <p className="text-sm lg:text-base text-cyan-400 mt-1 lg:mt-2">
-                    Crash Course
+            <div className="px-6 py-6 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#4D9CFF]" />
+                    <h1 className="text-lg font-mono font-bold tracking-tight text-[#F1EFE8]">
+                        ALGOFORGE
+                    </h1>
+                    <span className="text-[10px] font-mono tracking-widest text-[#4D9CFF] bg-[#4D9CFF]/10 px-1.5 py-0.5 rounded border border-[#4D9CFF]/30">
+                        ADMIN
+                    </span>
+                </div>
+                <p className="text-[11px] font-mono tracking-wider text-white/40 uppercase mt-2">
+                    Control Center
                 </p>
-
             </div>
 
             {/* Menu */}
-            <nav className="flex-1 px-4">
-
+            <nav className="flex-1 px-3 py-4 space-y-1">
                 {menu.map((item) => (
-
                     <NavLink
                         key={item.name}
                         to={item.path}
                         className={({ isActive }) =>
-                            `flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3 lg:py-4 rounded-xl lg:rounded-2xl mb-2 lg:mb-3 transition-all duration-300
+                            `flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-mono tracking-wider transition-colors
                             ${
                                 isActive
-                                    ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-lg shadow-cyan-500/10"
-                                    : "text-gray-400 hover:bg-[#151D34] hover:text-white"
+                                    ? "bg-white/[0.08] text-[#F1EFE8] border border-white/15 font-semibold"
+                                    : "text-white/60 hover:text-white hover:bg-white/[0.03]"
                             }`
                         }
                     >
-                        <span className="text-base lg:text-lg">
+                        <span className="text-sm text-white/60">
                             {item.icon}
                         </span>
-
-                        <span className="text-sm lg:text-base font-medium">
-                            {item.name}
-                        </span>
-
+                        <span>{item.name}</span>
                     </NavLink>
-
                 ))}
-
             </nav>
 
             {/* Logout */}
-            <div className="p-4 lg:p-5">
-
-                <button className="w-full flex items-center gap-3 lg:gap-4 px-4 lg:px-5 py-3 lg:py-4 rounded-xl lg:rounded-2xl bg-red-500/10 text-red-400 hover:bg-red-500/20 transition">
-
-                    <FaSignOutAlt />
-
-                    Logout
-
+            <div className="p-4 border-t border-white/10">
+                <button className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-mono tracking-wider transition">
+                    <FaSignOutAlt className="text-xs" />
+                    <span>LOGOUT</span>
                 </button>
-
             </div>
-
         </aside>
     );
 };

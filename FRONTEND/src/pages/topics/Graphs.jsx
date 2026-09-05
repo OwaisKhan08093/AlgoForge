@@ -1,156 +1,1645 @@
-
-
-
 import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 
-// ─── Primitive Components ────────────────────────────────────────────────────
-
-const SectionTitle = ({ children, subtitle }) => (
-  <div className="mb-3 sm:mb-5 lg:mb-6">
-    <h2 className="text-lg sm:text-2xl lg:text-3xl font-bold text-cyan-400 mb-1 sm:mb-2">{children}</h2>
-    {subtitle && <p className="text-slate-500 text-sm">{subtitle}</p>}
-  </div>
+/* ─────────────────────────────────────────
+   1. SYNTAX HIGHLIGHTING & EDITORIAL CODE
+───────────────────────────────────────── */
+const KW_LIST =
+  "int|void|char|bool|string|vector|queue|priority_queue|greater|pair|stack|unordered_map|unordered_set|map|set|list|struct|class|public|private|for|while|if|else|return|using|namespace|NULL|nullptr|true|false|malloc|free|sizeof|printf|scanf|cout|cin|endl|define|include";
+const KW = new RegExp(`^(?:${KW_LIST})$`);
+const TOKEN_SPLIT = new RegExp(
+  `(#include\\s*<[^>]+>|"[^"]*"|'[^']*'|\\b(?:${KW_LIST}|\\d+)\\b)`,
+  "g"
 );
 
-const Card = ({ children, className = "" }) => (
-  <div className={`bg-slate-900 border border-slate-700 rounded-lg sm:rounded-xl p-2.5 sm:p-4 lg:p-6 min-w-0 ${className}`}>
-    {children}
-  </div>
-);
+function highlightTokens(text) {
+  if (!text) return null;
+  return text.split(TOKEN_SPLIT).map((p, i) => {
+    if (!p) return null;
+    const c = p[0];
+    const cls =
+      c === "#"
+        ? "text-blue-700 font-semibold"
+        : c === '"' || c === "'"
+        ? "text-emerald-700 font-semibold"
+        : /\d/.test(c)
+        ? "text-amber-800 font-semibold"
+        : KW.test(p)
+        ? "text-blue-700 font-semibold"
+        : "text-slate-900";
+    return (
+      <span key={i} className={cls}>
+        {p}
+      </span>
+    );
+  });
+}
 
-const CardTitle = ({ children }) => (
-  <h3 className="text-sm sm:text-lg lg:text-xl font-semibold text-cyan-300 mb-2 sm:mb-3">{children}</h3>
-);
+function highlightLine(line) {
+  if (!line) return "\u00A0";
+  const c = line.indexOf("//");
+  if (c !== -1) {
+    return (
+      <>
+        {highlightTokens(line.slice(0, c))}
+        <span className="text-slate-500 italic font-medium">{line.slice(c)}</span>
+      </>
+    );
+  }
+  return highlightTokens(line);
+}
 
-const NoteBox = ({ children }) => (
-  <div className="bg-slate-800 border-l-4 border-yellow-400 rounded p-4 my-4 text-yellow-200 text-sm">
-    📝 {children}
-  </div>
-);
+function EditorialCode({ title, language = "C++", code }) {
+  const [copied, setCopied] = useState(false);
 
-const TipBox = ({ children }) => (
-  <div className="bg-slate-800 border-l-4 border-cyan-400 rounded p-4 my-4 text-cyan-200 text-sm">
-    💡 {children}
-  </div>
-);
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
 
-const BulletList = ({ items }) => (
-  <ul className="space-y-2">
-    {items.map((item, i) => (
-      <li key={i} className="flex items-start gap-2 text-slate-300 text-sm">
-        <span className="text-cyan-400 mt-0.5">▸</span>
-        <span>{item}</span>
-      </li>
-    ))}
-  </ul>
-);
+  const lines = code.trim().split("\n");
 
-const Section = ({ children, className = "" }) => (
-  <section className={`mb-7 sm:mb-10 lg:mb-16 ${className}`}>{children}</section>
-);
-
-const ComplexityBar = () => {
-  const items = [
-    { label: "Adj List Space", value: "O(V+E)", color: "bg-cyan-500", pct: 45 },
-    { label: "Adj Matrix Space", value: "O(V²)", color: "bg-yellow-500", pct: 75 },
-    { label: "BFS/DFS Time", value: "O(V+E)", color: "bg-green-500", pct: 45 },
-    { label: "Edge Lookup", value: "O(1) Matrix / O(deg) List", color: "bg-purple-500", pct: 30 },
-  ];
   return (
-    <Card>
-      <CardTitle>Complexity at a Glance</CardTitle>
-      <div className="space-y-3">
-        {items.map((item) => (
-          <div key={item.label}>
-            <div className="flex justify-between text-xs text-slate-400 mb-1">
-              <span>{item.label}</span>
-              <span className="text-cyan-300 font-mono">{item.value}</span>
+    <div className="w-full pt-4 pb-2 border-t border-slate-200 first:border-t-0 first:pt-0 my-4">
+      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+            {language}
+          </span>
+          <span className="text-slate-400 text-xs">/</span>
+          <h4 className="text-xs sm:text-sm lg:text-base font-bold text-slate-900 tracking-tight font-mono">
+            {title}
+          </h4>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+        >
+          <span>{copied ? "✓ Copied" : "Copy"}</span>
+          <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">
+            ↗
+          </span>
+        </button>
+      </div>
+
+      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-hidden">
+        {lines.map((line, idx) => (
+          <div
+            key={idx}
+            className="flex items-start hover:bg-slate-100/70 py-[1px] -mx-2 px-2 rounded transition-colors"
+          >
+            <span className="text-slate-400 text-xs font-mono select-none w-7 sm:w-8 shrink-0 text-right pr-3 sm:pr-4 pt-0.5 font-medium">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <span className="text-slate-900 whitespace-pre-wrap break-words flex-1 font-mono">
+              {highlightLine(line)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   2. EDITORIAL PRIMITIVES & HELPERS
+───────────────────────────────────────── */
+function SectionMarker({ children }) {
+  return (
+    <div className="flex items-center gap-3 text-[10px] tracking-[0.28em] uppercase text-slate-600 mb-2.5 font-mono font-bold">
+      <span className="h-px w-8 bg-slate-400" />
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section
+      id={id}
+      className={`w-full py-8 sm:py-10 border-b border-slate-200 scroll-mt-20 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function SectionTitle({ marker, children }) {
+  return (
+    <div className="mb-4 sm:mb-6">
+      {marker && <SectionMarker>{marker}</SectionMarker>}
+      <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+        {children}
+      </h2>
+    </div>
+  );
+}
+
+function Badge({ color = "blue", children }) {
+  const map = {
+    blue: "bg-blue-50 text-blue-700 border-blue-200",
+    green: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    red: "bg-rose-50 text-rose-800 border-rose-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    purple: "bg-purple-50 text-purple-800 border-purple-200",
+    cyan: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  };
+  return (
+    <span
+      className={`inline-flex items-center font-mono font-bold px-2 py-0.5 rounded text-[11px] border ${
+        map[color] || map.blue
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function FormulaVariables({ vars }) {
+  return (
+    <div className="rounded-lg bg-slate-50 border-l-2 border-slate-400 px-3.5 py-2.5 mb-4 text-xs font-mono text-slate-700">
+      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+        Variables in this formula:
+      </span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {vars.map(([sym, desc]) => (
+          <span key={sym} className="inline-flex items-center gap-1">
+            <strong className="text-slate-900">{sym}</strong> = <span>{desc}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   3. GRAPH TYPE DIAGRAMS (11 TYPES)
+───────────────────────────────────────── */
+function GraphTypesGallery() {
+  const types = [
+    {
+      title: "1. Undirected Graph",
+      desc: "Edges are bidirectional with no orientation. An edge between u and v allows two-way traversal: (u, v) = (v, u).",
+      formula: "Σ deg(v) = 2E",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={30} y1={30} x2={130} y2={30} stroke="#475569" strokeWidth={2} />
+          <line x1={30} y1={30} x2={30} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={130} y1={30} x2={130} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={30} y1={80} x2={130} y2={80} stroke="#475569" strokeWidth={2} />
+          {[
+            { id: "A", x: 30, y: 30 },
+            { id: "B", x: 130, y: 30 },
+            { id: "C", x: 30, y: 80 },
+            { id: "D", x: 130, y: 80 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={12} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "2. Directed Graph (Digraph)",
+      desc: "Edges possess directional arrowheads. Traversal is permitted strictly from the source vertex to destination: (u, v) ≠ (v, u).",
+      formula: "Σ indeg(v) = Σ outdeg(v) = E",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <defs>
+            <marker id="arr-types" viewBox="0 0 10 10" refX="19" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+          </defs>
+          <line x1={30} y1={30} x2={130} y2={30} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={130} y1={30} x2={130} y2={80} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={130} y1={80} x2={30} y2={80} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={30} y1={80} x2={30} y2={30} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          {[
+            { id: "A", x: 30, y: 30 },
+            { id: "B", x: 130, y: 30 },
+            { id: "D", x: 130, y: 80 },
+            { id: "C", x: 30, y: 80 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={12} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "3. Weighted Graph",
+      desc: "Every edge carries an associated numeric cost, distance, or capacity. Used extensively in GPS routing and network bandwidth.",
+      formula: "Cost(path) = Σ w(e)",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={30} y1={30} x2={130} y2={30} stroke="#475569" strokeWidth={2} />
+          <line x1={30} y1={30} x2={80} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={130} y1={30} x2={80} y2={80} stroke="#475569" strokeWidth={2} />
+          <text x={80} y={23} textAnchor="middle" fontSize={10} fontWeight="bold" fill="#2563eb" fontFamily="monospace">
+            w: 5
+          </text>
+          <text x={43} y={65} textAnchor="middle" fontSize={10} fontWeight="bold" fill="#2563eb" fontFamily="monospace">
+            w: 2
+          </text>
+          <text x={117} y={65} textAnchor="middle" fontSize={10} fontWeight="bold" fill="#2563eb" fontFamily="monospace">
+            w: 7
+          </text>
+          {[
+            { id: "A", x: 30, y: 30 },
+            { id: "B", x: 130, y: 30 },
+            { id: "C", x: 80, y: 80 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={12} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "4. Unweighted Graph",
+      desc: "All edges are considered identical with uniform unit cost (weight = 1). Shortest path is solved directly using simple BFS.",
+      formula: "Distance = Number of hops",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={30} y1={50} x2={80} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={80} y1={25} x2={130} y2={50} stroke="#475569" strokeWidth={2} />
+          <line x1={30} y1={50} x2={80} y2={75} stroke="#475569" strokeWidth={2} />
+          <line x1={80} y1={75} x2={130} y2={50} stroke="#475569" strokeWidth={2} />
+          {[
+            { id: "0", x: 30, y: 50 },
+            { id: "1", x: 80, y: 25 },
+            { id: "2", x: 80, y: 75 },
+            { id: "3", x: 130, y: 50 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={12} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "5. DAG (Directed Acyclic Graph)",
+      desc: "Directed graph containing strictly NO directed cycles. Essential for task dependencies, compiler ASTs, and topological sorting.",
+      formula: "Topological ordering guaranteed",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={30} y1={50} x2={80} y2={25} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={30} y1={50} x2={80} y2={75} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={80} y1={25} x2={130} y2={50} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          <line x1={80} y1={75} x2={130} y2={50} stroke="#475569" strokeWidth={2} markerEnd="url(#arr-types)" />
+          {[
+            { id: "A", x: 30, y: 50 },
+            { id: "B", x: 80, y: 25 },
+            { id: "C", x: 80, y: 75 },
+            { id: "D", x: 130, y: 50 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={12} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "6. Bipartite Graph",
+      desc: "Vertices partition into two independent sets (Set A and Set B) such that every edge joins a vertex in A to a vertex in B.",
+      formula: "No odd-length cycles",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={40} y1={25} x2={120} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={25} x2={120} y2={75} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={75} x2={120} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={75} x2={120} y2={75} stroke="#475569" strokeWidth={2} />
+          <circle cx={40} cy={25} r={11} fill="#3b82f6" stroke="#1d4ed8" strokeWidth={1.5} />
+          <circle cx={40} cy={75} r={11} fill="#3b82f6" stroke="#1d4ed8" strokeWidth={1.5} />
+          <circle cx={120} cy={25} r={11} fill="#f59e0b" stroke="#b45309" strokeWidth={1.5} />
+          <circle cx={120} cy={75} r={11} fill="#f59e0b" stroke="#b45309" strokeWidth={1.5} />
+          <text x={40} y={29} textAnchor="middle" fontSize={9} fontWeight="bold" fill="#fff" fontFamily="monospace">A1</text>
+          <text x={40} y={79} textAnchor="middle" fontSize={9} fontWeight="bold" fill="#fff" fontFamily="monospace">A2</text>
+          <text x={120} y={29} textAnchor="middle" fontSize={9} fontWeight="bold" fill="#fff" fontFamily="monospace">B1</text>
+          <text x={120} y={79} textAnchor="middle" fontSize={9} fontWeight="bold" fill="#fff" fontFamily="monospace">B2</text>
+        </svg>
+      ),
+    },
+    {
+      title: "7. Complete Graph (Kn)",
+      desc: "Every vertex connects directly to every other vertex by a unique edge. A complete graph with V vertices has maximum density.",
+      formula: "E = V(V - 1) / 2",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={40} y1={30} x2={120} y2={30} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={30} x2={40} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={30} x2={120} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={120} y1={30} x2={40} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={120} y1={30} x2={120} y2={80} stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={80} x2={120} y2={80} stroke="#475569" strokeWidth={2} />
+          {[
+            { id: "1", x: 40, y: 30 },
+            { id: "2", x: 120, y: 30 },
+            { id: "3", x: 40, y: 80 },
+            { id: "4", x: 120, y: 80 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={11} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "8. Connected Graph",
+      desc: "An undirected graph where a path exists between every pair of vertices. Traversal starting from any vertex reaches all nodes.",
+      formula: "Components = 1 (Min E = V - 1)",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={25} y1={50} x2={60} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={60} y1={25} x2={100} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={100} y1={25} x2={135} y2={50} stroke="#475569" strokeWidth={2} />
+          <line x1={60} y1={25} x2={80} y2={75} stroke="#475569" strokeWidth={2} />
+          {[
+            { id: "A", x: 25, y: 50 },
+            { id: "B", x: 60, y: 25 },
+            { id: "C", x: 100, y: 25 },
+            { id: "D", x: 135, y: 50 },
+            { id: "E", x: 80, y: 75 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={11} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "9. Disconnected Graph",
+      desc: "Contains at least two isolated subgraphs with no connecting edges between them. Requires multiple DFS/BFS starts to discover all nodes.",
+      formula: "Components ≥ 2",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          {/* Comp 1 */}
+          <line x1={25} y1={30} x2={65} y2={30} stroke="#3b82f6" strokeWidth={2} />
+          <line x1={45} y1={70} x2={25} y2={30} stroke="#3b82f6" strokeWidth={2} />
+          <line x1={45} y1={70} x2={65} y2={30} stroke="#3b82f6" strokeWidth={2} />
+          <circle cx={25} cy={30} r={10} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+          <circle cx={65} cy={30} r={10} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+          <circle cx={45} cy={70} r={10} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+          {/* Comp 2 */}
+          <line x1={105} y1={50} x2={140} y2={50} stroke="#10b981" strokeWidth={2} />
+          <circle cx={105} cy={50} r={10} fill="#ffffff" stroke="#059669" strokeWidth={2} />
+          <circle cx={140} cy={50} r={10} fill="#ffffff" stroke="#059669" strokeWidth={2} />
+        </svg>
+      ),
+    },
+    {
+      title: "10. Simple Graph",
+      desc: "An undirected or directed graph that strictly has NO self-loops (edges from v to v) and NO parallel edges between any pair of vertices.",
+      formula: "Max 1 edge per vertex pair",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          <line x1={30} y1={50} x2={80} y2={25} stroke="#475569" strokeWidth={2} />
+          <line x1={80} y1={25} x2={130} y2={50} stroke="#475569" strokeWidth={2} />
+          <line x1={80} y1={75} x2={130} y2={50} stroke="#475569" strokeWidth={2} />
+          <line x1={30} y1={50} x2={80} y2={75} stroke="#475569" strokeWidth={2} />
+          {[
+            { id: "A", x: 30, y: 50 },
+            { id: "B", x: 80, y: 25 },
+            { id: "C", x: 80, y: 75 },
+            { id: "D", x: 130, y: 50 },
+          ].map((n) => (
+            <g key={n.id}>
+              <circle cx={n.x} cy={n.y} r={11} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 3.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+            </g>
+          ))}
+        </svg>
+      ),
+    },
+    {
+      title: "11. Multigraph",
+      desc: "A graph permitting parallel edges (multiple distinct edges connecting the same pair of nodes) and/or self-loops connecting a node to itself.",
+      formula: "Parallel edges + self-loops allowed",
+      svg: (
+        <svg viewBox="0 0 160 100" className="w-full h-auto max-h-[85px]">
+          {/* Parallel edges between A and B */}
+          <path d="M 40 50 Q 85 25 120 50" fill="none" stroke="#475569" strokeWidth={2} />
+          <path d="M 40 50 Q 85 75 120 50" fill="none" stroke="#475569" strokeWidth={2} />
+          <line x1={40} y1={50} x2={120} y2={50} stroke="#475569" strokeWidth={2} />
+          {/* Self-loop at A */}
+          <path d="M 40 40 C 20 15 15 65 35 58" fill="none" stroke="#f59e0b" strokeWidth={2} />
+          <circle cx={40} cy={50} r={11} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+          <circle cx={120} cy={50} r={11} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+          <text x={40} y={53.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">A</text>
+          <text x={120} y={53.5} textAnchor="middle" fontSize={10} fontWeight="bold" fontFamily="monospace">B</text>
+          <text x={20} y={20} fontSize={8} fill="#b45309" fontWeight="bold" fontFamily="monospace">Loop</text>
+        </svg>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6 pt-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+        {types.map((t, idx) => (
+          <div key={idx} className="border-t border-slate-200 pt-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 font-mono">
+                {t.title}
+              </h4>
+              <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                {t.formula}
+              </span>
             </div>
-            <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                className={`h-2 ${item.color} rounded-full transition-all duration-700`}
-                style={{ width: `${item.pct}%` }}
-              />
+
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200">
+              <div className="w-full sm:w-[150px] shrink-0 flex justify-center">
+                {t.svg}
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {t.desc}
+              </p>
             </div>
           </div>
         ))}
       </div>
-    </Card>
+    </div>
   );
-};
+}
 
-// ─── Graph Representations Visualizer ───────────────────────────────────────
+/* ─────────────────────────────────────────
+   4. INTERACTIVE VISUALIZERS (USER INPUT)
+───────────────────────────────────────── */
 
-const REPR_NODES = [
-  { id: 0, x: 120, y: 90 },
-  { id: 1, x: 280, y: 60 },
-  { id: 2, x: 420, y: 100 },
-  { id: 3, x: 150, y: 230 },
-  { id: 4, x: 310, y: 260 },
-  { id: 5, x: 470, y: 220 },
-];
-const REPR_EDGES = [
-  [0, 1], [0, 3], [1, 2], [1, 4], [2, 5], [3, 4], [4, 5],
-];
+// 4A. Interactive Graph Playground
+function GraphPlayground() {
+  const [nodes, setNodes] = useState([
+    { id: 0, x: 80, y: 50 },
+    { id: 1, x: 220, y: 40 },
+    { id: 2, x: 360, y: 60 },
+    { id: 3, x: 120, y: 150 },
+    { id: 4, x: 300, y: 150 },
+  ]);
+  const [edges, setEdges] = useState([
+    { u: 0, v: 1, w: 4 },
+    { u: 0, v: 3, w: 2 },
+    { u: 1, v: 2, w: 5 },
+    { u: 1, v: 4, w: 3 },
+    { u: 3, v: 4, w: 7 },
+  ]);
+  const [isDirected, setIsDirected] = useState(false);
+  const [isWeighted, setIsWeighted] = useState(false);
+  const [srcInput, setSrcInput] = useState("0");
+  const [dstInput, setDstInput] = useState("2");
+  const [weightInput, setWeightInput] = useState("3");
+  const [startVertex, setStartVertex] = useState(0);
+  const [traversalResult, setTraversalResult] = useState(null);
 
-const GraphReprVisualizer = () => {
-  const [mode, setMode] = useState("list");
-  const [activeEdge, setActiveEdge] = useState(null);
+  const addNode = () => {
+    if (nodes.length >= 7) return;
+    const nextId = nodes.length;
+    const nextPositions = [
+      { x: 440, y: 130 },
+      { x: 200, y: 190 },
+    ];
+    const pos = nextPositions[nextId - 5] || { x: 200, y: 100 };
+    setNodes([...nodes, { id: nextId, x: pos.x, y: pos.y }]);
+  };
 
-  const adjList = Array.from({ length: 6 }, () => []);
-  REPR_EDGES.forEach(([u, v]) => {
-    adjList[u].push(v);
-    adjList[v].push(u);
-  });
+  const removeNode = () => {
+    if (nodes.length <= 2) return;
+    const lastId = nodes[nodes.length - 1].id;
+    setNodes(nodes.slice(0, -1));
+    setEdges(edges.filter((e) => e.u !== lastId && e.v !== lastId));
+    if (startVertex === lastId) setStartVertex(0);
+  };
 
-  const adjMatrix = Array.from({ length: 6 }, () => Array(6).fill(0));
-  REPR_EDGES.forEach(([u, v]) => {
-    adjMatrix[u][v] = 1;
-    adjMatrix[v][u] = 1;
-  });
+  const addEdge = () => {
+    const u = parseInt(srcInput, 10);
+    const v = parseInt(dstInput, 10);
+    const w = parseInt(weightInput, 10) || 1;
+    if (isNaN(u) || isNaN(v) || u === v) return;
+    if (!nodes.some((n) => n.id === u) || !nodes.some((n) => n.id === v)) return;
 
-  const isEdgeActive = (u, v) =>
-    activeEdge && ((activeEdge[0] === u && activeEdge[1] === v) || (activeEdge[0] === v && activeEdge[1] === u));
+    const exists = edges.some(
+      (e) => (e.u === u && e.v === v) || (!isDirected && e.u === v && e.v === u)
+    );
+    if (!exists) {
+      setEdges([...edges, { u, v, w }]);
+    }
+  };
+
+  const removeEdge = () => {
+    const u = parseInt(srcInput, 10);
+    const v = parseInt(dstInput, 10);
+    setEdges(
+      edges.filter(
+        (e) => !(e.u === u && e.v === v) && (isDirected || !(e.u === v && e.v === u))
+      )
+    );
+  };
+
+  const runBFS = () => {
+    const adj = {};
+    nodes.forEach((n) => (adj[n.id] = []));
+    edges.forEach(({ u, v }) => {
+      adj[u]?.push(v);
+      if (!isDirected) adj[v]?.push(u);
+    });
+
+    const visited = {};
+    const order = [];
+    const queue = [startVertex];
+    visited[startVertex] = true;
+
+    while (queue.length > 0) {
+      const u = queue.shift();
+      order.push(u);
+      for (const v of adj[u] || []) {
+        if (!visited[v]) {
+          visited[v] = true;
+          queue.push(v);
+        }
+      }
+    }
+    setTraversalResult({ type: "BFS", order });
+  };
+
+  const runDFS = () => {
+    const adj = {};
+    nodes.forEach((n) => (adj[n.id] = []));
+    edges.forEach(({ u, v }) => {
+      adj[u]?.push(v);
+      if (!isDirected) adj[v]?.push(u);
+    });
+
+    const visited = {};
+    const order = [];
+    const dfs = (u) => {
+      visited[u] = true;
+      order.push(u);
+      for (const v of adj[u] || []) {
+        if (!visited[v]) dfs(v);
+      }
+    };
+    dfs(startVertex);
+    setTraversalResult({ type: "DFS", order });
+  };
 
   return (
-    <Card>
-      <CardTitle>Graph Representation Visualizer</CardTitle>
-      <p className="text-slate-400 text-sm mb-4">Click an edge to highlight its entry in the chosen representation.</p>
-      <div className="flex gap-2 mb-4">
-        {["list", "matrix"].map((m) => (
+    <div className="space-y-4 my-4">
+      {/* Control Bar */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
           <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={`px-4 py-1.5 rounded text-sm font-semibold transition-colors ${
-              mode === m ? "bg-cyan-500 text-slate-950" : "bg-slate-700 text-slate-300 hover:bg-slate-600"
+            onClick={() => setIsDirected(false)}
+            className={`px-2.5 py-1 rounded font-bold cursor-pointer ${
+              !isDirected ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            {m === "list" ? "Adjacency List" : "Adjacency Matrix"}
+            Undirected
           </button>
-        ))}
+          <button
+            onClick={() => setIsDirected(true)}
+            className={`px-2.5 py-1 rounded font-bold cursor-pointer ${
+              isDirected ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Directed (→)
+          </button>
+        </div>
+
+        <button
+          onClick={() => setIsWeighted(!isWeighted)}
+          className={`px-2.5 py-1 rounded font-bold cursor-pointer border ${
+            isWeighted ? "bg-blue-50 text-blue-700 border-blue-300" : "bg-white text-slate-600 border-slate-300"
+          }`}
+        >
+          {isWeighted ? "✓ Weighted" : "Unweighted"}
+        </button>
+
+        <div className="flex items-center gap-1 border border-slate-300 rounded px-2 py-1 bg-white">
+          <span>Edge:</span>
+          <select
+            value={srcInput}
+            onChange={(e) => setSrcInput(e.target.value)}
+            className="border border-slate-200 rounded px-1 font-bold"
+          >
+            {nodes.map((n) => (
+              <option key={n.id} value={n.id}>{n.id}</option>
+            ))}
+          </select>
+          <span>{isDirected ? "→" : "—"}</span>
+          <select
+            value={dstInput}
+            onChange={(e) => setDstInput(e.target.value)}
+            className="border border-slate-200 rounded px-1 font-bold"
+          >
+            {nodes.map((n) => (
+              <option key={n.id} value={n.id}>{n.id}</option>
+            ))}
+          </select>
+          {isWeighted && (
+            <input
+              type="number"
+              value={weightInput}
+              onChange={(e) => setWeightInput(e.target.value)}
+              className="w-10 border border-slate-200 rounded px-1 text-center font-bold"
+              placeholder="wt"
+            />
+          )}
+          <button
+            onClick={addEdge}
+            className="cursor-pointer ml-1 px-2 py-0.5 rounded bg-blue-700 hover:bg-blue-800 text-white font-bold"
+          >
+            + Add
+          </button>
+          <button
+            onClick={removeEdge}
+            className="cursor-pointer px-2 py-0.5 rounded border border-rose-300 bg-rose-50 text-rose-700 font-bold"
+          >
+            ✕ Del
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            onClick={addNode}
+            disabled={nodes.length >= 7}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40"
+          >
+            + Vertex
+          </button>
+          <button
+            onClick={removeNode}
+            disabled={nodes.length <= 2}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40"
+          >
+            - Vertex
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 ml-auto">
+          <span>Start:</span>
+          <select
+            value={startVertex}
+            onChange={(e) => setStartVertex(Number(e.target.value))}
+            className="border border-slate-300 rounded px-1.5 py-1 font-bold bg-white"
+          >
+            {nodes.map((n) => (
+              <option key={n.id} value={n.id}>Node {n.id}</option>
+            ))}
+          </select>
+          <button
+            onClick={runBFS}
+            className="cursor-pointer px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-bold"
+          >
+            ▶ BFS
+          </button>
+          <button
+            onClick={runDFS}
+            className="cursor-pointer px-2.5 py-1 rounded bg-purple-700 hover:bg-purple-800 text-white font-bold"
+          >
+            ▶ DFS
+          </button>
+        </div>
       </div>
 
-      <div className="overflow-hidden flex justify-center">
-        <svg viewBox="0 0 600 310" className="w-full max-w-[420px] lg:max-w-[460px] h-auto max-h-[210px] sm:max-h-[250px] lg:max-h-[280px]" style={{ background: "#020617", borderRadius: 8 }}>
-          {REPR_EDGES.map(([u, v], i) => {
-            const n1 = REPR_NODES[u], n2 = REPR_NODES[v];
-            const active = isEdgeActive(u, v);
+      {/* SVG Canvas */}
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 500 210" className="w-full h-auto max-h-[210px]">
+          <defs>
+            <marker id="play-arr" viewBox="0 0 10 10" refX="21" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+          </defs>
+
+          {edges.map((e, idx) => {
+            const uNode = nodes.find((n) => n.id === e.u);
+            const vNode = nodes.find((n) => n.id === e.v);
+            if (!uNode || !vNode) return null;
+            const midX = (uNode.x + vNode.x) / 2;
+            const midY = (uNode.y + vNode.y) / 2;
+
+            return (
+              <g key={idx}>
+                <line
+                  x1={uNode.x}
+                  y1={uNode.y}
+                  x2={vNode.x}
+                  y2={vNode.y}
+                  stroke="#64748b"
+                  strokeWidth={2}
+                  markerEnd={isDirected ? "url(#play-arr)" : undefined}
+                />
+                {isWeighted && (
+                  <text
+                    x={midX}
+                    y={midY - 4}
+                    textAnchor="middle"
+                    fill="#1e293b"
+                    fontSize={10}
+                    fontWeight="bold"
+                    fontFamily="monospace"
+                  >
+                    {e.w}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {nodes.map((n) => {
+            const isStart = n.id === startVertex;
+            const inOrder = traversalResult?.order.includes(n.id);
+            return (
+              <g key={n.id} className="cursor-pointer" onClick={() => setStartVertex(n.id)}>
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={16}
+                  fill={isStart ? "#2563eb" : inOrder ? "#10b981" : "#ffffff"}
+                  stroke={isStart ? "#1d4ed8" : inOrder ? "#047857" : "#475569"}
+                  strokeWidth={2}
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fill={isStart || inOrder ? "#ffffff" : "#0f172a"}
+                  fontSize={11}
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                >
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Traversal Output Strip */}
+      {traversalResult && (
+        <div className="p-2.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-mono text-emerald-950 flex items-center justify-between flex-wrap gap-2">
+          <span>
+            <strong>{traversalResult.type} Order (from Node {startVertex}):</strong>{" "}
+            {traversalResult.order.join(" → ")}
+          </span>
+          <button
+            onClick={() => setTraversalResult(null)}
+            className="text-[11px] underline cursor-pointer text-emerald-800"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {/* Real-time Adjacency List & Matrix Preview */}
+      <div className="grid sm:grid-cols-2 gap-4 text-xs font-mono pt-1">
+        <div>
+          <span className="font-bold text-slate-900 block mb-1">Live Adjacency List:</span>
+          <div className="space-y-1">
+            {nodes.map((n) => {
+              const nbrs = edges
+                .filter((e) => e.u === n.id || (!isDirected && e.v === n.id))
+                .map((e) => (e.u === n.id ? e.v : e.u));
+              return (
+                <div key={n.id} className="text-slate-700">
+                  <strong className="text-blue-700">[{n.id}]</strong> → [{nbrs.join(", ")}]
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className="font-bold text-slate-900 block mb-1">Live Adjacency Matrix:</span>
+          <div className="w-full max-w-full min-w-0 overflow-x-auto">
+            <table className="text-center border-collapse">
+            <thead>
+              <tr className="text-slate-500 border-b border-slate-300">
+                <th className="px-1.5 py-0.5"></th>
+                {nodes.map((n) => (
+                  <th key={n.id} className="px-1.5 py-0.5 font-bold text-slate-900">{n.id}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {nodes.map((r) => (
+                <tr key={r.id} className="border-b border-slate-100 last:border-b-0">
+                  <td className="px-1.5 py-0.5 font-bold text-slate-900">{r.id}</td>
+                  {nodes.map((c) => {
+                    const edge = edges.find(
+                      (e) => (e.u === r.id && e.v === c.id) || (!isDirected && e.u === c.id && e.v === r.id)
+                    );
+                    const val = edge ? (isWeighted ? edge.w : 1) : 0;
+                    return (
+                      <td key={c.id} className={`px-1.5 py-0.5 ${val ? "text-blue-700 font-bold" : "text-slate-400"}`}>
+                        {val}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 4B. BFS Visualizer (Dynamic Start Vertex & Real Steps)
+function BFSVisualizer() {
+  const [startNode, setStartNode] = useState(0);
+  const NODES = [
+    { id: 0, x: 260, y: 35 },
+    { id: 1, x: 140, y: 95 },
+    { id: 2, x: 380, y: 95 },
+    { id: 3, x: 80, y: 165 },
+    { id: 4, x: 200, y: 165 },
+    { id: 5, x: 320, y: 165 },
+    { id: 6, x: 440, y: 165 },
+  ];
+  const EDGES = [
+    [0, 1],
+    [0, 2],
+    [1, 3],
+    [1, 4],
+    [2, 5],
+    [2, 6],
+    [3, 4],
+  ];
+
+  // Dynamically compute real BFS execution steps from the chosen startNode
+  const computeBFSSteps = (src) => {
+    const adj = {};
+    for (let i = 0; i < 7; i++) adj[i] = [];
+    EDGES.forEach(([u, v]) => {
+      adj[u].push(v);
+      adj[v].push(u);
+    });
+
+    const steps = [];
+    const visited = { [src]: true };
+    const queue = [src];
+    const order = [];
+
+    steps.push({
+      curr: null,
+      q: [...queue],
+      vis: Object.keys(visited).map(Number),
+      order: [...order],
+      activeEdge: null,
+      msg: `Initialize BFS: Enqueue start vertex ${src} into FIFO queue and mark visited.`,
+    });
+
+    while (queue.length > 0) {
+      const u = queue.shift();
+      order.push(u);
+
+      steps.push({
+        curr: u,
+        q: [...queue],
+        vis: Object.keys(visited).map(Number),
+        order: [...order],
+        activeEdge: null,
+        msg: `Dequeue vertex ${u}. Inspecting adjacent unvisited neighbors.`,
+      });
+
+      for (const v of adj[u]) {
+        if (!visited[v]) {
+          visited[v] = true;
+          queue.push(v);
+          steps.push({
+            curr: u,
+            q: [...queue],
+            vis: Object.keys(visited).map(Number),
+            order: [...order],
+            activeEdge: [u, v],
+            msg: `Discover unvisited neighbor ${v} from ${u} → Enqueue ${v}.`,
+          });
+        }
+      }
+    }
+
+    steps.push({
+      curr: null,
+      q: [],
+      vis: Object.keys(visited).map(Number),
+      order: [...order],
+      activeEdge: null,
+      msg: `Queue is empty. BFS traversal complete! Discovered ${order.length} reachable vertices.`,
+    });
+
+    return steps;
+  };
+
+  const steps = computeBFSSteps(startNode);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    setStepIdx(0);
+    setIsPlaying(false);
+  }, [startNode]);
+
+  useEffect(() => {
+    let timer;
+    if (isPlaying) {
+      timer = setInterval(() => {
+        setStepIdx((prev) => {
+          if (prev < steps.length - 1) return prev + 1;
+          setIsPlaying(false);
+          return prev;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [isPlaying, steps.length]);
+
+  const currStep = steps[stepIdx] || steps[0];
+
+  return (
+    <div className="space-y-4 my-4">
+      {/* Controls */}
+      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+        <div className="flex items-center gap-1">
+          <span className="font-bold text-slate-700">Start Vertex:</span>
+          <select
+            value={startNode}
+            onChange={(e) => setStartNode(Number(e.target.value))}
+            className="border border-slate-300 rounded px-2 py-1 font-bold bg-white"
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <option key={i} value={i}>Vertex {i}</option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          onClick={() => setIsPlaying(!isPlaying)}
+          className={`cursor-pointer px-3 py-1 rounded font-bold text-white ${
+            isPlaying ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-600 hover:bg-blue-700"
+          }`}
+        >
+          {isPlaying ? "⏸ Pause" : "▶ Play"}
+        </button>
+        <button
+          onClick={() => setStepIdx(Math.max(0, stepIdx - 1))}
+          disabled={stepIdx === 0}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40"
+        >
+          ← Prev
+        </button>
+        <button
+          onClick={() => setStepIdx(Math.min(steps.length - 1, stepIdx + 1))}
+          disabled={stepIdx === steps.length - 1}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40"
+        >
+          Next →
+        </button>
+        <button
+          onClick={() => {
+            setIsPlaying(false);
+            setStepIdx(0);
+          }}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 ml-auto"
+        >
+          ↺ Reset
+        </button>
+      </div>
+
+      {/* SVG Canvas */}
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 520 200" className="w-full h-auto max-h-[190px]">
+          {EDGES.map(([u, v], idx) => {
+            const uN = NODES[u];
+            const vN = NODES[v];
+            const isActive =
+              currStep.activeEdge &&
+              ((currStep.activeEdge[0] === u && currStep.activeEdge[1] === v) ||
+                (currStep.activeEdge[0] === v && currStep.activeEdge[1] === u));
+            const inTree = currStep.vis.includes(u) && currStep.vis.includes(v);
             return (
               <line
-                key={i}
-                x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y}
-                stroke={active ? "#22d3ee" : "#475569"}
-                strokeWidth={active ? 3 : 1.5}
-                className="cursor-pointer"
-                onClick={() => setActiveEdge(active ? null : [u, v])}
+                key={idx}
+                x1={uN.x}
+                y1={uN.y}
+                x2={vN.x}
+                y2={vN.y}
+                stroke={isActive ? "#f59e0b" : inTree ? "#3b82f6" : "#cbd5e1"}
+                strokeWidth={isActive ? 3.5 : inTree ? 2.5 : 1.5}
               />
             );
           })}
-          {REPR_NODES.map((n) => (
+          {NODES.map((n) => {
+            const isCurr = currStep.curr === n.id;
+            const inQueue = currStep.q.includes(n.id);
+            const isDone = currStep.order.includes(n.id);
+            return (
+              <g key={n.id}>
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={16}
+                  fill={isCurr ? "#eab308" : inQueue ? "#38bdf8" : isDone ? "#10b981" : "#ffffff"}
+                  stroke={isCurr ? "#ca8a04" : inQueue ? "#0284c7" : isDone ? "#059669" : "#64748b"}
+                  strokeWidth={2}
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fill={isCurr || inQueue || isDone ? "#ffffff" : "#0f172a"}
+                  fontSize={11}
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                >
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Queue & Status */}
+      <div className="grid sm:grid-cols-2 gap-3 text-xs font-mono">
+        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <span className="text-slate-500 font-bold block mb-1">FIFO Queue (Front → Back):</span>
+          <div className="flex items-center gap-1 flex-wrap min-h-[20px]">
+            {currStep.q.length === 0 ? (
+              <span className="text-slate-400 italic">Empty</span>
+            ) : (
+              currStep.q.map((val, i) => (
+                <span key={i} className="px-1.5 py-0.5 rounded bg-sky-500 text-white font-bold text-[11px]">
+                  {val}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <span className="text-slate-500 font-bold block mb-1">BFS Traversal Order:</span>
+          <div className="flex items-center gap-1 flex-wrap min-h-[20px]">
+            {currStep.order.map((val, i) => (
+              <span key={i} className="inline-flex items-center gap-1">
+                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[11px]">
+                  {val}
+                </span>
+                {i < currStep.order.length - 1 && <span className="text-slate-400">→</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-2.5 rounded-lg border border-blue-200 bg-blue-50/60 text-xs font-mono text-blue-950">
+        <strong>Step {stepIdx + 1} / {steps.length}:</strong> {currStep.msg}
+      </div>
+    </div>
+  );
+}
+
+// 4C. DFS Visualizer (Dynamic Start Vertex & Real Stack Steps)
+function DFSVisualizer() {
+  const [startNode, setStartNode] = useState(0);
+  const NODES = [
+    { id: 0, x: 260, y: 35 },
+    { id: 1, x: 140, y: 95 },
+    { id: 2, x: 380, y: 95 },
+    { id: 3, x: 80, y: 165 },
+    { id: 4, x: 200, y: 165 },
+    { id: 5, x: 320, y: 165 },
+    { id: 6, x: 440, y: 165 },
+  ];
+  const EDGES = [
+    [0, 1],
+    [0, 2],
+    [1, 3],
+    [1, 4],
+    [2, 5],
+    [2, 6],
+  ];
+
+  const computeDFSSteps = (src) => {
+    const adj = {};
+    for (let i = 0; i < 7; i++) adj[i] = [];
+    EDGES.forEach(([u, v]) => {
+      adj[u].push(v);
+      adj[v].push(u);
+    });
+
+    const steps = [];
+    const visited = {};
+    const stack = [];
+    const order = [];
+
+    const dfs = (u) => {
+      visited[u] = true;
+      stack.push(u);
+      order.push(u);
+
+      steps.push({
+        curr: u,
+        stack: [...stack],
+        vis: Object.keys(visited).map(Number),
+        order: [...order],
+        backtrack: false,
+        msg: `Call dfs(${u}). Push ${u} onto call stack and mark visited.`,
+      });
+
+      for (const v of adj[u]) {
+        if (!visited[v]) {
+          dfs(v);
+        }
+      }
+
+      stack.pop();
+      steps.push({
+        curr: u,
+        stack: [...stack],
+        vis: Object.keys(visited).map(Number),
+        order: [...order],
+        backtrack: true,
+        msg: `All branches of vertex ${u} completed. Backtrack: pop ${u} from call stack.`,
+      });
+    };
+
+    dfs(src);
+    return steps;
+  };
+
+  const steps = computeDFSSteps(startNode);
+  const [stepIdx, setStepIdx] = useState(0);
+
+  useEffect(() => {
+    setStepIdx(0);
+  }, [startNode]);
+
+  const currStep = steps[stepIdx] || steps[0];
+
+  return (
+    <div className="space-y-4 my-4">
+      {/* Controls */}
+      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+        <div className="flex items-center gap-1">
+          <span className="font-bold text-slate-700">Start Vertex:</span>
+          <select
+            value={startNode}
+            onChange={(e) => setStartNode(Number(e.target.value))}
+            className="border border-slate-300 rounded px-2 py-1 font-bold bg-white"
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <option key={i} value={i}>Vertex {i}</option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          onClick={() => setStepIdx(Math.max(0, stepIdx - 1))}
+          disabled={stepIdx === 0}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40"
+        >
+          ← Prev
+        </button>
+        <button
+          onClick={() => setStepIdx(Math.min(steps.length - 1, stepIdx + 1))}
+          disabled={stepIdx === steps.length - 1}
+          className="cursor-pointer px-3 py-1 rounded bg-purple-700 hover:bg-purple-800 text-white font-bold disabled:opacity-40"
+        >
+          Next Step →
+        </button>
+        <button
+          onClick={() => setStepIdx(0)}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 ml-auto"
+        >
+          ↺ Reset
+        </button>
+      </div>
+
+      {/* SVG Canvas */}
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 520 200" className="w-full h-auto max-h-[190px]">
+          {EDGES.map(([u, v], idx) => {
+            const uN = NODES[u];
+            const vN = NODES[v];
+            const inTree = currStep.vis.includes(u) && currStep.vis.includes(v);
+            return (
+              <line
+                key={idx}
+                x1={uN.x}
+                y1={uN.y}
+                x2={vN.x}
+                y2={vN.y}
+                stroke={inTree ? "#9333ea" : "#cbd5e1"}
+                strokeWidth={inTree ? 2.5 : 1.5}
+              />
+            );
+          })}
+          {NODES.map((n) => {
+            const isCurr = currStep.curr === n.id;
+            const inStack = currStep.stack.includes(n.id);
+            const isVis = currStep.vis.includes(n.id);
+            return (
+              <g key={n.id}>
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={16}
+                  fill={isCurr ? "#eab308" : inStack ? "#a855f7" : isVis ? "#10b981" : "#ffffff"}
+                  stroke={isCurr ? "#ca8a04" : inStack ? "#7e22ce" : isVis ? "#059669" : "#64748b"}
+                  strokeWidth={2}
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fill={isCurr || inStack || isVis ? "#ffffff" : "#0f172a"}
+                  fontSize={11}
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                >
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Call Stack & Traversal */}
+      <div className="grid sm:grid-cols-2 gap-3 text-xs font-mono">
+        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <span className="text-slate-500 font-bold block mb-1">Call Stack (Bottom → Top):</span>
+          <div className="flex items-center gap-1 flex-wrap min-h-[20px]">
+            {currStep.stack.length === 0 ? (
+              <span className="text-slate-400 italic">Empty stack</span>
+            ) : (
+              currStep.stack.map((val, i) => (
+                <span key={i} className="px-2 py-0.5 rounded bg-purple-700 text-white font-bold text-[11px]">
+                  dfs({val})
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <span className="text-slate-500 font-bold block mb-1">Discovery Order:</span>
+          <div className="flex items-center gap-1 flex-wrap min-h-[20px]">
+            {currStep.order.map((val, i) => (
+              <span key={i} className="inline-flex items-center gap-1">
+                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[11px]">
+                  {val}
+                </span>
+                {i < currStep.order.length - 1 && <span className="text-slate-400">→</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-2.5 rounded-lg border border-purple-200 bg-purple-50/60 text-xs font-mono text-purple-950">
+        <strong>Step {stepIdx + 1} / {steps.length}:</strong> {currStep.msg}
+      </div>
+    </div>
+  );
+}
+
+// 4D. Connected Components Visualizer (User Modifiable Graph)
+function ConnectedComponentsVisualizer() {
+  const [edges, setEdges] = useState([
+    [0, 1],
+    [1, 2],
+    [0, 2],
+    [3, 4],
+    [5, 6],
+  ]);
+
+  const NODES = [
+    { id: 0, x: 60, y: 45 },
+    { id: 1, x: 140, y: 35 },
+    { id: 2, x: 100, y: 110 },
+    { id: 3, x: 230, y: 55 },
+    { id: 4, x: 300, y: 115 },
+    { id: 5, x: 390, y: 45 },
+    { id: 6, x: 440, y: 115 },
+  ];
+
+  // Dynamically calculate components using BFS on user edges
+  const computeComponents = () => {
+    const adj = {};
+    for (let i = 0; i < 7; i++) adj[i] = [];
+    edges.forEach(([u, v]) => {
+      adj[u]?.push(v);
+      adj[v]?.push(u);
+    });
+
+    const visited = {};
+    const components = [];
+
+    for (let i = 0; i < 7; i++) {
+      if (!visited[i]) {
+        const comp = [];
+        const queue = [i];
+        visited[i] = true;
+        while (queue.length > 0) {
+          const u = queue.shift();
+          comp.push(u);
+          for (const v of adj[u]) {
+            if (!visited[v]) {
+              visited[v] = true;
+              queue.push(v);
+            }
+          }
+        }
+        components.push(comp);
+      }
+    }
+    return components;
+  };
+
+  const components = computeComponents();
+  const colors = [
+    { bg: "#3b82f6", stroke: "#1d4ed8" },
+    { bg: "#10b981", stroke: "#047857" },
+    { bg: "#a855f7", stroke: "#7e22ce" },
+    { bg: "#f59e0b", stroke: "#b45309" },
+    { bg: "#ec4899", stroke: "#be185d" },
+  ];
+
+  const toggleBridgeEdge = (u, v) => {
+    const exists = edges.some(([a, b]) => (a === u && b === v) || (a === v && b === u));
+    if (exists) {
+      setEdges(edges.filter(([a, b]) => !(a === u && b === v) && !(a === v && b === u)));
+    } else {
+      setEdges([...edges, [u, v]]);
+    }
+  };
+
+  return (
+    <div className="space-y-4 my-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <span className="font-bold text-slate-900">
+          Detected: <span className="text-blue-700">{components.length} Components</span>
+        </span>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => toggleBridgeEdge(2, 3)}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 font-bold"
+          >
+            {edges.some(([a, b]) => (a === 2 && b === 3) || (a === 3 && b === 2))
+              ? "Cut Edge (2—3)"
+              : "Bridge Edge (2—3)"}
+          </button>
+          <button
+            onClick={() => toggleBridgeEdge(4, 5)}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 font-bold"
+          >
+            {edges.some(([a, b]) => (a === 4 && b === 5) || (a === 5 && b === 4))
+              ? "Cut Edge (4—5)"
+              : "Bridge Edge (4—5)"}
+          </button>
+          <button
+            onClick={() => setEdges([[0, 1], [1, 2], [0, 2], [3, 4], [5, 6]])}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600"
+          >
+            ↺ Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 500 170" className="w-full h-auto max-h-[160px]">
+          {edges.map(([u, v], idx) => {
+            const uN = NODES[u];
+            const vN = NODES[v];
+            return (
+              <line key={idx} x1={uN.x} y1={uN.y} x2={vN.x} y2={vN.y} stroke="#64748b" strokeWidth={2} />
+            );
+          })}
+          {NODES.map((n) => {
+            const compIdx = components.findIndex((comp) => comp.includes(n.id));
+            const cColor = colors[compIdx % colors.length] || { bg: "#ffffff", stroke: "#64748b" };
+            return (
+              <g key={n.id}>
+                <circle cx={n.x} cy={n.y} r={16} fill={cColor.bg} stroke={cColor.stroke} strokeWidth={2} />
+                <text x={n.x} y={n.y + 4} textAnchor="middle" fill="#ffffff" fontSize={11} fontWeight="bold" fontFamily="monospace">
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-xs font-mono">
+        {components.map((comp, idx) => {
+          const cColor = colors[idx % colors.length];
+          return (
+            <div key={idx} className="p-2 rounded-lg border border-slate-200 bg-white flex items-center gap-2">
+              <span className="w-3 h-3 rounded-full inline-block" style={{ background: cColor.bg }} />
+              <strong>Component #{idx + 1}:</strong>
+              <span className="text-slate-600">&#123;{comp.join(", ")}&#125;</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// 4E. Cycle Detection Visualizer (Undirected vs Directed with Real Graph State)
+function CycleDetectionVisualizer() {
+  const [isDirected, setIsDirected] = useState(false);
+  const [hasCycle, setHasCycle] = useState(true);
+
+  const NODES = [
+    { id: 0, x: 80, y: 50 },
+    { id: 1, x: 220, y: 50 },
+    { id: 2, x: 150, y: 130 },
+    { id: 3, x: 320, y: 50 },
+  ];
+
+  return (
+    <div className="space-y-4 my-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+          <button
+            onClick={() => setIsDirected(false)}
+            className={`px-2.5 py-1 rounded font-bold cursor-pointer ${
+              !isDirected ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Undirected
+          </button>
+          <button
+            onClick={() => setIsDirected(true)}
+            className={`px-2.5 py-1 rounded font-bold cursor-pointer ${
+              isDirected ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Directed (3-Color)
+          </button>
+        </div>
+
+        <button
+          onClick={() => setHasCycle(!hasCycle)}
+          className={`cursor-pointer px-3 py-1 rounded font-bold text-white ${
+            hasCycle ? "bg-rose-700 hover:bg-rose-800" : "bg-emerald-700 hover:bg-emerald-800"
+          }`}
+        >
+          {hasCycle ? "Remove Cycle Edge (Break Cycle)" : "Add Cycle Edge (Create Cycle)"}
+        </button>
+      </div>
+
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 400 160" className="w-full h-auto max-h-[160px]">
+          <defs>
+            <marker id="cycle-arr" viewBox="0 0 10 10" refX="21" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill={hasCycle ? "#dc2626" : "#2563eb"} />
+            </marker>
+          </defs>
+          <line x1={80} y1={50} x2={220} y2={50} stroke="#3b82f6" strokeWidth={2} markerEnd={isDirected ? "url(#cycle-arr)" : undefined} />
+          <line x1={220} y1={50} x2={150} y2={130} stroke="#3b82f6" strokeWidth={2} markerEnd={isDirected ? "url(#cycle-arr)" : undefined} />
+          {hasCycle && (
+            <line
+              x1={150}
+              y1={130}
+              x2={80}
+              y2={50}
+              stroke="#dc2626"
+              strokeWidth={3}
+              strokeDasharray={isDirected ? undefined : "5,5"}
+              markerEnd={isDirected ? "url(#cycle-arr)" : undefined}
+            />
+          )}
+          <line x1={220} y1={50} x2={320} y2={50} stroke="#cbd5e1" strokeWidth={2} markerEnd={isDirected ? "url(#cycle-arr)" : undefined} />
+
+          {NODES.map((n) => {
+            const isGray = isDirected && hasCycle && (n.id === 0 || n.id === 1 || n.id === 2);
+            return (
+              <g key={n.id}>
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={16}
+                  fill={isGray ? "#fef3c7" : "#ffffff"}
+                  stroke={isGray ? "#d97706" : "#475569"}
+                  strokeWidth={2}
+                />
+                <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize={11} fontWeight="bold" fontFamily="monospace">
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono">
+        {hasCycle ? (
+          <span className="text-rose-700 font-bold block">
+            ⚠️ CYCLE DETECTED on edge (2 → 0)!
+            <span className="text-slate-600 font-normal block mt-0.5">
+              {isDirected
+                ? "Edge 2 → 0 points back to vertex 0 while it is still in the active recursion call stack (GRAY). This back-edge confirms a directed cycle."
+                : "During DFS traversal from vertex 2, visited neighbor 0 is encountered. Since 0 ≠ parent (which is 1), an alternative path closes a cycle."}
+            </span>
+          </span>
+        ) : (
+          <span className="text-emerald-700 font-bold block">
+            ✓ NO CYCLES DETECTED.
+            <span className="text-slate-600 font-normal block mt-0.5">
+              The graph is acyclic. All vertices finish exploration without encountering back-edges or visited non-parent neighbors.
+            </span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 4F. Bipartite Checking Visualizer (Interactive 2-Coloring)
+function BipartiteVisualizer() {
+  const [isOddCycle, setIsOddCycle] = useState(false);
+
+  // When isOddCycle is false: 4-cycle (0-1-2-3-0) -> Bipartite!
+  // When isOddCycle is true: adds cross-edge (0-2) -> creates triangles -> NOT Bipartite!
+
+  return (
+    <div className="space-y-4 my-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <span className="font-bold text-slate-900">
+          Status: {isOddCycle ? <span className="text-rose-700">Odd Cycle (Triangle)</span> : <span className="text-emerald-700">Even Cycle (Square)</span>}
+        </span>
+
+        <button
+          onClick={() => setIsOddCycle(!isOddCycle)}
+          className={`cursor-pointer px-3 py-1 rounded font-bold text-white ${
+            isOddCycle ? "bg-emerald-700 hover:bg-emerald-800" : "bg-rose-700 hover:bg-rose-800"
+          }`}
+        >
+          {isOddCycle ? "Switch to Even Cycle (Make Bipartite)" : "Add Triangle Edge (Make Non-Bipartite)"}
+        </button>
+      </div>
+
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 360 170" className="w-full h-auto max-h-[160px]">
+          <line x1={80} y1={40} x2={240} y2={40} stroke="#475569" strokeWidth={2} />
+          <line x1={240} y1={40} x2={240} y2={120} stroke="#475569" strokeWidth={2} />
+          <line x1={240} y1={120} x2={80} y2={120} stroke="#475569" strokeWidth={2} />
+          <line x1={80} y1={120} x2={80} y2={40} stroke="#475569" strokeWidth={2} />
+          {isOddCycle && (
+            <line x1={80} y1={40} x2={240} y2={120} stroke="#dc2626" strokeWidth={3} strokeDasharray="4,4" />
+          )}
+
+          {[
+            { id: 0, x: 80, y: 40, set: "A (Blue)", color: "#3b82f6" },
+            { id: 1, x: 240, y: 40, set: "B (Amber)", color: "#f59e0b" },
+            { id: 2, x: 240, y: 120, set: isOddCycle ? "Conflict" : "A (Blue)", color: isOddCycle ? "#dc2626" : "#3b82f6" },
+            { id: 3, x: 80, y: 120, set: "B (Amber)", color: "#f59e0b" },
+          ].map((n) => (
             <g key={n.id}>
-              <circle cx={n.x} cy={n.y} r={22} fill="#1e293b" stroke="#334155" strokeWidth={1.5} />
-              <text x={n.x} y={n.y + 5} textAnchor="middle" fill="#94a3b8" fontSize={13} fontWeight="bold">
+              <circle cx={n.x} cy={n.y} r={16} fill={n.color} stroke="#0f172a" strokeWidth={2} />
+              <text x={n.x} y={n.y + 4} textAnchor="middle" fill="#ffffff" fontSize={11} fontWeight="bold" fontFamily="monospace">
                 {n.id}
               </text>
             </g>
@@ -158,1323 +1647,1856 @@ const GraphReprVisualizer = () => {
         </svg>
       </div>
 
-      <div className="mt-4">
-        {mode === "list" ? (
-          <div>
-            <p className="text-xs text-slate-400 mb-2 font-mono">// Adjacency List</p>
-            <div className="space-y-1">
-              {adjList.map((neighbors, i) => (
-                <div
-                  key={i}
-                  className={`font-mono text-sm px-3 py-1 rounded transition-colors ${
-                    activeEdge && (activeEdge[0] === i || activeEdge[1] === i)
-                      ? "bg-cyan-900/60 text-cyan-300"
-                      : "text-slate-400"
-                  }`}
-                >
-                  {i}: [{neighbors.filter(n => !activeEdge || activeEdge[0] === i || activeEdge[1] === i ? true : true).join(", ")}]
-                  {activeEdge && (activeEdge[0] === i || activeEdge[1] === i) && (
-                    <span className="text-cyan-400 ml-2">← highlighted</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+      <div className="p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono">
+        {isOddCycle ? (
+          <span className="text-rose-700 font-bold block">
+            ✕ NOT BIPARTITE: 2-coloring conflict on diagonal edge (0—2)!
+            <span className="text-slate-600 font-normal block mt-0.5">
+              Node 0 is assigned Blue. Node 2 is adjacent to both 0 and 1. Coloring node 2 conflicts with node 0. The graph contains odd-length cycle (0-1-2 of length 3).
+            </span>
+          </span>
         ) : (
-          <div className="overflow-hidden">
-            <p className="text-xs text-slate-400 mb-2 font-mono">// Adjacency Matrix</p>
-            <table className="text-xs font-mono">
-              <thead>
-                <tr>
-                  <th className="w-8 text-slate-500"></th>
-                  {[0,1,2,3,4,5].map(c => <th key={c} className="w-8 text-slate-400 text-center">{c}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {adjMatrix.map((row, r) => (
-                  <tr key={r}>
-                    <td className="text-slate-400 text-center pr-2">{r}</td>
-                    {row.map((val, c) => {
-                      const highlighted = activeEdge &&
-                        ((activeEdge[0] === r && activeEdge[1] === c) || (activeEdge[0] === c && activeEdge[1] === r));
-                      return (
-                        <td
-                          key={c}
-                          className={`w-8 text-center py-0.5 rounded transition-colors ${
-                            highlighted ? "bg-cyan-500 text-slate-950 font-bold" : val ? "text-green-400" : "text-slate-600"
-                          }`}
-                        >
-                          {val}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <span className="text-emerald-700 font-bold block">
+            ✓ BIPARTITE GRAPH VALID: Clean 2-Coloring achieved!
+            <span className="text-slate-600 font-normal block mt-0.5">
+              Vertices partitioned into Set A = &#123;0, 2&#125; (Blue) and Set B = &#123;1, 3&#125; (Amber). Every edge connects Set A to Set B. No intra-set edges.
+            </span>
+          </span>
         )}
       </div>
-
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <p className="text-xs text-slate-400 mb-1 font-mono">// C: Adjacency List</p>
-          <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#define V 6
-#define MAX 10
-
-struct Node { int dest, next; };
-struct Node adj[MAX*2];
-int head[V];
-int edgeCnt = 0;
-
-void addEdge(int u, int v) {
-  adj[edgeCnt] = (struct Node){v, head[u]};
-  head[u] = edgeCnt++;
-  adj[edgeCnt] = (struct Node){u, head[v]};
-  head[v] = edgeCnt++;
-}`}</pre>
-        </div>
-        <div>
-          <p className="text-xs text-slate-400 mb-1 font-mono">// C: Adjacency Matrix</p>
-          <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#define V 6
-int graph[V][V];
-
-void addEdge(int u, int v) {
-  graph[u][v] = 1;
-  graph[v][u] = 1; // undirected
+    </div>
+  );
 }
 
-// For weighted:
-// graph[u][v] = weight;`}</pre>
-        </div>
-      </div>
-    </Card>
-  );
-};
+// 4G. Topological Sort (Kahn's Algorithm with Real DAG State)
+function TopologicalSortVisualizer() {
+  const [hasCycle, setHasCycle] = useState(false);
 
-// ─── BFS Visualizer ──────────────────────────────────────────────────────────
+  const NODES = [
+    { id: 0, x: 60, y: 50 },
+    { id: 1, x: 60, y: 120 },
+    { id: 2, x: 190, y: 50 },
+    { id: 3, x: 190, y: 120 },
+    { id: 4, x: 320, y: 85 },
+  ];
 
-const BFS_NODES = [
-  { id: 0, x: 350, y: 55 },
-  { id: 1, x: 200, y: 140 },
-  { id: 2, x: 500, y: 140 },
-  { id: 3, x: 120, y: 250 },
-  { id: 4, x: 280, y: 250 },
-  { id: 5, x: 420, y: 250 },
-  { id: 6, x: 580, y: 250 },
-];
-const BFS_EDGES = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]];
-const BFS_ADJ = Array.from({length:7},()=>[]);
-BFS_EDGES.forEach(([u,v])=>{BFS_ADJ[u].push(v);BFS_ADJ[v].push(u);});
+  const DAG_EDGES = [
+    [0, 2],
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [3, 4],
+  ];
 
-const BFSVisualizer = () => {
-  const [visited, setVisited] = useState({});
-  const [current, setCurrent] = useState(null);
-  const [queue, setQueue] = useState([]);
-  const [log, setLog] = useState([]);
-  const [startNode, setStartNode] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [step, setStep] = useState(0);
-  const [status, setStatus] = useState("Select a start node and click ▶ Run");
-  const stopRef = useRef(false);
+  const activeEdges = hasCycle ? [...DAG_EDGES, [4, 0]] : DAG_EDGES;
 
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  // Compute Kahn's algorithm dynamically
+  const runKahn = () => {
+    const inDeg = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+    activeEdges.forEach(([u, v]) => {
+      inDeg[v] = (inDeg[v] || 0) + 1;
+    });
 
-  const reset = () => {
-    stopRef.current = true;
-    setVisited({}); setCurrent(null); setQueue([]); setLog([]); setStep(0);
-    setStatus("Select a start node and click ▶ Run");
-    setRunning(false);
-  };
-
-  const runBFS = async () => {
-    stopRef.current = false;
-    setRunning(true);
-    const vis = {}; let q = [startNode]; let s = 0;
-    vis[startNode] = true;
-    setVisited({...vis}); setQueue([...q]);
-    setLog([`Enqueue: ${startNode}`]);
-    await sleep(650);
-
-    while (q.length > 0 && !stopRef.current) {
-      const node = q.shift(); s++;
-      setCurrent(node); setStep(s);
-      setStatus(`Step ${s}: Processing node ${node}`);
-      setQueue([...q]);
-      await sleep(650);
-
-      for (const nb of BFS_ADJ[node]) {
-        if (!vis[nb]) {
-          vis[nb] = true; q.push(nb);
-          setVisited({...vis}); setQueue([...q]);
-          setLog(l => [...l, `Dequeue: ${node} → Enqueue: ${nb}`]);
-          await sleep(400);
-        }
-      }
-      if (!stopRef.current) {
-        setVisited(v => ({...v, [node]: 'done'}));
-      }
+    const queue = [];
+    for (let i = 0; i < 5; i++) {
+      if (inDeg[i] === 0) queue.push(i);
     }
-    if (!stopRef.current) {
-      setCurrent(null); setStatus("BFS complete ✓"); setRunning(false);
+
+    const order = [];
+    while (queue.length > 0) {
+      const u = queue.shift();
+      order.push(u);
+      activeEdges
+        .filter(([from]) => from === u)
+        .forEach(([, to]) => {
+          inDeg[to]--;
+          if (inDeg[to] === 0) queue.push(to);
+        });
     }
+
+    return { order, inDeg, hasCycleDetected: order.length < 5 };
   };
 
-  const nodeColor = (id) => {
-    if (id === current) return "#eab308";
-    if (visited[id] === 'done') return "#22c55e";
-    if (visited[id]) return "#0891b2";
-    return "#1e293b";
-  };
+  const { order, inDeg, hasCycleDetected } = runKahn();
 
   return (
-    <Card>
-      <CardTitle>BFS Visualizer</CardTitle>
-      <div className="flex flex-wrap gap-1 sm:gap-2 mb-2 sm:mb-4 items-center">
-        <span className="text-slate-400 text-sm">Start:</span>
-        {[0,1,2,3,4,5,6].map(n => (
-          <button key={n} disabled={running}
-            onClick={() => { reset(); setStartNode(n); }}
-            className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full text-[9px] sm:text-xs font-bold transition-colors ${
-              startNode === n ? "bg-cyan-500 text-slate-950" : "bg-slate-700 text-slate-300 hover:bg-slate-600"
-            }`}>{n}</button>
-        ))}
-        <button onClick={runBFS} disabled={running}
-          className="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm rounded font-semibold">▶ Run</button>
-        <button onClick={() => { stopRef.current = true; setRunning(false); setStatus("Stopped."); }}
-          disabled={!running}
-          className="px-3 py-1.5 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white text-sm rounded font-semibold">⏹ Stop</button>
-        <button onClick={reset} disabled={running}
-          className="px-3 py-1.5 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white text-sm rounded font-semibold">↺ Reset</button>
-        <span className="text-slate-400 text-xs ml-2">Step: {step}</span>
+    <div className="space-y-4 my-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <span className="font-bold text-slate-900">
+          Mode: {hasCycle ? <span className="text-rose-700">Cyclic Graph (Dependency Loop)</span> : <span className="text-emerald-700">Valid DAG (Acyclic)</span>}
+        </span>
+
+        <button
+          onClick={() => setHasCycle(!hasCycle)}
+          className={`cursor-pointer px-3 py-1 rounded font-bold text-white ${
+            hasCycle ? "bg-emerald-700 hover:bg-emerald-800" : "bg-rose-700 hover:bg-rose-800"
+          }`}
+        >
+          {hasCycle ? "Remove Back-Edge 4 → 0 (Restore Valid DAG)" : "Add Back-Edge 4 → 0 (Introduce Cycle)"}
+        </button>
       </div>
 
-      <div className="overflow-hidden flex justify-center">
-        <svg viewBox="0 0 700 310" className="w-full max-w-[420px] lg:max-w-[470px] h-auto max-h-[190px] sm:max-h-[230px] lg:max-h-[260px]" style={{ background: "#020617", borderRadius: 8 }}>
-          {BFS_EDGES.map(([u,v],i) => {
-            const n1=BFS_NODES[u],n2=BFS_NODES[v];
-            return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke="#334155" strokeWidth={1.5}/>;
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 380 170" className="w-full h-auto max-h-[160px]">
+          <defs>
+            <marker id="kahn-arr" viewBox="0 0 10 10" refX="21" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+            <marker id="kahn-err-arr" viewBox="0 0 10 10" refX="21" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+            </marker>
+          </defs>
+
+          {activeEdges.map(([u, v], idx) => {
+            const uN = NODES[u];
+            const vN = NODES[v];
+            const isBack = u === 4 && v === 0;
+            return isBack ? (
+              <path
+                key={idx}
+                d={`M ${uN.x} ${uN.y} C 250 -15 130 -15 ${vN.x} ${vN.y}`}
+                fill="none"
+                stroke="#dc2626"
+                strokeWidth={2.5}
+                markerEnd="url(#kahn-err-arr)"
+              />
+            ) : (
+              <line
+                key={idx}
+                x1={uN.x}
+                y1={uN.y}
+                x2={vN.x}
+                y2={vN.y}
+                stroke="#64748b"
+                strokeWidth={2}
+                markerEnd="url(#kahn-arr)"
+              />
+            );
           })}
-          {BFS_NODES.map(n => (
+
+          {NODES.map((n) => (
             <g key={n.id}>
-              <circle cx={n.x} cy={n.y} r={26} fill={nodeColor(n.id)} stroke="#475569" strokeWidth={1.5} style={{transition:"fill 0.3s"}}/>
-              <text x={n.x} y={n.y+5} textAnchor="middle" fill="#f8fafc" fontSize={14} fontWeight="bold">{n.id}</text>
+              <circle cx={n.x} cy={n.y} r={16} fill="#ffffff" stroke="#2563eb" strokeWidth={2} />
+              <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize={11} fontWeight="bold" fontFamily="monospace">
+                {n.id}
+              </text>
+              <text x={n.x} y={n.y + 26} textAnchor="middle" fontSize={9} fill="#64748b" fontFamily="monospace">
+                in:{inDeg[n.id]}
+              </text>
             </g>
           ))}
         </svg>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1 items-center min-h-8">
-        <span className="text-slate-400 text-xs mr-1">Queue:</span>
-        {queue.length === 0
-          ? <span className="text-slate-600 text-xs">empty</span>
-          : queue.map((n,i) => (
-            <span key={i} className="bg-cyan-900 text-cyan-300 font-mono text-xs px-2 py-0.5 rounded">{n}</span>
-          ))}
+      <div className="p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono">
+        {hasCycleDetected ? (
+          <span className="text-rose-700 font-bold block">
+            ✕ Cycle detected! Topological ordering does not exist.
+            <span className="text-slate-600 font-normal block mt-0.5">
+              Vertices in the cycle (0, 2, 4) never reach an in-degree of 0. Processed count ({order.length}) &lt; V (5).
+            </span>
+          </span>
+        ) : (
+          <span className="text-emerald-700 font-bold block">
+            ✓ Valid Topological Order: {order.join(" → ")}
+            <span className="text-slate-600 font-normal block mt-0.5">
+              All 5 vertices linearly ordered. For every directed edge u → v, vertex u precedes v in the sequence.
+            </span>
+          </span>
+        )}
       </div>
-      <div className="mt-2 font-mono text-xs text-cyan-400 bg-slate-950 px-3 py-2 rounded">{status}</div>
-
-      <div className="mt-2 sm:mt-3 space-y-0.5">
-        {log.map((l,i) => <p key={i} className="text-xs text-slate-500 font-mono">{l}</p>)}
-      </div>
-
-      <div className="mt-3 flex gap-3 text-xs">
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span> Current</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-cyan-600 inline-block"></span> In Queue</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-green-500 inline-block"></span> Visited</span>
-      </div>
-    </Card>
+    </div>
   );
-};
+}
 
-// ─── DFS Visualizer ──────────────────────────────────────────────────────────
+// 4H. Unweighted Shortest Path (BFS with User Source & Destination)
+function ShortestPathBFSVisualizer() {
+  const [src, setSrc] = useState(0);
+  const [dst, setDst] = useState(6);
 
-const DFSVisualizer = () => {
-  const [visited, setVisited] = useState({});
-  const [current, setCurrent] = useState(null);
-  const [stack, setStack] = useState([]);
-  const [startNode, setStartNode] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [step, setStep] = useState(0);
-  const [status, setStatus] = useState("Select a start node and click ▶ Run");
-  const stopRef = useRef(false);
+  const NODES = [
+    { id: 0, x: 260, y: 35 },
+    { id: 1, x: 140, y: 95 },
+    { id: 2, x: 380, y: 95 },
+    { id: 3, x: 80, y: 165 },
+    { id: 4, x: 200, y: 165 },
+    { id: 5, x: 320, y: 165 },
+    { id: 6, x: 440, y: 165 },
+  ];
+  const EDGES = [
+    [0, 1],
+    [0, 2],
+    [1, 3],
+    [1, 4],
+    [2, 5],
+    [2, 6],
+    [3, 4],
+    [4, 5],
+  ];
 
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const computeShortestPath = () => {
+    const adj = {};
+    for (let i = 0; i < 7; i++) adj[i] = [];
+    EDGES.forEach(([u, v]) => {
+      adj[u].push(v);
+      adj[v].push(u);
+    });
 
-  const reset = () => {
-    stopRef.current = true;
-    setVisited({}); setCurrent(null); setStack([]); setStep(0);
-    setStatus("Select a start node and click ▶ Run"); setRunning(false);
-  };
+    const dist = Array(7).fill(Infinity);
+    const parent = Array(7).fill(null);
+    const queue = [src];
+    dist[src] = 0;
 
-  const runDFS = async () => {
-    stopRef.current = false; setRunning(true);
-    const vis = {}; let stk = [startNode]; let s = 0;
-    setStack([...stk]);
-
-    while (stk.length > 0 && !stopRef.current) {
-      const node = stk.pop(); s++;
-      if (vis[node]) { setStack([...stk]); continue; }
-      vis[node] = true;
-      setCurrent(node); setVisited({...vis}); setStack([...stk]); setStep(s);
-      setStatus(`Step ${s}: Visiting node ${node} (DFS)`);
-      await sleep(650);
-
-      const neighbors = [...BFS_ADJ[node]].reverse();
-      for (const nb of neighbors) {
-        if (!vis[nb]) { stk.push(nb); }
-      }
-      setStack([...stk]);
-      if (!stopRef.current) setVisited(v => ({...v, [node]: 'done'}));
-      await sleep(300);
-    }
-    if (!stopRef.current) { setCurrent(null); setStatus("DFS complete ✓"); setRunning(false); }
-  };
-
-  const nodeColor = (id) => {
-    if (id === current) return "#eab308";
-    if (visited[id] === 'done') return "#22c55e";
-    if (visited[id]) return "#7c3aed";
-    return "#1e293b";
-  };
-
-  return (
-    <Card>
-      <CardTitle>DFS Visualizer</CardTitle>
-      <div className="flex flex-wrap gap-1 sm:gap-2 mb-2 sm:mb-4 items-center">
-        <span className="text-slate-400 text-sm">Start:</span>
-        {[0,1,2,3,4,5,6].map(n => (
-          <button key={n} disabled={running}
-            onClick={() => { reset(); setStartNode(n); }}
-            className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full text-[9px] sm:text-xs font-bold transition-colors ${
-              startNode === n ? "bg-purple-500 text-white" : "bg-slate-700 text-slate-300 hover:bg-slate-600"
-            }`}>{n}</button>
-        ))}
-        <button onClick={runDFS} disabled={running}
-          className="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm rounded font-semibold">▶ Run</button>
-        <button onClick={() => { stopRef.current = true; setRunning(false); setStatus("Stopped."); }}
-          disabled={!running}
-          className="px-3 py-1.5 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white text-sm rounded font-semibold">⏹ Stop</button>
-        <button onClick={reset} disabled={running}
-          className="px-3 py-1.5 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white text-sm rounded font-semibold">↺ Reset</button>
-        <span className="text-slate-400 text-xs ml-2">Step: {step}</span>
-      </div>
-
-      <div className="overflow-hidden flex justify-center">
-        <svg viewBox="0 0 700 310" className="w-full max-w-[420px] lg:max-w-[470px] h-auto max-h-[190px] sm:max-h-[230px] lg:max-h-[260px]" style={{ background: "#020617", borderRadius: 8 }}>
-          {BFS_EDGES.map(([u,v],i) => {
-            const n1=BFS_NODES[u],n2=BFS_NODES[v];
-            return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke="#334155" strokeWidth={1.5}/>;
-          })}
-          {BFS_NODES.map(n => (
-            <g key={n.id}>
-              <circle cx={n.x} cy={n.y} r={26} fill={nodeColor(n.id)} stroke="#475569" strokeWidth={1.5} style={{transition:"fill 0.3s"}}/>
-              <text x={n.x} y={n.y+5} textAnchor="middle" fill="#f8fafc" fontSize={14} fontWeight="bold">{n.id}</text>
-            </g>
-          ))}
-        </svg>
-      </div>
-
-      <div className="mt-3 flex gap-1 items-end min-h-10">
-        <span className="text-slate-400 text-xs mr-1 self-center">Stack (top→):</span>
-        <div className="flex flex-col-reverse gap-1">
-          {stack.map((n,i) => (
-            <span key={i} className="bg-purple-900 text-purple-300 font-mono text-xs px-2 py-0.5 rounded">{n}</span>
-          ))}
-        </div>
-      </div>
-      <div className="mt-2 font-mono text-xs text-cyan-400 bg-slate-950 px-3 py-2 rounded">{status}</div>
-
-      <div className="mt-3 flex gap-3 text-xs">
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span> Current</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-purple-600 inline-block"></span> In Stack</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-green-500 inline-block"></span> Visited</span>
-      </div>
-    </Card>
-  );
-};
-
-// ─── Dijkstra Visualizer ─────────────────────────────────────────────────────
-
-const DJ_NODES = [
-  { id: 0, x: 120, y: 80 },
-  { id: 1, x: 340, y: 60 },
-  { id: 2, x: 560, y: 100 },
-  { id: 3, x: 130, y: 250 },
-  { id: 4, x: 350, y: 280 },
-  { id: 5, x: 560, y: 240 },
-];
-const DJ_EDGES = [
-  [0,1,4],[0,3,2],[1,2,5],[1,4,10],[2,5,3],[3,4,3],[4,5,7],[3,1,8],[4,2,6],
-];
-
-const DijkstraVisualizer = () => {
-  const INF = 999;
-  const [dist, setDist] = useState({});
-  const [prev, setPrev] = useState({});
-  const [settled, setSettled] = useState({});
-  const [current, setCurrent] = useState(null);
-  const [pathEdges, setPathEdges] = useState([]);
-  const [startNode, setStartNode] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [step, setStep] = useState(0);
-  const [status, setStatus] = useState("Select a source node and click ▶ Run");
-  const stopRef = useRef(false);
-
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
-  const reset = () => {
-    stopRef.current = true;
-    setDist({}); setPrev({}); setSettled({}); setCurrent(null); setPathEdges([]);
-    setStep(0); setStatus("Select a source node and click ▶ Run"); setRunning(false);
-  };
-
-  const runDijkstra = async () => {
-    stopRef.current = false; setRunning(true);
-    const d = {}; const p = {}; const vis = {}; let s = 0;
-    for (let i = 0; i < 6; i++) { d[i] = INF; p[i] = null; }
-    d[startNode] = 0;
-    setDist({...d}); setPrev({...p});
-
-    const adjW = Array.from({length:6},()=>[]);
-    DJ_EDGES.forEach(([u,v,w])=>{ adjW[u].push([v,w]); adjW[v].push([u,w]); });
-
-    for (let iter = 0; iter < 6 && !stopRef.current; iter++) {
-      let u = -1;
-      for (let i = 0; i < 6; i++) {
-        if (!vis[i] && (u === -1 || d[i] < d[u])) u = i;
-      }
-      if (d[u] === INF || u === -1) break;
-      vis[u] = true; s++;
-      setCurrent(u); setSettled({...vis}); setStep(s);
-      setStatus(`Step ${s}: Relaxing node ${u} (dist=${d[u]})`);
-      await sleep(700);
-
-      for (const [v, w] of adjW[u]) {
-        if (!vis[v] && d[u] + w < d[v]) {
-          d[v] = d[u] + w; p[v] = u;
-          setDist({...d}); setPrev({...p});
-          await sleep(350);
+    while (queue.length > 0) {
+      const u = queue.shift();
+      if (u === dst) break;
+      for (const v of adj[u]) {
+        if (dist[v] === Infinity) {
+          dist[v] = dist[u] + 1;
+          parent[v] = u;
+          queue.push(v);
         }
       }
-      if (!stopRef.current) setSettled(s2 => ({...s2, [u]:'done'}));
     }
-    if (!stopRef.current) { setCurrent(null); setStatus("Dijkstra's complete ✓"); setRunning(false); }
+
+    const path = [];
+    let curr = dst;
+    if (dist[dst] !== Infinity) {
+      while (curr !== null) {
+        path.unshift(curr);
+        curr = parent[curr];
+      }
+    }
+
+    return { dist, path };
   };
 
-  const isPathEdge = (u, v) => pathEdges.some(([a,b]) => (a===u&&b===v)||(a===v&&b===u));
-  const nodeColor = (id) => {
-    if (id === current) return "#eab308";
-    if (settled[id] === 'done') return "#22c55e";
-    if (settled[id]) return "#0891b2";
-    return "#1e293b";
+  const { dist, path } = computeShortestPath();
+
+  const isEdgeOnPath = (u, v) => {
+    for (let i = 0; i < path.length - 1; i++) {
+      if ((path[i] === u && path[i + 1] === v) || (path[i] === v && path[i + 1] === u)) return true;
+    }
+    return false;
   };
-  const edgeColor = (u, v) => isPathEdge(u,v) ? "#22d3ee" : "#334155";
 
   return (
-    <Card>
-      <CardTitle>Dijkstra's Shortest Path Visualizer</CardTitle>
-      <div className="flex flex-wrap gap-1 sm:gap-2 mb-2 sm:mb-4 items-center">
-        <span className="text-slate-400 text-sm">Source:</span>
-        {[0,1,2,3,4,5].map(n => (
-          <button key={n} disabled={running}
-            onClick={() => { reset(); setStartNode(n); }}
-            className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full text-[9px] sm:text-xs font-bold transition-colors ${
-              startNode === n ? "bg-cyan-500 text-slate-950" : "bg-slate-700 text-slate-300 hover:bg-slate-600"
-            }`}>{n}</button>
-        ))}
-        <button onClick={runDijkstra} disabled={running}
-          className="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm rounded font-semibold">▶ Run</button>
-        <button onClick={() => { stopRef.current = true; setRunning(false); setStatus("Stopped."); }}
-          disabled={!running}
-          className="px-3 py-1.5 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white text-sm rounded font-semibold">⏹ Stop</button>
-        <button onClick={reset} disabled={running}
-          className="px-3 py-1.5 bg-slate-600 hover:bg-slate-500 disabled:opacity-50 text-white text-sm rounded font-semibold">↺ Reset</button>
-        <span className="text-slate-400 text-xs ml-2">Step: {step}</span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
-        <div className="sm:col-span-2 overflow-hidden flex justify-center">
-          <svg viewBox="0 0 700 340" className="w-full max-w-[420px] lg:max-w-[470px] h-auto max-h-[190px] sm:max-h-[230px] lg:max-h-[260px]" style={{ background: "#020617", borderRadius: 8 }}>
-            {DJ_EDGES.map(([u,v,w],i) => {
-              const n1=DJ_NODES[u],n2=DJ_NODES[v];
-              const mx=(n1.x+n2.x)/2, my=(n1.y+n2.y)/2;
-              const active = isPathEdge(u,v);
-              return (
-                <g key={i}>
-                  <line x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke={edgeColor(u,v)} strokeWidth={active?2.5:1.5}/>
-                  <text x={mx} y={my-6} textAnchor="middle" fill="#64748b" fontSize={11}>{w}</text>
-                </g>
-              );
-            })}
-            {DJ_NODES.map(n => (
-              <g key={n.id}>
-                <circle cx={n.x} cy={n.y} r={26} fill={nodeColor(n.id)} stroke="#475569" strokeWidth={1.5} style={{transition:"fill 0.3s"}}/>
-                <text x={n.x} y={n.y+5} textAnchor="middle" fill="#f8fafc" fontSize={14} fontWeight="bold">{n.id}</text>
-                {dist[n.id] !== undefined && (
-                  <text x={n.x} y={n.y+42} textAnchor="middle" fill="#22d3ee" fontSize={11} fontFamily="monospace">
-                    {dist[n.id] === INF ? "∞" : dist[n.id]}
-                  </text>
-                )}
-              </g>
+    <div className="space-y-4 my-4">
+      <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
+        <div className="flex items-center gap-1">
+          <span className="font-bold text-slate-700">Source:</span>
+          <select
+            value={src}
+            onChange={(e) => setSrc(Number(e.target.value))}
+            className="border border-slate-300 rounded px-2 py-1 font-bold bg-white"
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <option key={i} value={i}>Vertex {i}</option>
             ))}
-          </svg>
+          </select>
         </div>
 
-        <div>
-          <p className="text-xs text-slate-400 mb-2">Distance Table</p>
-          <table className="w-full text-xs font-mono">
-            <thead>
-              <tr className="text-slate-500">
-                <th className="text-left py-1">Node</th>
-                <th className="text-left py-1">Dist</th>
-                <th className="text-left py-1">Prev</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[0,1,2,3,4,5].map(n => (
-                <tr key={n} className={`transition-colors ${n === current ? "text-yellow-400" : settled[n]==='done' ? "text-green-400" : "text-slate-400"}`}>
-                  <td className="py-0.5">{n}</td>
-                  <td className="py-0.5">{dist[n] === undefined ? "∞" : dist[n] === INF ? "∞" : dist[n]}</td>
-                  <td className="py-0.5">{prev[n] === null || prev[n] === undefined ? "—" : prev[n]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="flex items-center gap-1">
+          <span className="font-bold text-slate-700">Destination:</span>
+          <select
+            value={dst}
+            onChange={(e) => setDst(Number(e.target.value))}
+            className="border border-slate-300 rounded px-2 py-1 font-bold bg-white"
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <option key={i} value={i}>Vertex {i}</option>
+            ))}
+          </select>
         </div>
       </div>
-      <div className="mt-2 font-mono text-xs text-cyan-400 bg-slate-950 px-3 py-2 rounded">{status}</div>
-    </Card>
+
+      <div className="w-full bg-slate-50/70 rounded-xl border border-slate-200 p-3">
+        <svg viewBox="0 0 520 200" className="w-full h-auto max-h-[190px]">
+          {EDGES.map(([u, v], idx) => {
+            const uN = NODES[u];
+            const vN = NODES[v];
+            const onPath = isEdgeOnPath(u, v);
+            return (
+              <line
+                key={idx}
+                x1={uN.x}
+                y1={uN.y}
+                x2={vN.x}
+                y2={vN.y}
+                stroke={onPath ? "#10b981" : "#cbd5e1"}
+                strokeWidth={onPath ? 3.5 : 1.5}
+              />
+            );
+          })}
+          {NODES.map((n) => {
+            const onPath = path.includes(n.id);
+            const isSrc = n.id === src;
+            const isDst = n.id === dst;
+            return (
+              <g key={n.id}>
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={16}
+                  fill={isSrc ? "#2563eb" : isDst ? "#f59e0b" : onPath ? "#10b981" : "#ffffff"}
+                  stroke={isSrc ? "#1d4ed8" : isDst ? "#b45309" : onPath ? "#047857" : "#475569"}
+                  strokeWidth={2}
+                />
+                <text
+                  x={n.x}
+                  y={n.y + 4}
+                  textAnchor="middle"
+                  fill={isSrc || isDst || onPath ? "#ffffff" : "#0f172a"}
+                  fontSize={11}
+                  fontWeight="bold"
+                  fontFamily="monospace"
+                >
+                  {n.id}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono">
+        {path.length > 0 ? (
+          <div>
+            <span className="text-emerald-700 font-bold block mb-0.5">
+              ✓ Shortest Path Found ({path.length - 1} edge hops): {path.join(" → ")}
+            </span>
+            <span className="text-slate-600 block">
+              Distance array: [
+              {dist.map((d, i) => `${i}: ${d === Infinity ? "∞" : d}`).join(", ")}
+              ]
+            </span>
+          </div>
+        ) : (
+          <span className="text-rose-700 font-bold">No path exists between vertex {src} and {dst}.</span>
+        )}
+      </div>
+    </div>
   );
-};
+}
 
-// ─── Quiz Component ───────────────────────────────────────────────────────────
+// 4I. Grid as a Graph Visualizer (Interactive Walls + Source/Target)
+function GridGraphVisualizer() {
+  const ROWS = 5;
+  const COLS = 5;
+  const [walls, setWalls] = useState([[1, 1], [1, 2], [2, 3], [3, 1]]);
+  const [path, setPath] = useState([]);
+  const [visitedCells, setVisitedCells] = useState([]);
 
-const QUIZ = [
-  { q: "Which data structure does BFS use internally?", opts: ["Stack","Queue","Priority Queue","Heap"], ans: 1, exp: "BFS uses a Queue (FIFO) to explore nodes level by level." },
-  { q: "Which data structure does DFS use internally?", opts: ["Queue","Array","Stack","Hash Map"], ans: 2, exp: "DFS uses a Stack (LIFO) — either explicit or via recursion call stack." },
-  { q: "Time complexity of BFS/DFS on a graph with V vertices and E edges?", opts: ["O(V²)","O(V+E)","O(E log V)","O(V log E)"], ans: 1, exp: "BFS and DFS both run in O(V+E) — each vertex and edge is processed once." },
-  { q: "Space complexity of an adjacency matrix for V vertices?", opts: ["O(V+E)","O(E)","O(V)","O(V²)"], ans: 3, exp: "Adjacency matrix requires a V×V grid = O(V²) space regardless of edges." },
-  { q: "Space complexity of an adjacency list for V vertices and E edges?", opts: ["O(V²)","O(V+E)","O(E²)","O(V·E)"], ans: 1, exp: "Adjacency list stores each vertex once and each edge once: O(V+E)." },
-  { q: "Dijkstra's algorithm fails when the graph has:", opts: ["Cycles","Negative weight edges","Disconnected components","Weighted edges"], ans: 1, exp: "Dijkstra's greedy assumption breaks with negative weights. Use Bellman-Ford instead." },
-  { q: "Topological sort is only valid for:", opts: ["Any graph","Undirected graphs","Directed Acyclic Graphs (DAGs)","Weighted graphs"], ans: 2, exp: "Topological sort requires a DAG. Cycles make a linear ordering impossible." },
-  { q: "Kruskal's MST algorithm works by:", opts: ["Starting from a vertex and expanding","Sorting all edges by weight and using Union-Find","Running DFS and marking tree edges","Using BFS with priority queue"], ans: 1, exp: "Kruskal's sorts edges by weight, then greedily adds edges that don't form a cycle using Union-Find." },
-  { q: "Prim's MST algorithm works by:", opts: ["Sorting all edges globally","Starting from a vertex and expanding the MST greedily","Topological ordering of edges","DFS post-order traversal"], ans: 1, exp: "Prim's builds the MST one vertex at a time, always picking the minimum weight edge to an unvisited vertex." },
-  { q: "What is the in-degree of a node in a directed graph?", opts: ["Number of edges going out","Number of edges coming in","Total edges connected","Number of neighbors"], ans: 1, exp: "In-degree = number of incoming edges to a node. Out-degree = outgoing." },
-  { q: "Floyd-Warshall finds:", opts: ["Single-source shortest paths","MST","All-pairs shortest paths","Topological order"], ans: 2, exp: "Floyd-Warshall computes shortest paths between ALL pairs of vertices in O(V³)." },
-  { q: "Which algorithm can detect negative weight cycles?", opts: ["Dijkstra's","Kruskal's","Bellman-Ford","Prim's"], ans: 2, exp: "Bellman-Ford detects negative weight cycles by checking if distances still decrease after V-1 relaxations." },
-  { q: "DFS-based cycle detection in a directed graph uses how many colors?", opts: ["2","3","4","1"], ans: 1, exp: "3-color marking: WHITE (unvisited), GRAY (in recursion stack), BLACK (fully processed). GRAY→GRAY edge = cycle." },
-  { q: "A bipartite graph can be checked using:", opts: ["DFS with 3-coloring","BFS with 2-coloring","Kruskal's algorithm","Floyd-Warshall"], ans: 1, exp: "BFS 2-coloring: assign alternating colors. If any edge connects same-color nodes, the graph is not bipartite." },
-  { q: "Connected components in an undirected graph can be found using:", opts: ["Only BFS","Only DFS","BFS or DFS","Only Union-Find"], ans: 2, exp: "Either BFS or DFS can find connected components. Start a new traversal for each unvisited node." },
-  { q: "A tree is a special case of a graph that is:", opts: ["Directed and cyclic","Undirected, connected, and acyclic","Weighted and complete","Directed and complete"], ans: 1, exp: "A tree is an undirected, connected, acyclic graph with exactly V-1 edges." },
-  { q: "For dense graphs (E ≈ V²), which representation is preferred?", opts: ["Adjacency List","Adjacency Matrix","Edge List","Hash Map"], ans: 1, exp: "Adjacency Matrix has O(1) edge lookup and is memory-efficient when E ≈ V²." },
-  { q: "For sparse graphs (E << V²), which representation is preferred?", opts: ["Adjacency Matrix","Edge List only","Adjacency List","V×V bit array"], ans: 2, exp: "Adjacency List uses O(V+E) space, much better than O(V²) for sparse graphs." },
-  { q: "Kahn's algorithm for topological sort uses:", opts: ["DFS post-order","BFS with in-degree array","Bellman-Ford relaxation","Prim's expansion"], ans: 1, exp: "Kahn's uses a queue of zero-in-degree nodes and repeatedly removes them, decrementing neighbors' in-degrees." },
-  { q: "A DAG stands for:", opts: ["Directed Acyclic Graph","Dense Adjacency Grid","Dynamic Array Graph","Dual Adjacency Graph"], ans: 0, exp: "DAG = Directed Acyclic Graph. Used in build systems, task scheduling, and compilers." },
-  { q: "Time complexity of Dijkstra's with a binary heap (priority queue)?", opts: ["O(V²)","O(V+E)","O((V+E) log V)","O(E log E)"], ans: 2, exp: "With a min-heap, Dijkstra's runs in O((V+E) log V) — each vertex is extracted once and each edge relaxed once." },
-  { q: "Time complexity of Kruskal's MST?", opts: ["O(V²)","O(E log E)","O(V+E)","O(V log V)"], ans: 1, exp: "Kruskal's sorts E edges in O(E log E), then uses near-O(1) Union-Find per edge." },
-  { q: "Time complexity of Bellman-Ford?", opts: ["O(V+E)","O(V·E)","O(E log V)","O(V²)"], ans: 1, exp: "Bellman-Ford relaxes all E edges V-1 times = O(V·E). Slower than Dijkstra's but handles negative weights." },
-  { q: "Which traversal visits all nodes at depth d before depth d+1?", opts: ["DFS","BFS","Post-order DFS","Topological sort"], ans: 1, exp: "BFS explores layer by layer (same depth first), making it ideal for finding shortest unweighted paths." },
-  { q: "In DFS, a back edge in a directed graph indicates:", opts: ["Tree edge","A cycle","Cross edge","Forward edge"], ans: 1, exp: "A back edge points to an ancestor in the DFS tree, indicating a cycle exists in the directed graph." },
-  { q: "Prim's vs Kruskal's: which is better for dense graphs?", opts: ["Kruskal's","Prim's with adjacency matrix O(V²)","Both are identical","Neither works on dense graphs"], ans: 1, exp: "Prim's with adjacency matrix runs O(V²) on dense graphs, beating Kruskal's O(E log E) when E is large." },
-  { q: "What is the minimum number of edges in a connected undirected graph with V vertices?", opts: ["V","V-1","V+1","V²/2"], ans: 1, exp: "A connected graph needs at least V-1 edges (a spanning tree). Fewer edges = disconnected." },
-  { q: "A complete graph Kₙ has how many edges?", opts: ["n","n-1","n(n-1)/2","n²"], ans: 2, exp: "In a complete graph, every vertex is connected to every other: n(n-1)/2 undirected edges." },
-  { q: "Union-Find (Disjoint Set Union) is used in:", opts: ["BFS","DFS","Kruskal's MST","Dijkstra's"], ans: 2, exp: "Kruskal's uses Union-Find to efficiently check if adding an edge creates a cycle (same component)." },
-  { q: "Which algorithm can find shortest path in an unweighted graph optimally?", opts: ["Dijkstra's","Bellman-Ford","BFS","DFS"], ans: 2, exp: "BFS finds shortest path (fewest edges) in O(V+E) for unweighted graphs — no need for Dijkstra's." },
+  const isWall = (r, c) => walls.some(([wr, wc]) => wr === r && wc === c);
+  const isStart = (r, c) => r === 0 && c === 0;
+  const isTarget = (r, c) => r === 4 && c === 4;
+
+  const toggleWall = (r, c) => {
+    if (isStart(r, c) || isTarget(r, c)) return;
+    if (isWall(r, c)) {
+      setWalls(walls.filter(([wr, wc]) => !(wr === r && wc === c)));
+    } else {
+      setWalls([...walls, [r, c]]);
+    }
+    setPath([]);
+    setVisitedCells([]);
+  };
+
+  const runGridBFS = () => {
+    const queue = [[0, 0]];
+    const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    const parent = {};
+    visited[0][0] = true;
+    const explored = [];
+
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ];
+
+    let found = false;
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      explored.push([r, c]);
+
+      if (r === 4 && c === 4) {
+        found = true;
+        break;
+      }
+
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (
+          nr >= 0 &&
+          nr < ROWS &&
+          nc >= 0 &&
+          nc < COLS &&
+          !visited[nr][nc] &&
+          !isWall(nr, nc)
+        ) {
+          visited[nr][nc] = true;
+          parent[`${nr},${nc}`] = [r, c];
+          queue.push([nr, nc]);
+        }
+      }
+    }
+
+    setVisitedCells(explored);
+
+    if (found) {
+      const p = [];
+      let curr = [4, 4];
+      while (curr) {
+        p.unshift(curr);
+        curr = parent[`${curr[0]},${curr[1]}`];
+      }
+      setPath(p);
+    } else {
+      setPath([]);
+    }
+  };
+
+  return (
+    <div className="space-y-4 my-4">
+      <div className="flex items-center justify-between gap-2 text-xs font-mono">
+        <button
+          onClick={runGridBFS}
+          className="cursor-pointer px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold"
+        >
+          ▶ Run Grid BFS Shortest Path
+        </button>
+        <button
+          onClick={() => {
+            setWalls([]);
+            setPath([]);
+            setVisitedCells([]);
+          }}
+          className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700"
+        >
+          Clear Walls
+        </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
+        <div className="grid grid-cols-5 gap-1.5 p-3 bg-slate-100 rounded-xl border border-slate-200">
+          {Array.from({ length: ROWS }).map((_, r) =>
+            Array.from({ length: COLS }).map((__, c) => {
+              const start = isStart(r, c);
+              const target = isTarget(r, c);
+              const wall = isWall(r, c);
+              const isP = path.some(([pr, pc]) => pr === r && pc === c);
+              const isV = visitedCells.some(([vr, vc]) => vr === r && vc === c);
+
+              let bg = "bg-white text-slate-700";
+              if (start) bg = "bg-blue-600 text-white font-bold ring-2 ring-blue-400";
+              else if (target) bg = "bg-emerald-600 text-white font-bold ring-2 ring-emerald-400";
+              else if (wall) bg = "bg-slate-800 text-slate-300";
+              else if (isP) bg = "bg-amber-400 text-slate-950 font-bold";
+              else if (isV) bg = "bg-blue-100 text-blue-900";
+
+              return (
+                <button
+                  key={`${r}-${c}`}
+                  onClick={() => toggleWall(r, c)}
+                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-lg border border-slate-200 font-mono text-xs flex items-center justify-center transition-all cursor-pointer ${bg}`}
+                >
+                  {start ? "S" : target ? "T" : wall ? "✕" : `${r},${c}`}
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div className="text-xs font-mono space-y-1.5 text-slate-700">
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded bg-blue-600 inline-block" />
+            <span>S: Start Cell (0, 0)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded bg-emerald-600 inline-block" />
+            <span>T: Target Cell (4, 4)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded bg-slate-800 inline-block" />
+            <span>Click any cell to toggle wall obstacle</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-3.5 rounded bg-amber-400 inline-block" />
+            <span>Shortest path: {path.length > 0 ? `${path.length - 1} steps` : "Click Run"}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
+   5. INTERVIEW DATA & LEETCODE TARGETS
+───────────────────────────────────────── */
+const INTERVIEW_DATA = [
+  [
+    1,
+    "What is a Graph and how does it differ fundamentally from a Tree?",
+    null,
+    "A graph is a generalized collection of vertices connected by edges G = (V, E) that can contain cycles, disconnected components, and multiple paths between vertices. A tree is a constrained graph that is strictly connected, undirected, and acyclic with exactly V - 1 edges.",
+  ],
+  [
+    2,
+    "Adjacency Matrix vs Adjacency List: When should each representation be selected?",
+    null,
+    "Adjacency Matrix uses O(V²) space and provides O(1) edge lookup, making it optimal for dense graphs (E ≈ V²). Adjacency List uses O(V + E) space and allows O(deg(u)) iteration over neighbors, making it far superior for sparse graphs (E << V²) found in real-world systems.",
+  ],
+  [
+    3,
+    "Course Schedule — Detect Cycles in a Directed Dependency Graph",
+    "course-schedule",
+    null,
+  ],
+  [
+    4,
+    "Course Schedule II — Output Valid Prerequisite Ordering via Topological Sort",
+    "course-schedule-ii",
+    null,
+  ],
+  [
+    5,
+    "Number of Islands — 2D Matrix Connected Components via DFS / BFS",
+    "number-of-islands",
+    null,
+  ],
+  [
+    6,
+    "Clone Graph — Deep Copy of a Graph with Visited Hash Map",
+    "clone-graph",
+    null,
+  ],
+  [
+    7,
+    "Is Graph Bipartite? — BFS / DFS 2-Coloring Verification",
+    "is-graph-bipartite",
+    null,
+  ],
+  [
+    8,
+    "Rotting Oranges — Multi-Source BFS Wavefront in 2D Grid",
+    "rotting-oranges",
+    null,
+  ],
+  [
+    9,
+    "Number of Provinces — Connected Components via DFS / Disjoint Set Union",
+    "number-of-provinces",
+    null,
+  ],
+  [
+    10,
+    "Shortest Path in Binary Matrix — 8-Directional Grid BFS",
+    "shortest-path-in-binary-matrix",
+    null,
+  ],
+  [
+    11,
+    "Redundant Connection — Cycle Detection in Undirected Graph via Union-Find",
+    "redundant-connection",
+    null,
+  ],
+  [
+    12,
+    "Word Ladder — Shortest Transformation Sequence via Unweighted Graph BFS",
+    "word-ladder",
+    null,
+  ],
+  [
+    13,
+    "Why does standard Dijkstra fail on graphs with negative edge weights?",
+    null,
+    "Dijkstra's algorithm relies on a greedy property: once a vertex is popped from the priority queue, its shortest distance is finalized and never revisited. A negative edge encountered later could produce a shorter path to an already settled vertex, violating this greedy assumption. Bellman-Ford must be used instead.",
+  ],
+  [
+    14,
+    "Explain Kahn's Algorithm for Topological Sort and how it detects cycles.",
+    null,
+    "Kahn's algorithm maintains in-degrees for all vertices and enqueues those with in-degree 0. As vertices are dequeued and added to the topological ordering, outgoing edges are removed (neighbors' in-degrees decremented). If the total number of processed vertices is less than V, a cycle exists because vertices in the cycle never reach in-degree 0.",
+  ],
+  [
+    15,
+    "What is a Bipartite Graph and what is the necessary and sufficient condition for it?",
+    null,
+    "A graph is bipartite if its vertices can be partitioned into two disjoint sets such that every edge connects a vertex in set A to a vertex in set B. The necessary and sufficient mathematical condition is that the graph contains NO odd-length cycles. It can be verified in O(V + E) time via 2-coloring BFS/DFS.",
+  ],
+  [
+    16,
+    "What are Bridges and Articulation Points in network connectivity?",
+    null,
+    "A bridge is an edge whose removal strictly increases the number of connected components in the graph. An articulation point (or cut vertex) is a vertex whose removal increases the number of connected components. Both are computed in linear O(V + E) time using Tarjan's discovery and lowest reachable time algorithm.",
+  ],
 ];
 
-const QuizSection = () => {
+const LEETCODE_DATA = [
+  { num: 200, title: "Number of Islands", diff: "Medium", tag: "Grid / Connected Components", slug: "number-of-islands" },
+  { num: 133, title: "Clone Graph", diff: "Medium", tag: "Hash Map / BFS / DFS", slug: "clone-graph" },
+  { num: 207, title: "Course Schedule", diff: "Medium", tag: "Topological Sort / Kahn / DAG", slug: "course-schedule" },
+  { num: 210, title: "Course Schedule II", diff: "Medium", tag: "Topological Sort / Ordering", slug: "course-schedule-ii" },
+  { num: 785, title: "Is Graph Bipartite?", diff: "Medium", tag: "BFS / DFS / 2-Coloring", slug: "is-graph-bipartite" },
+  { num: 994, title: "Rotting Oranges", diff: "Medium", tag: "Multi-Source BFS / Grid", slug: "rotting-oranges" },
+  { num: 547, title: "Number of Provinces", diff: "Medium", tag: "Connected Components / DSU", slug: "number-of-provinces" },
+  { num: 684, title: "Redundant Connection", diff: "Medium", tag: "Union-Find / Cycle Check", slug: "redundant-connection" },
+  { num: 1091, title: "Shortest Path in Binary Matrix", diff: "Medium", tag: "BFS / 8-Direction Grid", slug: "shortest-path-in-binary-matrix" },
+  { num: 127, title: "Word Ladder", diff: "Hard", tag: "BFS / Shortest Word Chain", slug: "word-ladder" },
+  { num: 417, title: "Pacific Atlantic Water Flow", diff: "Medium", tag: "DFS / Multi-Source Reach", slug: "pacific-atlantic-water-flow" },
+  { num: 743, title: "Network Delay Time", diff: "Medium", tag: "Dijkstra / Shortest Path", slug: "network-delay-time" },
+];
+
+const REVISION_DATA = [
+  "Graph Definition: G = (V, E) where V is the set of vertices and E is the set of connecting edges.",
+  "Handshaking Lemma: In an undirected graph, Σ deg(v) = 2E; sum of vertex degrees is always twice the edge count.",
+  "Directed Degree Sum: Σ in-degree(v) = Σ out-degree(v) = E.",
+  "Complete Graph Kn: Has E = V(V - 1) / 2 edges in an undirected complete network.",
+  "Tree Invariant: Any connected undirected acyclic graph with V vertices contains exactly V - 1 edges.",
+  "Adjacency List: O(V + E) space; optimal for sparse graphs (E << V²).",
+  "Adjacency Matrix: O(V²) space; provides O(1) edge lookup; optimal for dense graphs.",
+  "BFS (Breadth-First Search): Uses FIFO Queue; explores level-by-level; guarantees shortest path on unweighted graphs.",
+  "DFS (Depth-First Search): Uses LIFO Stack/recursion; traverses deeply before backtracking; used in cycle detection and topological sort.",
+  "BFS/DFS Time Complexity: O(V + E) with adjacency list; O(V²) with adjacency matrix.",
+  "Connected Components: Outer loop over all V vertices; each unvisited node starts a new BFS/DFS component exploration.",
+  "Undirected Cycle Detection: DFS tracks parent; a visited neighbor v with v != parent indicates a cycle.",
+  "Directed Cycle Detection: 3-color DFS (White=0, Gray=1, Black=2); an edge to Gray node (currently in stack) is a back-edge indicating a cycle.",
+  "Bipartite Graph: 2-colorable; graph has NO odd cycles; verified via BFS 2-coloring in O(V + E).",
+  "Topological Sort: Linear ordering of vertices such that for every edge u → v, u comes before v; only valid on DAGs.",
+  "Kahn's Algorithm: BFS topological sort using in-degree array and zero-in-degree queue; detects cycles if output size < V.",
+  "Unweighted Shortest Path: BFS discovers shortest edge-count path in O(V + E) time without weighting algorithms.",
+  "Dijkstra Shortest Path: Computes single-source shortest paths on non-negative weighted graphs in O((V + E) log V); explore on dedicated /dijkstra page.",
+  "Minimum Spanning Tree (MST): Connects all V vertices with minimum total weight using exactly V - 1 edges; explore on dedicated /mst page.",
+];
+
+/* ─────────────────────────────────────────
+   6. 25-QUESTION KNOWLEDGE CHECK QUIZ
+───────────────────────────────────────── */
+const QUIZ_QUESTIONS = [
+  {
+    q: "What is the time complexity of Breadth-First Search (BFS) on a graph with V vertices and E edges represented via an Adjacency List?",
+    options: ["O(V²)", "O(V + E)", "O(E log V)", "O(V log E)"],
+    answer: "O(V + E)",
+    explanation: "With an adjacency list, every vertex is enqueued/dequeued at most once (O(V)), and its outgoing edges are scanned exactly once (O(E)), resulting in O(V + E) total time.",
+  },
+  {
+    q: "According to the Handshaking Lemma, what is the sum of degrees of all vertices in an undirected graph with E edges?",
+    options: ["E", "2E", "E(E - 1) / 2", "V - 1"],
+    answer: "2E",
+    explanation: "Each edge connects two vertices and contributes exactly 1 to the degree of each endpoint, making the total sum of degrees equal to 2E.",
+  },
+  {
+    q: "What is the space complexity of an Adjacency Matrix for a graph with V vertices?",
+    options: ["O(V + E)", "O(V)", "O(V²)", "O(E²)"],
+    answer: "O(V²)",
+    explanation: "An adjacency matrix allocates a 2D array of dimensions V × V, requiring O(V²) space regardless of the number of edges present.",
+  },
+  {
+    q: "Which data structure is fundamentally used to implement Breadth-First Search (BFS)?",
+    options: ["Stack (LIFO)", "Priority Queue (Min-Heap)", "Queue (FIFO)", "Hash Set"],
+    answer: "Queue (FIFO)",
+    explanation: "BFS explores nodes layer by layer using a First-In First-Out (FIFO) queue to ensure closer vertices are completely processed before deeper ones.",
+  },
+  {
+    q: "Why is Breadth-First Search (BFS) preferred over DFS for finding the shortest path in an unweighted graph?",
+    options: [
+      "BFS requires less memory than DFS",
+      "BFS explores in increasing order of distance from the source",
+      "BFS works with negative weights",
+      "DFS cannot traverse cyclic graphs",
+    ],
+    answer: "BFS explores in increasing order of distance from the source",
+    explanation: "Because BFS visits nodes level-by-level, the first time a target vertex is reached, the path taken is guaranteed to have the minimum number of edges.",
+  },
+  {
+    q: "How many edges are present in a connected tree with V vertices?",
+    options: ["V", "V - 1", "V + 1", "V(V - 1) / 2"],
+    answer: "V - 1",
+    explanation: "A tree is an undirected connected acyclic graph. Any tree with V vertices contains strictly V - 1 edges.",
+  },
+  {
+    q: "What is the maximum number of edges possible in a simple undirected graph with V vertices?",
+    options: ["V²", "V(V - 1)", "V(V - 1) / 2", "2^V"],
+    answer: "V(V - 1) / 2",
+    explanation: "In a complete undirected graph Kn, every vertex connects to every other vertex: V choose 2 = V(V - 1) / 2 edges.",
+  },
+  {
+    q: "In an undirected graph, how is a cycle detected during Depth-First Search (DFS)?",
+    options: [
+      "When encountering an unvisited vertex",
+      "When encountering a visited vertex that is NOT the parent of the current node",
+      "When the recursion call stack exceeds V elements",
+      "When in-degree exceeds out-degree",
+    ],
+    answer: "When encountering a visited vertex that is NOT the parent of the current node",
+    explanation: "In undirected DFS, encountering an already visited neighbor other than the immediate parent indicates an alternative path back to an ancestor, confirming a cycle.",
+  },
+  {
+    q: "In directed graph cycle detection using 3-color DFS, what does encountering a GRAY (state 1) node indicate?",
+    options: [
+      "A cross edge to another component",
+      "A forward edge to a completed descendant",
+      "A back edge to an active ancestor in the current recursion stack, confirming a cycle",
+      "A tree edge to an unvisited node",
+    ],
+    answer: "A back edge to an active ancestor in the current recursion stack, confirming a cycle",
+    explanation: "A GRAY node is currently active in the recursion stack (being explored). An edge pointing to a GRAY node is a back-edge closing a directed cycle.",
+  },
+  {
+    q: "A graph is Bipartite if and only if it contains:",
+    options: [
+      "No cycles of any length",
+      "No cycles of odd length",
+      "No directed edges",
+      "Exactly V - 1 edges",
+    ],
+    answer: "No cycles of odd length",
+    explanation: "A graph can be 2-colored (is bipartite) if and only if it does not contain any odd-length cycles. Even-length cycles can be cleanly 2-colored.",
+  },
+  {
+    q: "Topological sorting can only be performed on which category of graphs?",
+    options: [
+      "Complete undirected graphs",
+      "Directed Acyclic Graphs (DAGs)",
+      "Bipartite graphs",
+      "Strongly connected graphs",
+    ],
+    answer: "Directed Acyclic Graphs (DAGs)",
+    explanation: "Topological sort requires a linear ordering where u comes before v for all directed edges u → v. If a cycle exists, no such valid linear sequence can exist.",
+  },
+  {
+    q: "How does Kahn's algorithm detect that a directed graph contains a cycle?",
+    options: [
+      "The queue becomes full",
+      "The total number of vertices in the final topological ordering is strictly less than V",
+      "A vertex's in-degree becomes negative",
+      "A back-pointer is returned by find()",
+    ],
+    answer: "The total number of vertices in the final topological ordering is strictly less than V",
+    explanation: "Vertices involved in a cycle will never reach an in-degree of 0, so they are never enqueued. If the count of processed vertices < V, a cycle exists.",
+  },
+  {
+    q: "What is the initial step in Kahn's algorithm for topological sorting?",
+    options: [
+      "Find the shortest path from vertex 0",
+      "Compute in-degrees of all vertices and enqueue those with in-degree == 0",
+      "Sort all edges by weight in ascending order",
+      "Run 2-coloring DFS",
+    ],
+    answer: "Compute in-degrees of all vertices and enqueue those with in-degree == 0",
+    explanation: "Kahn's algorithm starts by finding all source vertices that have no prerequisites (in-degree 0) and enqueuing them.",
+  },
+  {
+    q: "In an Adjacency List representation of an unweighted graph, what does the length of adj[u] represent?",
+    options: [
+      "The shortest distance to u",
+      "The degree (or out-degree in directed graph) of vertex u",
+      "The number of connected components in the graph",
+      "The depth of vertex u in the BFS tree",
+    ],
+    answer: "The degree (or out-degree in directed graph) of vertex u",
+    explanation: "adj[u] stores all adjacent neighbors of u. In an undirected graph, its length is deg(u); in a directed graph, its length is out-degree(u).",
+  },
+  {
+    q: "What is the time complexity to check if an edge exists between vertex u and vertex v in an Adjacency Matrix?",
+    options: ["O(1)", "O(V)", "O(E)", "O(log V)"],
+    answer: "O(1)",
+    explanation: "Edge existence is verified by direct array indexing: matrix[u][v] == 1, which executes in constant O(1) time.",
+  },
+  {
+    q: "What fundamental restriction does Dijkstra's shortest path algorithm impose on edge weights?",
+    options: [
+      "Edge weights must all be integers",
+      "Edge weights must be strictly positive",
+      "Edge weights must be non-negative (w ≥ 0)",
+      "Edge weights must be unique",
+    ],
+    answer: "Edge weights must be non-negative (w ≥ 0)",
+    explanation: "Dijkstra's greedy assumption assumes that extending a path with an edge will never decrease the total path cost. Negative edges violate this property.",
+  },
+  {
+    q: "How many edges are present in any Minimum Spanning Tree (MST) of a connected graph with V vertices?",
+    options: ["V", "V - 1", "E / 2", "2V - 1"],
+    answer: "V - 1",
+    explanation: "An MST is a spanning tree connecting all V vertices without cycles; therefore, it must contain exactly V - 1 edges.",
+  },
+  {
+    q: "Which data structure does Kruskal's algorithm rely on to detect whether adding an edge creates a cycle?",
+    options: ["Priority Queue (Min-Heap)", "Disjoint Set Union (Union-Find)", "FIFO Queue", "Adjacency Matrix"],
+    answer: "Disjoint Set Union (Union-Find)",
+    explanation: "Kruskal's algorithm iterates sorted edges and uses DSU find() to determine whether both endpoints are already in the same connected component.",
+  },
+  {
+    q: "What is an Articulation Point (Cut Vertex) in an undirected graph?",
+    options: [
+      "A vertex with degree 0",
+      "A vertex whose removal increases the number of connected components",
+      "The vertex with the maximum degree in the network",
+      "A vertex that is part of every cycle",
+    ],
+    answer: "A vertex whose removal increases the number of connected components",
+    explanation: "Removing an articulation point disconnects a previously connected component into two or more separate pieces.",
+  },
+  {
+    q: "What is a Bridge in graph theory?",
+    options: [
+      "An edge connecting two components of a bipartite graph",
+      "An edge whose removal strictly increases the number of connected components",
+      "The heaviest edge in a cycle",
+      "An edge with negative weight",
+    ],
+    answer: "An edge whose removal strictly increases the number of connected components",
+    explanation: "A bridge is a critical edge whose deletion increases the connected component count by 1.",
+  },
+  {
+    q: "In a 2D matrix of dimensions R × C modeled as a graph, how many vertices are there?",
+    options: ["R + C", "R × C", "2(R + C)", "R² + C²"],
+    answer: "R × C",
+    explanation: "Each individual grid cell (r, c) represents a distinct vertex in the graph, giving R × C total vertices.",
+  },
+  {
+    q: "In an unweighted 4-directional grid graph, what is the maximum degree of any vertex?",
+    options: ["2", "4", "8", "R × C"],
+    answer: "4",
+    explanation: "In a 4-directional grid, each interior cell has at most 4 orthogonal neighbors: North, South, East, and West.",
+  },
+  {
+    q: "What does the Disjoint Set Union (DSU) Path Compression optimization achieve?",
+    options: [
+      "Flattens the tree structure during find() by pointing visited nodes directly to the root",
+      "Sorts the vertices by rank",
+      "Removes cycles from the graph",
+      "Calculates shortest paths in O(V)",
+    ],
+    answer: "Flattens the tree structure during find() by pointing visited nodes directly to the root",
+    explanation: "Path compression updates parent pointers along the find traversal path directly to the representative root, reducing subsequent find operations to near-constant amortized time.",
+  },
+  {
+    q: "For a sparse graph with V = 100,000 and E = 200,000, why is an Adjacency Matrix practically unusable?",
+    options: [
+      "It cannot represent undirected edges",
+      "It requires V² = 10^10 entries (~40 GB of RAM), causing out-of-memory errors",
+      "DFS cannot run on matrices",
+      "It cannot handle weights",
+    ],
+    answer: "It requires V² = 10^10 entries (~40 GB of RAM), causing out-of-memory errors",
+    explanation: "A 100k × 100k matrix requires 10 billion integer cells, exceeding typical memory limits. An adjacency list requires only O(V + E) (~1.2 MB).",
+  },
+  {
+    q: "Which algorithm finds all-pairs shortest paths in a weighted graph in O(V³) time?",
+    options: ["Kruskal's Algorithm", "Prim's Algorithm", "Floyd-Warshall Algorithm", "Kahn's Algorithm"],
+    answer: "Floyd-Warshall Algorithm",
+    explanation: "Floyd-Warshall uses dynamic programming to compute the shortest distance between every pair of vertices i and j considering all intermediate vertices k in O(V³) time.",
+  },
+];
+
+function GraphQuiz() {
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState(null);
   const [score, setScore] = useState(0);
   const [showResult, setShowResult] = useState(false);
-  const [answered, setAnswered] = useState(false);
 
-  const q = QUIZ[current];
-  const totalQ = QUIZ.length;
+  const q = QUIZ_QUESTIONS[current];
 
-  const handleSelect = (i) => {
-    if (answered) return;
-    setSelected(i); setAnswered(true);
-    if (i === q.ans) setScore(s => s + 1);
+  const choose = (opt) => {
+    if (selected) return;
+    setSelected(opt);
+    if (opt === q.answer) setScore((s) => s + 1);
   };
 
   const next = () => {
-    if (current + 1 >= totalQ) { setShowResult(true); return; }
-    setCurrent(c => c + 1); setSelected(null); setAnswered(false);
+    if (current + 1 < QUIZ_QUESTIONS.length) {
+      setCurrent((c) => c + 1);
+      setSelected(null);
+    } else {
+      setShowResult(true);
+    }
   };
 
   const restart = () => {
-    setCurrent(0); setSelected(null); setScore(0); setShowResult(false); setAnswered(false);
+    setCurrent(0);
+    setSelected(null);
+    setScore(0);
+    setShowResult(false);
   };
 
-  if (showResult) return (
-    <Card>
-      <CardTitle>Quiz Complete!</CardTitle>
-      <div className="text-center py-8">
-        <div className="text-5xl font-bold text-cyan-400 mb-2">{score}/{totalQ}</div>
-        <div className="text-slate-400 mb-6">{score >= 24 ? "Excellent! Graph master! 🏆" : score >= 18 ? "Good work! Keep practicing 💪" : "Keep studying — you'll get there! 📚"}</div>
-        <button onClick={restart} className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-semibold">Retry Quiz</button>
+  if (showResult) {
+    const pct = Math.round((score / QUIZ_QUESTIONS.length) * 100);
+    return (
+      <div className="py-6 text-center">
+        <span className="text-xs font-mono font-bold tracking-wider text-blue-700 uppercase block mb-2">
+          Assessment Complete
+        </span>
+        <h3 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+          Your Score: {score} / {QUIZ_QUESTIONS.length} ({pct}%)
+        </h3>
+        <p className="text-slate-600 text-sm max-w-md mx-auto mb-6">
+          {pct >= 80
+            ? "Outstanding! You have mastered graph representations, BFS/DFS traversals, cycle detection, bipartite checks, and topological sort invariants."
+            : pct >= 50
+            ? "Solid effort! Review cycle detection conditions, 2-coloring, and Kahn's algorithm to solidify your understanding."
+            : "Keep practicing! Review the interactive visualizers, representations, and traversal formulas above."}
+        </p>
+        <button
+          onClick={restart}
+          className="cursor-pointer inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-black font-mono"
+        >
+          <span>↺ Retake Graph Quiz</span>
+        </button>
       </div>
-    </Card>
-  );
+    );
+  }
 
   return (
-    <Card>
-      <div className="flex justify-between items-center mb-4">
-        <CardTitle>Quiz — Q{current+1}/{totalQ}</CardTitle>
-        <span className="text-cyan-400 font-mono text-sm">Score: {score}</span>
+    <div className="py-2">
+      {/* Quiz Header */}
+      <div className="flex items-center justify-between gap-4 pb-3 mb-4 border-b border-slate-200 flex-wrap font-mono text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-blue-700">Question {current + 1}</span>
+          <span className="text-slate-400">/ {QUIZ_QUESTIONS.length}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge color="blue">Score: {score}</Badge>
+        </div>
       </div>
-      <div className="h-1 bg-slate-700 rounded mb-4">
-        <div className="h-1 bg-cyan-500 rounded transition-all" style={{width:`${((current)/totalQ)*100}%`}}/>
-      </div>
-      <p className="text-slate-200 mb-4 font-medium">{q.q}</p>
-      <div className="grid grid-cols-2 gap-1.5 sm:gap-3 mb-3 sm:mb-4">
-        {q.opts.map((opt, i) => {
-          let cls = "border border-slate-700 text-slate-300 hover:border-cyan-600";
-          if (answered) {
-            if (i === q.ans) cls = "border border-green-500 bg-green-900/30 text-green-300";
-            else if (i === selected) cls = "border border-red-500 bg-red-900/30 text-red-300";
-            else cls = "border border-slate-700 text-slate-500";
+
+      <h4 className="text-base sm:text-lg font-bold text-slate-900 mb-4 leading-snug">
+        {q.q}
+      </h4>
+
+      {/* Options */}
+      <div className="grid sm:grid-cols-2 gap-2.5 mb-5">
+        {q.options.map((opt, i) => {
+          let style = "border-slate-200 bg-white hover:border-slate-300 text-slate-800";
+          let badgeStyle = "border-slate-300 bg-slate-100 text-slate-700";
+
+          if (selected) {
+            if (opt === q.answer) {
+              style = "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold";
+              badgeStyle = "border-emerald-400 bg-emerald-100 text-emerald-900";
+            } else if (opt === selected) {
+              style = "border-red-400 bg-red-50 text-red-950 font-semibold";
+              badgeStyle = "border-red-300 bg-red-100 text-red-900";
+            } else {
+              style = "border-slate-200 bg-slate-50 text-slate-400 opacity-60";
+              badgeStyle = "border-slate-200 bg-transparent text-slate-400";
+            }
           }
+
           return (
-            <button key={i} onClick={() => handleSelect(i)}
-              className={`w-full text-left px-2 sm:px-4 py-2 sm:py-3 rounded-lg text-[9px] sm:text-sm leading-tight transition-all ${cls}`}>
-              {String.fromCharCode(65+i)}. {opt}
+            <button
+              key={i}
+              type="button"
+              onClick={() => choose(opt)}
+              disabled={!!selected}
+              className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-all text-xs sm:text-sm font-medium ${style} ${
+                !selected ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border text-xs font-bold font-mono ${badgeStyle}`}
+              >
+                {String.fromCharCode(65 + i)}
+              </span>
+              <span className="flex-1 leading-relaxed">{opt}</span>
             </button>
           );
         })}
       </div>
-      {answered && (
-        <div className="mt-4 bg-slate-800 border border-slate-600 rounded p-3 text-sm text-slate-300">
-          {selected === q.ans ? "✅ Correct! " : "❌ Incorrect. "}{q.exp}
-          <div className="mt-3 text-right">
-            <button onClick={next} className="px-5 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-semibold text-sm">
-              {current+1 >= totalQ ? "See Results" : "Next →"}
-            </button>
-          </div>
+
+      {/* Explanation Callout */}
+      {selected && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3.5 mb-4 text-xs sm:text-sm leading-relaxed text-slate-800">
+          <span className="font-bold text-blue-950 block mb-0.5 font-mono uppercase tracking-wider text-[11px]">
+            {selected === q.answer ? "✓ Correct Analysis" : "✕ Explanation"}
+          </span>
+          <p>{q.explanation}</p>
         </div>
       )}
-    </Card>
+
+      {selected && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={next}
+            className="cursor-pointer inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white transition-all hover:bg-black font-mono"
+          >
+            <span>{current + 1 === QUIZ_QUESTIONS.length ? "Finish Quiz →" : "Next Question →"}</span>
+          </button>
+        </div>
+      )}
+    </div>
   );
-};
+}
 
-// ─── Main Graph Component ─────────────────────────────────────────────────────
+/* ─────────────────────────────────────────
+   7. JUMP NAVIGATION DATA
+───────────────────────────────────────── */
+const JUMP_LINKS = [
+  ["Overview", "#overview"],
+  ["Terminology", "#terminology"],
+  ["Graph Types", "#types"],
+  ["Representations", "#representations"],
+  ["Playground", "#playground"],
+  ["BFS", "#bfs"],
+  ["DFS", "#dfs"],
+  ["BFS vs DFS", "#bfs-vs-dfs"],
+  ["Components", "#components"],
+  ["Cycle Detection", "#cycle-detection"],
+  ["Bipartite", "#bipartite"],
+  ["Topological Sort", "#topological-sort"],
+  ["Shortest Path", "#shortest-path"],
+  ["Grid as Graph", "#grid-graph"],
+  ["Shortest Paths Overview", "#shortest-paths-overview"],
+  ["MST Overview", "#mst-overview"],
+  ["Formulas", "#formulas"],
+  ["Code", "#code"],
+  ["Quiz", "#quiz"],
+  ["Interview", "#interview"],
+  ["LeetCode", "#leetcode"],
+];
 
-export default function Graph() {
+/* ─────────────────────────────────────────
+   8. MAIN GRAPHS COMPONENT
+───────────────────────────────────────── */
+export default function Graphs() {
+  const navigate = useNavigate();
+  const [expandedQuestionId, setExpandedQuestionId] = useState(null);
+
+  const toggleQuestion = (id) => {
+    setExpandedQuestionId((prev) => (prev === id ? null : id));
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200">
+    <div className="min-h-screen bg-[#FAFAF9] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
       <Navbar />
 
-      <div className="w-full max-w-none px-4 sm:px-6 lg:px-10 xl:px-14 py-6 sm:py-10 lg:py-16">
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+        {/* ── HERO / HEADER AREA ── */}
+        <header id="overview" className="w-full pb-8 sm:pb-10 border-b border-slate-200 scroll-mt-20">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+            <SectionMarker>NON-LINEAR DATA STRUCTURES · NETWORK &amp; CONNECTIVITY</SectionMarker>
+            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-800">
+              TOPIC · 14
+            </span>
+          </div>
 
-        {/* ── HERO ── */}
-        <div className="mb-6 sm:mb-9 lg:mb-12 border-b border-slate-800 pb-6 sm:pb-9 lg:pb-12">
-          <p className="text-cyan-500 text-xs font-bold tracking-widest uppercase mb-3 font-mono">
-            Data Structures · Non-Linear
-          </p>
-
-          <h1 className="text-3xl sm:text-4xl lg:text-6xl font-extrabold text-white mb-3 sm:mb-5 leading-tight">
-            Graphs
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight mb-4">
+            Graphs &amp; Graph Algorithms
           </h1>
 
-          <p className="text-[11px] sm:text-sm lg:text-lg text-slate-400 leading-5 sm:leading-6 lg:leading-8 max-w-3xl mb-4 sm:mb-8">
-            Graphs are the most general non-linear data structure — vertices connected by edges,
-            with or without direction or weight. They power{" "}
-            <span className="text-cyan-400 font-semibold">
-              social networks, GPS, compilers, recommendation systems, and the internet
-            </span>.
+          <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed mb-6">
+            A <span className="text-blue-700 font-bold">Graph</span> is the universal model for relationships:
+            a mathematical structure formed by a set of <span className="text-slate-900 font-bold">vertices (nodes)</span> linked
+            by <span className="text-slate-900 font-bold">edges</span>. Graphs power social networks, web search engines, road GPS navigation,
+            dependency build systems, distributed routing, and state-space exploration.
           </p>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="border-l-2 border-blue-600 pl-4 py-1.5 mb-6">
+            <span className="text-blue-700 uppercase tracking-wider text-[11px] font-mono block font-bold mb-0.5">
+              Core Mathematical Identity
+            </span>
+            <p className="font-mono text-xs sm:text-sm text-slate-900 font-semibold">
+              G = (V, E) | Handshaking: Σ deg(v) = 2E | BFS/DFS: O(V + E) | Representation: O(V + E) List vs O(V²) Matrix
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-6">
             {[
-              ["BFS / DFS", "O(V+E)"],
-              ["Adj. List Space", "O(V+E)"],
-              ["Adj. Matrix Space", "O(V²)"],
-              ["Dijkstra", "Shortest Path"],
-              ["MST", "Prim / Kruskal"],
-            ].map(([op, value]) => (
+              ["BFS / DFS Time", "O(V + E)", "green"],
+              ["Adj. List Space", "O(V + E) Optimal for Sparse", "blue"],
+              ["Adj. Matrix Space", "O(V²) Optimal for Dense", "yellow"],
+              ["Topological Sort", "O(V + E) DAGs Only", "purple"],
+            ].map(([op, tc, c]) => (
               <div
                 key={op}
-                className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 flex items-center gap-2"
+                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-2xs"
               >
-                <span className="text-slate-400 text-xs">{op}</span>
-                <span className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-semibold px-2 py-0.5 rounded-full">
-                  {value}
-                </span>
+                <span className="text-[11px] font-mono text-slate-600 font-semibold">{op}:</span>
+                <Badge color={c}>{tc}</Badge>
               </div>
             ))}
           </div>
-        </div>
 
-        {/* At a Glance */}
-        <Section>
-          <SectionTitle>At a Glance</SectionTitle>
-          <div className="mb-6"><ComplexityBar /></div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardTitle>Core Terminology</CardTitle>
-              <div className="grid grid-cols-2 gap-2">
+          {/* Quick Jump Navigation */}
+          <nav className="w-full pt-4 border-t border-slate-200">
+            <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block mb-2 font-bold">
+              Jump Directly To Section:
+            </span>
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              {JUMP_LINKS.map(([label, href]) => (
+                <a
+                  key={href}
+                  href={href}
+                  className="text-[11px] font-mono font-medium px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 hover:bg-blue-50/30 transition-all duration-100"
+                >
+                  {label}
+                </a>
+              ))}
+            </div>
+          </nav>
+        </header>
+
+        {/* ── 01. WHAT IS A GRAPH? ── */}
+        <Section id="what-is-a-graph">
+          <SectionTitle marker="FOUNDATIONS">01. What is a Graph?</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              Unlike sequential arrays, linked lists, stacks, or hierarchical trees, a <strong>graph</strong> models general, arbitrary connections where any node can connect to any number of other nodes without restriction.
+            </p>
+
+            <FormulaVariables
+              vars={[
+                ["G", "The graph structure"],
+                ["V", "Set of vertices (or nodes) in the graph"],
+                ["E", "Set of edges (or connections) between vertex pairs"],
+              ]}
+            />
+
+            <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+              G = (V, E)
+            </p>
+
+            <div className="w-full max-w-sm mx-auto p-4 bg-slate-50 rounded-xl border border-slate-200 text-center my-4">
+              <svg viewBox="0 0 200 140" className="w-full h-auto">
+                <line x1={40} y1={30} x2={160} y2={30} stroke="#3b82f6" strokeWidth={2} />
+                <line x1={40} y1={30} x2={40} y2={110} stroke="#3b82f6" strokeWidth={2} />
+                <line x1={160} y1={30} x2={160} y2={110} stroke="#3b82f6" strokeWidth={2} />
+                <line x1={40} y1={110} x2={160} y2={110} stroke="#3b82f6" strokeWidth={2} />
                 {[
-                  ["Vertex","A node in the graph"],
-                  ["Edge","A connection between 2 vertices"],
-                  ["Degree","# of edges at a vertex"],
-                  ["Path","Sequence of vertices via edges"],
-                  ["Cycle","Path that starts and ends at same vertex"],
-                  ["Connected","Every vertex reachable from any other"],
-                  ["Weighted","Edges have numeric values"],
-                  ["Directed","Edges have a direction (→)"],
-                ].map(([k,v]) => (
-                  <div key={k} className="bg-slate-800 rounded p-2">
-                    <div className="text-cyan-400 font-mono text-xs font-bold">{k}</div>
-                    <div className="text-slate-400 text-xs mt-0.5">{v}</div>
-                  </div>
+                  { id: "A", x: 40, y: 30 },
+                  { id: "B", x: 160, y: 30 },
+                  { id: "C", x: 40, y: 110 },
+                  { id: "D", x: 160, y: 110 },
+                ].map((pt) => (
+                  <g key={pt.id}>
+                    <circle cx={pt.x} cy={pt.y} r={16} fill="#ffffff" stroke="#1d4ed8" strokeWidth={2} />
+                    <text x={pt.x} y={pt.y + 4} textAnchor="middle" fontSize={12} fontWeight="bold" fontFamily="monospace">
+                      {pt.id}
+                    </text>
+                  </g>
                 ))}
+              </svg>
+              <span className="text-[11px] font-mono text-slate-500 block mt-2">
+                4 Vertices V = &#123;A, B, C, D&#125; &amp; 4 Edges E = &#123;(A,B), (A,C), (B,D), (C,D)&#125;
+              </span>
+            </div>
+          </div>
+        </Section>
+
+        {/* ── 02. GRAPH TERMINOLOGY ── */}
+        <Section id="terminology">
+          <SectionTitle marker="VOCABULARY">02. Graph Terminology</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              Mastery of graph algorithms begins with precise terminology:
+            </p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs sm:text-sm">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Vertex (Node)</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  An individual fundamental entity or data point representing a location, user, or state.
+                </p>
               </div>
-            </Card>
-            <Card>
-              <CardTitle>Graph Diagrams</CardTitle>
-              <pre className="text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs font-mono bg-slate-950 p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`// Undirected Graph
-  0 --- 1 --- 2
-  |     |
-  3 --- 4
-
-// Directed Graph (Digraph)
-  0 --> 1 --> 2
-  |     ^
-  v     |
-  3 --> 4
-
-// Weighted Directed
-  0 --4--> 1 --5--> 2
-  |               ^
-  2--> 3 --3--> 4`}</pre>
-            </Card>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Edge (Arc / Link)</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  A connection linking two vertices. Written as (u, v) where u, v ∈ V.
+                </p>
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Degree of a Vertex</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  The total number of edges incident to a vertex. In directed graphs, split into in-degree and out-degree.
+                </p>
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Path</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  A sequence of alternating vertices and edges connecting vertex u to vertex v with no repeated edges.
+                </p>
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Cycle</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  A closed path of length ≥ 3 where the starting and ending vertex are identical.
+                </p>
+              </div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="text-slate-900 font-mono block">Self-Loop &amp; Parallel Edges</strong>
+                <p className="text-slate-600 leading-relaxed text-xs">
+                  A self-loop is an edge (u, u) connecting a node to itself. Parallel edges are multiple edges between the same vertex pair.
+                </p>
+              </div>
+            </div>
           </div>
         </Section>
 
-        {/* Representations */}
-        <Section>
-          <SectionTitle>Graph Representations — Interactive Visualizer</SectionTitle>
-          <GraphReprVisualizer />
+        {/* ── 03. GRAPH TYPES WITH DIAGRAMS ── */}
+        <Section id="types">
+          <SectionTitle marker="TAXONOMY">03. Classification of Graph Types</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              Graphs are classified according to directionality, edge weighting, cycle properties, and structural topology. Explore the visual representation and invariant of each graph type below:
+            </p>
+
+            <GraphTypesGallery />
+          </div>
         </Section>
 
-        {/* BFS */}
-        <Section>
-          <SectionTitle>BFS Visualizer</SectionTitle>
-          <BFSVisualizer />
+        {/* ── 04. GRAPH REPRESENTATIONS ── */}
+        <Section id="representations">
+          <SectionTitle marker="DATA STRUCTURES">04. Graph Representations</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              How graphs are stored in computer memory profoundly impacts both memory consumption and algorithmic execution speed:
+            </p>
+
+            <div className="grid sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="font-mono text-blue-700 block">1. Adjacency Matrix</strong>
+                <p className="text-slate-600 text-xs leading-relaxed">
+                  2D grid where <code className="font-mono">matrix[u][v]</code> stores 1 (or edge weight).
+                </p>
+                <ul className="text-xs text-slate-600 list-disc pl-4 space-y-0.5">
+                  <li><strong>Space:</strong> <code className="font-mono text-rose-700">O(V²)</code></li>
+                  <li><strong>Edge lookup:</strong> <code className="font-mono text-emerald-700">O(1)</code></li>
+                  <li><strong>Iterating neighbors:</strong> <code className="font-mono text-rose-700">O(V)</code></li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="font-mono text-emerald-700 block">2. Adjacency List (Standard)</strong>
+                <p className="text-slate-600 text-xs leading-relaxed">
+                  Array of vectors where <code className="font-mono">adj[u]</code> stores direct neighbors of u.
+                </p>
+                <ul className="text-xs text-slate-600 list-disc pl-4 space-y-0.5">
+                  <li><strong>Space:</strong> <code className="font-mono text-emerald-700">O(V + E)</code></li>
+                  <li><strong>Edge lookup:</strong> <code className="font-mono text-amber-700">O(deg(u))</code></li>
+                  <li><strong>Iterating neighbors:</strong> <code className="font-mono text-emerald-700">O(deg(u))</code></li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <strong className="font-mono text-purple-700 block">3. Edge List</strong>
+                <p className="text-slate-600 text-xs leading-relaxed">
+                  Array of triples <code className="font-mono">&#123;u, v, w&#125;</code> storing all edges globally.
+                </p>
+                <ul className="text-xs text-slate-600 list-disc pl-4 space-y-0.5">
+                  <li><strong>Space:</strong> <code className="font-mono text-emerald-700">O(E)</code></li>
+                  <li><strong>Edge lookup:</strong> <code className="font-mono text-rose-700">O(E)</code></li>
+                  <li><strong>Best for:</strong> Kruskal's MST, Bellman-Ford</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </Section>
 
-        {/* DFS */}
-        <Section>
-          <SectionTitle>DFS Visualizer</SectionTitle>
-          <DFSVisualizer />
+        {/* ── 05. INTERACTIVE GRAPH PLAYGROUND ── */}
+        <Section id="playground">
+          <SectionTitle marker="INTERACTIVE ENGINE">05. Interactive Graph Playground</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-4">
+            Experiment directly with graph construction. Add/remove vertices, connect edges with weights, toggle direction, and observe live updates to the Adjacency List and Matrix:
+          </p>
+          <GraphPlayground />
         </Section>
 
-        {/* Dijkstra */}
-        <Section>
-          <SectionTitle>Shortest Path — Dijkstra's Visualizer</SectionTitle>
-          <DijkstraVisualizer />
+        {/* ── 06. BREADTH-FIRST SEARCH (BFS) ── */}
+        <Section id="bfs">
+          <SectionTitle marker="GRAPH TRAVERSAL">06. Breadth-First Search (BFS)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              <strong>Breadth-First Search (BFS)</strong> traverses a graph layer by layer, visiting all vertices at distance k before visiting any vertex at distance k + 1. Select any starting vertex below to run a real step-by-step queue exploration:
+            </p>
+
+            <BFSVisualizer />
+          </div>
         </Section>
 
-        {/* Graph Types */}
-        <Section>
-          <SectionTitle>Graph Types</SectionTitle>
-          <Card className="mb-6">
-            <CardTitle>Comparison Table</CardTitle>
-            <div className="overflow-hidden">
-              <table className="w-full text-sm">
+        {/* ── 07. DEPTH-FIRST SEARCH (DFS) ── */}
+        <Section id="dfs">
+          <SectionTitle marker="GRAPH TRAVERSAL">07. Depth-First Search (DFS)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              <strong>Depth-First Search (DFS)</strong> explores as deeply as possible along each branch before <strong>backtracking</strong>. Select any starting vertex to observe real call-stack execution:
+            </p>
+
+            <DFSVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 08. BFS VS DFS COMPARISON ── */}
+        <Section id="bfs-vs-dfs">
+          <SectionTitle marker="COMPARATIVE ANALYSIS">08. BFS vs DFS: Decision Matrix</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <div className="w-full max-w-full min-w-0 overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm border-collapse">
                 <thead>
-                  <tr className="text-left border-b border-slate-700">
-                    <th className="pb-2 text-cyan-400">Type</th>
-                    <th className="pb-2 text-cyan-400">Definition</th>
-                    <th className="pb-2 text-cyan-400">Key Property</th>
+                  <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-mono">
+                    <th className="p-3">Attribute</th>
+                    <th className="p-3">Breadth-First Search (BFS)</th>
+                    <th className="p-3">Depth-First Search (DFS)</th>
                   </tr>
                 </thead>
-                <tbody className="text-slate-300">
-                  {[
-                    ["Undirected","Edges have no direction","Edge (u,v) = (v,u)"],
-                    ["Directed (Digraph)","Edges have direction","(u,v) ≠ (v,u)"],
-                    ["Weighted","Edges carry numeric values","Used in Dijkstra's, MST"],
-                    ["Unweighted","All edges equal","BFS finds shortest path"],
-                    ["Cyclic","Contains at least one cycle","DFS detects via back edge"],
-                    ["Acyclic (DAG)","No cycles","Topological sort possible"],
-                    ["Connected","Every vertex reachable","One DFS/BFS reaches all"],
-                    ["Disconnected","Some vertices isolated","Multiple DFS starts needed"],
-                    ["Complete","Every pair connected","n(n-1)/2 edges"],
-                    ["Bipartite","2-colorable, no odd cycles","BFS 2-coloring check"],
-                  ].map(([t,d,k]) => (
-                    <tr key={t} className="border-b border-slate-800">
-                      <td className="py-2 pr-4 font-mono text-cyan-300 text-xs">{t}</td>
-                      <td className="py-2 pr-4 text-xs">{d}</td>
-                      <td className="py-2 text-xs text-slate-400">{k}</td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-slate-200 font-mono text-xs">
+                  <tr className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">Internal Data Structure</td>
+                    <td className="p-3 text-blue-700 font-bold">Queue (FIFO)</td>
+                    <td className="p-3 text-purple-700 font-bold">Stack (LIFO / Recursion)</td>
+                  </tr>
+                  <tr className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">Exploration Pattern</td>
+                    <td className="p-3 text-slate-700">Level-by-level (expanding concentric ripples)</td>
+                    <td className="p-3 text-slate-700">Deep plunge along branch until dead end, then backtrack</td>
+                  </tr>
+                  <tr className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">Shortest Path Guarantee</td>
+                    <td className="p-3 text-emerald-700 font-bold">YES (on unweighted graphs)</td>
+                    <td className="p-3 text-rose-700 font-bold">NO (discovers arbitrary path)</td>
+                  </tr>
+                  <tr className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">Memory Profile</td>
+                    <td className="p-3 text-amber-700">O(width) — can consume large RAM for wide trees</td>
+                    <td className="p-3 text-emerald-700 font-bold">O(height) — compact recursion depth</td>
+                  </tr>
+                  <tr className="hover:bg-slate-50">
+                    <td className="p-3 font-bold text-slate-900">Optimal Use Cases</td>
+                    <td className="p-3 text-slate-700">Shortest path, nearest neighbor, level-order processing</td>
+                    <td className="p-3 text-slate-700">Cycle detection, topological sort, flood fill, pathfinding</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-          </Card>
-          <Card>
-            <CardTitle>Visual Diagrams</CardTitle>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <pre className="text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs font-mono bg-slate-950 p-3 rounded max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`// Directed vs Undirected
-Directed (Digraph):
-  A --> B --> C
-  ^           |
-  |           v
-  D <--------- E
+          </div>
+        </Section>
 
-Undirected:
-  A --- B --- C
-  |           |
-  D --------- E`}</pre>
-              <pre className="text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs font-mono bg-slate-950 p-3 rounded max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`// Weighted vs DAG
-Weighted Graph:
-  A --3-- B --7-- C
-   \     /
-    5   2
-     \ /
-      D
+        {/* ── 09. CONNECTED COMPONENTS ── */}
+        <Section id="components">
+          <SectionTitle marker="CONNECTIVITY">09. Connected Components</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              In an undirected graph, a <strong>connected component</strong> is a maximal subgraph where every pair of vertices is connected by a path. Click the buttons below to bridge or cut edges and see components dynamically recomputed in real time:
+            </p>
 
-DAG (no cycles, directed):
-  A --> B --> D
-  |     ^
-  v     |
-  C ----+`}</pre>
+            <ConnectedComponentsVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 10. CYCLE DETECTION ── */}
+        <Section id="cycle-detection">
+          <SectionTitle marker="INVARIANTS">10. Cycle Detection</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              Cycle detection verifies whether paths can loop back on themselves:
+            </p>
+
+            <CycleDetectionVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 11. BIPARTITE GRAPH CHECKING ── */}
+        <Section id="bipartite">
+          <SectionTitle marker="GRAPH COLORING">11. Bipartite Graph Checking (2-Coloring)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              A graph is <strong>bipartite</strong> if and only if its vertices can be partitioned into two independent sets with NO edges connecting vertices in the same set (equivalent to containing no odd-length cycles). Toggle the cycle structure below to see the 2-coloring process in action:
+            </p>
+
+            <BipartiteVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 12. TOPOLOGICAL SORTING & DAGS ── */}
+        <Section id="topological-sort">
+          <SectionTitle marker="DEPENDENCY SCHEDULING">12. Topological Sorting (Kahn's Algorithm)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              <strong>Topological Sort</strong> yields a linear ordering of vertices in a Directed Acyclic Graph (DAG) such that for every directed edge u → v, vertex u precedes v. Toggle back-edges below to see how Kahn's algorithm resolves dependencies or alerts on cycle deadlocks:
+            </p>
+
+            <TopologicalSortVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 13. SHORTEST PATH IN UNWEIGHTED GRAPHS ── */}
+        <Section id="shortest-path">
+          <SectionTitle marker="DISTANCE COMPUTATION">13. Unweighted Shortest Path (BFS)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              For unweighted graphs, BFS finds the shortest path in terms of edge count in optimal O(V + E) time. Select any source and destination below to compute the shortest path dynamically:
+            </p>
+
+            <ShortestPathBFSVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 14. GRID AS A GRAPH ── */}
+        <Section id="grid-graph">
+          <SectionTitle marker="MATRIX MODELING">14. 2D Matrix as a Graph</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              Many interview problems (e.g. <em>Number of Islands</em>, <em>Rotting Oranges</em>, <em>Shortest Path in Binary Matrix</em>) model a 2D matrix as an implicit graph. Click cells below to toggle obstacles and run a real BFS shortest path search:
+            </p>
+
+            <GridGraphVisualizer />
+          </div>
+        </Section>
+
+        {/* ── 15. SHORTEST PATHS OVERVIEW (DIJKSTRA, BELLMAN-FORD, FLOYD-WARSHALL) ── */}
+        <Section id="shortest-paths-overview">
+          <SectionTitle marker="WEIGHTED PATHFINDING">15. Shortest Paths in Weighted Graphs (Overview)</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              When edges carry varying weights, simple BFS is insufficient. Three classical algorithms address weighted shortest paths:
+            </p>
+
+            <div className="space-y-4 pt-2">
+              <div className="border-t border-slate-200 pt-3">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <h4 className="font-bold text-slate-900 font-mono text-sm sm:text-base">
+                    1. Dijkstra's Algorithm (Single-Source Shortest Path)
+                  </h4>
+                  <Badge color="blue">O((V + E) log V)</Badge>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 mb-2">
+                  Computes shortest paths from a single source to all reachable vertices in non-negative weighted graphs (w ≥ 0) using a priority queue (min-heap).
+                </p>
+                <FormulaVariables
+                  vars={[
+                    ["d[v]", "Current best-known distance from source to v"],
+                    ["d[u]", "Finalized distance to settled vertex u"],
+                    ["w(u, v)", "Weight of edge from u to v"],
+                  ]}
+                />
+                <p className="font-mono text-xs text-slate-900 font-bold bg-slate-50 p-2 rounded border border-slate-200 mb-3">
+                  d[v] = min(d[v], d[u] + w(u, v))
+                </p>
+                <Link
+                  to="/dijkstra"
+                  className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-mono font-bold text-blue-700 hover:text-blue-900 underline"
+                >
+                  <span>Explore Dedicated Dijkstra Page (Full Visualizer &amp; Code) →</span>
+                </Link>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <h4 className="font-bold text-slate-900 font-mono text-sm sm:text-base">
+                    2. Bellman-Ford Algorithm
+                  </h4>
+                  <Badge color="yellow">O(V · E)</Badge>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 mb-2">
+                  Relaxes all E edges repeatedly V − 1 times. Capable of handling negative edge weights and detecting reachable negative-weight cycles.
+                </p>
+                <Link
+                  to="/bellman-ford"
+                  className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-700 hover:text-amber-900 underline"
+                >
+                  <span>Explore Dedicated Bellman-Ford Page →</span>
+                </Link>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <h4 className="font-bold text-slate-900 font-mono text-sm sm:text-base">
+                    3. Floyd-Warshall Algorithm (All-Pairs)
+                  </h4>
+                  <Badge color="purple">O(V³)</Badge>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 mb-2">
+                  Dynamic programming matrix algorithm computing shortest paths between every pair of vertices (i, j) using intermediate nodes k.
+                </p>
+                <Link
+                  to="/floyd-warshall"
+                  className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-mono font-bold text-purple-700 hover:text-purple-900 underline"
+                >
+                  <span>Explore Dedicated Floyd-Warshall Page →</span>
+                </Link>
+              </div>
             </div>
-          </Card>
-        </Section>
-
-        {/* Algorithms Code */}
-        <Section>
-          <SectionTitle>Graph Algorithms — Code</SectionTitle>
-          <div className="space-y-6">
-
-            <Card>
-              <CardTitle>BFS — Iterative (C++)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#include <bits/stdc++.h>
-using namespace std;
-
-void bfs(vector<vector<int>>& adj, int start, int V) {
-    vector<bool> visited(V, false);
-    queue<int> q;
-    visited[start] = true;
-    q.push(start);
-
-    while (!q.empty()) {
-        int node = q.front(); q.pop();
-        cout << node << " ";
-        for (int nb : adj[node]) {
-            if (!visited[nb]) {
-                visited[nb] = true;
-                q.push(nb);
-            }
-        }
-    }
-}
-// Time: O(V+E)  Space: O(V)`}</pre>
-            </Card>
-
-            <Card>
-              <CardTitle>DFS — Iterative & Recursive (C++)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`// DFS Iterative
-void dfsIterative(vector<vector<int>>& adj, int start, int V) {
-    vector<bool> visited(V, false);
-    stack<int> stk;
-    stk.push(start);
-    while (!stk.empty()) {
-        int node = stk.top(); stk.pop();
-        if (visited[node]) continue;
-        visited[node] = true;
-        cout << node << " ";
-        for (int nb : adj[node]) {
-            if (!visited[nb]) stk.push(nb);
-        }
-    }
-}
-
-// DFS Recursive
-void dfsRecursive(vector<vector<int>>& adj, int node,
-                  vector<bool>& visited) {
-    visited[node] = true;
-    cout << node << " ";
-    for (int nb : adj[node]) {
-        if (!visited[nb]) dfsRecursive(adj, nb, visited);
-    }
-}
-// Time: O(V+E)  Space: O(V) stack`}</pre>
-            </Card>
-
-            <Card>
-              <CardTitle>Dijkstra's Shortest Path (C++ with STL)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#include <bits/stdc++.h>
-using namespace std;
-
-vector<int> dijkstra(vector<vector<pair<int,int>>>& adj,
-                     int src, int V) {
-    vector<int> dist(V, INT_MAX);
-    // min-heap: {dist, node}
-    priority_queue<pair<int,int>,
-                   vector<pair<int,int>>,
-                   greater<pair<int,int>>> pq;
-    dist[src] = 0;
-    pq.push({0, src});
-
-    while (!pq.empty()) {
-        auto [d, u] = pq.top(); pq.pop();
-        if (d > dist[u]) continue; // stale entry
-        for (auto [v, w] : adj[u]) {
-            if (dist[u] + w < dist[v]) {
-                dist[v] = dist[u] + w;
-                pq.push({dist[v], v});
-            }
-        }
-    }
-    return dist;
-}
-// Time: O((V+E) log V)  Space: O(V+E)`}</pre>
-            </Card>
-
-            <Card>
-              <CardTitle>Cycle Detection (C++)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`// Undirected: BFS/DFS parent tracking
-bool hasCycleUndirected(vector<vector<int>>& adj, int V) {
-    vector<bool> visited(V, false);
-    for (int i = 0; i < V; i++) {
-        if (!visited[i]) {
-            queue<pair<int,int>> q; // {node, parent}
-            visited[i] = true;
-            q.push({i, -1});
-            while (!q.empty()) {
-                auto [u, par] = q.front(); q.pop();
-                for (int v : adj[u]) {
-                    if (!visited[v]) { visited[v]=true; q.push({v,u}); }
-                    else if (v != par) return true; // cycle!
-                }
-            }
-        }
-    }
-    return false;
-}
-
-// Directed: 3-color DFS
-// 0=WHITE(unvisited), 1=GRAY(in stack), 2=BLACK(done)
-bool dfsColor(vector<vector<int>>& adj, int u, vector<int>& color) {
-    color[u] = 1; // GRAY
-    for (int v : adj[u]) {
-        if (color[v] == 1) return true; // back edge = cycle
-        if (color[v] == 0 && dfsColor(adj, v, color)) return true;
-    }
-    color[u] = 2; // BLACK
-    return false;
-}
-bool hasCycleDirected(vector<vector<int>>& adj, int V) {
-    vector<int> color(V, 0);
-    for (int i = 0; i < V; i++)
-        if (color[i] == 0 && dfsColor(adj, i, color)) return true;
-    return false;
-}`}</pre>
-            </Card>
-
           </div>
         </Section>
 
-        {/* Topological Sort */}
-        <Section>
-          <SectionTitle>Topological Sort</SectionTitle>
-          <NoteBox>Topological sort only works on DAGs — if a cycle exists, it is impossible.</NoteBox>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardTitle>Kahn's Algorithm (BFS + In-degree)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`vector<int> topoKahn(vector<vector<int>>& adj, int V) {
-    vector<int> indegree(V, 0);
-    for (int u = 0; u < V; u++)
-        for (int v : adj[u]) indegree[v]++;
+        {/* ── 16. MINIMUM SPANNING TREE (MST) OVERVIEW ── */}
+        <Section id="mst-overview">
+          <SectionTitle marker="SPANNING STRUCTURES">16. Minimum Spanning Tree (MST) Overview</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-4">
+            <p>
+              A <strong>Minimum Spanning Tree (MST)</strong> connects all V vertices of a connected, weighted, undirected graph with the minimum possible total edge weight and contains strictly V − 1 edges with no cycles.
+            </p>
 
-    queue<int> q;
-    for (int i = 0; i < V; i++)
-        if (indegree[i] == 0) q.push(i);
+            <FormulaVariables
+              vars={[
+                ["V", "Total number of vertices"],
+                ["E_MST", "Total edges in the Spanning Tree"],
+              ]}
+            />
+            <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+              E_MST = V - 1
+            </p>
 
-    vector<int> order;
-    while (!q.empty()) {
-        int u = q.front(); q.pop();
-        order.push_back(u);
-        for (int v : adj[u]) {
-            if (--indegree[v] == 0) q.push(v);
-        }
-    }
-    // If order.size() != V, cycle detected!
-    return order;
-}
-// Time: O(V+E)`}</pre>
-            </Card>
-            <Card>
-              <CardTitle>DFS-based Topological Sort</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-4 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`void dfsTopo(vector<vector<int>>& adj, int u,
-             vector<bool>& visited, stack<int>& stk) {
-    visited[u] = true;
-    for (int v : adj[u])
-        if (!visited[v]) dfsTopo(adj, v, visited, stk);
-    stk.push(u); // post-order push
-}
-
-vector<int> topoDFS(vector<vector<int>>& adj, int V) {
-    vector<bool> visited(V, false);
-    stack<int> stk;
-    for (int i = 0; i < V; i++)
-        if (!visited[i]) dfsTopo(adj, i, visited, stk);
-
-    vector<int> order;
-    while (!stk.empty()) {
-        order.push_back(stk.top()); stk.pop();
-    }
-    return order;
-}
-// Time: O(V+E)`}</pre>
-            </Card>
-          </div>
-        </Section>
-
-        {/* MST */}
-        <Section>
-          <SectionTitle>Minimum Spanning Tree</SectionTitle>
-          <TipBox>
-            Use <strong>Kruskal's</strong> for sparse graphs (edge list easy to sort) and
-            <strong> Prim's</strong> for dense graphs (O(V²) with adjacency matrix). Both produce valid MSTs.
-          </TipBox>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardTitle>Kruskal's (Sort + Union-Find)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`struct Edge { int u, v, w; };
-int parent[100], rank_[100];
-
-int find(int x) {
-    if (parent[x] != x)
-        parent[x] = find(parent[x]); // path compression
-    return parent[x];
-}
-void unite(int a, int b) {
-    a = find(a); b = find(b);
-    if (rank_[a] < rank_[b]) swap(a, b);
-    parent[b] = a;
-    if (rank_[a] == rank_[b]) rank_[a]++;
-}
-
-int kruskal(vector<Edge>& edges, int V) {
-    sort(edges.begin(), edges.end(),
-         [](Edge& a, Edge& b){ return a.w < b.w; });
-    for (int i = 0; i < V; i++) { parent[i]=i; rank_[i]=0; }
-    int mstCost = 0;
-    for (auto& e : edges) {
-        if (find(e.u) != find(e.v)) {
-            unite(e.u, e.v);
-            mstCost += e.w;
-        }
-    }
-    return mstCost;
-}
-// Time: O(E log E)`}</pre>
-            </Card>
-            <Card>
-              <CardTitle>Prim's (Min-Heap + Visited Set)</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`int prim(vector<vector<pair<int,int>>>& adj, int V) {
-    vector<bool> inMST(V, false);
-    // {weight, vertex}
-    priority_queue<pair<int,int>,
-                   vector<pair<int,int>>,
-                   greater<>> pq;
-    pq.push({0, 0}); // start from vertex 0
-    int mstCost = 0;
-
-    while (!pq.empty()) {
-        auto [w, u] = pq.top(); pq.pop();
-        if (inMST[u]) continue;
-        inMST[u] = true;
-        mstCost += w;
-        for (auto [v, wt] : adj[u]) {
-            if (!inMST[v]) pq.push({wt, v});
-        }
-    }
-    return mstCost;
-}
-// Time: O((V+E) log V)`}</pre>
-            </Card>
-          </div>
-        </Section>
-
-        {/* Adjacency List vs Matrix Deep Dive */}
-        <Section>
-          <SectionTitle>Adjacency List vs Matrix — Deep Dive</SectionTitle>
-          <Card className="mb-6">
-            <CardTitle>Comparison</CardTitle>
-            <div className="overflow-hidden">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-left border-b border-slate-700">
-                    <th className="pb-2 text-slate-400">Operation</th>
-                    <th className="pb-2 text-cyan-400">Adjacency List</th>
-                    <th className="pb-2 text-yellow-400">Adjacency Matrix</th>
-                  </tr>
-                </thead>
-                <tbody className="text-slate-300">
-                  {[
-                    ["Space","O(V+E)","O(V²)"],
-                    ["Add Edge","O(1)","O(1)"],
-                    ["Remove Edge","O(degree)","O(1)"],
-                    ["Edge Lookup","O(degree)","O(1)"],
-                    ["Iterate Neighbors","O(degree)","O(V)"],
-                    ["Best For","Sparse graphs","Dense graphs / fast lookup"],
-                  ].map(([op,a,b]) => (
-                    <tr key={op} className="border-b border-slate-800">
-                      <td className="py-2 pr-4 font-mono">{op}</td>
-                      <td className="py-2 pr-4 text-cyan-300 font-mono">{a}</td>
-                      <td className="py-2 text-yellow-300 font-mono">{b}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="space-y-3 pt-2">
+              <div>
+                <strong className="text-slate-900 font-mono text-xs block">1. Kruskal's Algorithm (Sort + DSU)</strong>
+                <p className="text-slate-600 text-xs">
+                  Sorts all edges globally by weight O(E log E), then greedily adds edges that do not form a cycle using Disjoint Set Union (Union-Find).
+                </p>
+              </div>
+              <div>
+                <strong className="text-slate-900 font-mono text-xs block">2. Prim's Algorithm (Cut Property + Min-Heap)</strong>
+                <p className="text-slate-600 text-xs">
+                  Grows a tree from a single starting vertex, repeatedly choosing the minimum-weight crossing edge to an unvisited vertex in O((V + E) log V) time.
+                </p>
+              </div>
             </div>
-          </Card>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardTitle>C Struct: Adjacency List</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#define V 100
-#define MAX_EDGES 500
 
-struct AdjNode {
-    int dest;
-    int weight;
-    int next; // index into pool, -1 = end
-};
+            <div className="pt-2">
+              <Link
+                to="/mst"
+                className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-mono font-bold text-blue-700 hover:text-blue-900 underline"
+              >
+                <span>Explore Dedicated MST Page (Kruskal, Prim, DSU &amp; Visualizers) →</span>
+              </Link>
+            </div>
+          </div>
+        </Section>
 
-struct AdjNode pool[MAX_EDGES];
-int head[V]; // head[i] = first node index
-int poolSize = 0;
+        {/* ── 17. FORMULAS ── */}
+        <Section id="formulas">
+          <SectionTitle marker="MATHEMATICAL SPECIFICATIONS">17. Graph Formula Sheet</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-6">
+            <div className="border-t border-slate-200 pt-4">
+              <span className="text-xs font-mono font-bold text-blue-700 uppercase block mb-1">
+                1. Handshaking Lemma (Undirected Degree Sum)
+              </span>
+              <FormulaVariables
+                vars={[
+                  ["v", "A vertex in the graph"],
+                  ["deg(v)", "Degree of vertex v"],
+                  ["E", "Total number of undirected edges"],
+                ]}
+              />
+              <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                Σ deg(v) = 2 · E
+              </p>
+            </div>
 
-void initGraph() {
-    for (int i = 0; i < V; i++) head[i] = -1;
-}
+            <div className="border-t border-slate-200 pt-4">
+              <span className="text-xs font-mono font-bold text-blue-700 uppercase block mb-1">
+                2. Directed Graph Degree Invariant
+              </span>
+              <FormulaVariables
+                vars={[
+                  ["indeg(v)", "Number of incoming edges pointing to v"],
+                  ["outdeg(v)", "Number of outgoing edges originating from v"],
+                  ["E", "Total number of directed edges"],
+                ]}
+              />
+              <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                Σ indeg(v) = Σ outdeg(v) = E
+              </p>
+            </div>
 
-void addEdge(int u, int v, int w) {
-    pool[poolSize] = (struct AdjNode){v, w, head[u]};
-    head[u] = poolSize++;
-    // For undirected, add reverse:
-    pool[poolSize] = (struct AdjNode){u, w, head[v]};
-    head[v] = poolSize++;
-}
+            <div className="border-t border-slate-200 pt-4">
+              <span className="text-xs font-mono font-bold text-blue-700 uppercase block mb-1">
+                3. Maximum Edges in Simple Undirected Graph (Complete Graph Kn)
+              </span>
+              <FormulaVariables
+                vars={[
+                  ["V", "Total number of vertices"],
+                  ["E_max", "Maximum possible simple undirected edges"],
+                ]}
+              />
+              <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                E_max = V(V - 1) / 2
+              </p>
+            </div>
 
-void printAdj(int u) {
-    int i = head[u];
-    while (i != -1) {
-        printf("%d(%d) ", pool[i].dest, pool[i].weight);
-        i = pool[i].next;
-    }
-}`}</pre>
-            </Card>
-            <Card>
-              <CardTitle>C++ Class: Weighted Adjacency List</CardTitle>
-              <pre className="bg-slate-950 text-cyan-300 text-[8px] min-[380px]:text-[9px] sm:text-[11px] lg:text-xs p-3 rounded overflow-hidden max-w-full whitespace-pre-wrap break-words [tab-size:1] sm:[tab-size:2] leading-[1.5]">{`#include <bits/stdc++.h>
+            <div className="border-t border-slate-200 pt-4">
+              <span className="text-xs font-mono font-bold text-blue-700 uppercase block mb-1">
+                4. Connected Acyclic Graph (Tree) Invariant
+              </span>
+              <FormulaVariables
+                vars={[
+                  ["V", "Number of vertices"],
+                  ["E", "Number of edges in the connected tree"],
+                ]}
+              />
+              <p className="font-mono text-sm text-slate-900 font-bold bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                E = V - 1
+              </p>
+            </div>
+          </div>
+        </Section>
+
+        {/* ── 18. CODE IMPLEMENTATIONS ── */}
+        <Section id="code">
+          <SectionTitle marker="ALGORITHMIC IMPLEMENTATIONS">18. C++ Graph Implementations</SectionTitle>
+          <div className="text-slate-700 text-sm sm:text-base leading-relaxed space-y-6">
+            <EditorialCode
+              title="Graph Class with Adjacency List & BFS / DFS"
+              language="C++"
+              code={`#include <iostream>
+#include <vector>
+#include <queue>
+
 using namespace std;
 
 class Graph {
+private:
     int V;
-    // pair<neighbor, weight>
-    vector<vector<pair<int,int>>> adj;
-public:
-    Graph(int v) : V(v), adj(v) {}
+    vector<vector<int>> adj;
 
-    void addEdge(int u, int v, int w,
-                 bool directed = false) {
-        adj[u].push_back({v, w});
-        if (!directed) adj[v].push_back({u, w});
-    }
-
-    void printGraph() {
-        for (int u = 0; u < V; u++) {
-            cout << u << ": ";
-            for (auto [v, w] : adj[u])
-                cout << v << "(" << w << ") ";
-            cout << "\\n";
+    void dfsHelper(int u, vector<bool>& visited) {
+        visited[u] = true;
+        cout << u << " ";
+        for (int v : adj[u]) {
+            if (!visited[v]) dfsHelper(v, visited);
         }
     }
 
-    // Access adjacency list
-    vector<pair<int,int>>& neighbors(int u) {
-        return adj[u];
+public:
+    Graph(int vertices) : V(vertices), adj(vertices) {}
+
+    void addEdge(int u, int v, bool directed = false) {
+        adj[u].push_back(v);
+        if (!directed) adj[v].push_back(u);
     }
-};`}</pre>
-            </Card>
+
+    void bfs(int start) {
+        vector<bool> visited(V, false);
+        queue<int> q;
+
+        visited[start] = true;
+        q.push(start);
+
+        cout << "BFS Traversal: ";
+        while (!q.empty()) {
+            int u = q.front();
+            q.pop();
+            cout << u << " ";
+
+            for (int v : adj[u]) {
+                if (!visited[v]) {
+                    visited[v] = true;
+                    q.push(v);
+                }
+            }
+        }
+        cout << endl;
+    }
+
+    void dfs(int start) {
+        vector<bool> visited(V, false);
+        cout << "DFS Traversal: ";
+        dfsHelper(start, visited);
+        cout << endl;
+    }
+};`}
+            />
+
+            <EditorialCode
+              title="Kahn's Algorithm for Topological Sort & Cycle Detection"
+              language="C++"
+              code={`#include <iostream>
+#include <vector>
+#include <queue>
+
+using namespace std;
+
+vector<int> topologicalSortKahn(int V, const vector<vector<int>>& adj) {
+    vector<int> inDegree(V, 0);
+    for (int u = 0; u < V; u++) {
+        for (int v : adj[u]) {
+            inDegree[v]++;
+        }
+    }
+
+    queue<int> q;
+    for (int i = 0; i < V; i++) {
+        if (inDegree[i] == 0) q.push(i);
+    }
+
+    vector<int> order;
+    while (!q.empty()) {
+        int u = q.front();
+        q.pop();
+        order.push_back(u);
+
+        for (int v : adj[u]) {
+            if (--inDegree[v] == 0) {
+                q.push(v);
+            }
+        }
+    }
+
+    if (order.size() != V) {
+        cout << "Cycle detected! Graph is not a DAG." << endl;
+        return {};
+    }
+    return order;
+}`}
+            />
           </div>
         </Section>
 
-        {/* Applications */}
-        <Section>
-          <SectionTitle>Applications</SectionTitle>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { icon: "👥", title: "Social Networks", desc: "Friendships as edges, communities as connected components. BFS for friend suggestions." },
-              { icon: "🗺️", title: "GPS / Maps", desc: "Road networks as weighted graphs. Dijkstra's / A* for shortest routes." },
-              { icon: "🌐", title: "Internet Routing", desc: "Routers as vertices, cables as edges. OSPF uses Dijkstra's to find shortest paths." },
-              { icon: "⚙️", title: "Compilers", desc: "Control Flow Graphs (CFG) and ASTs model program structure for optimization." },
-              { icon: "📦", title: "Dependency Resolution", desc: "Package managers (npm, pip) use DAGs and topological sort to install in order." },
-              { icon: "🕷️", title: "Web Crawlers", desc: "Pages are vertices, hyperlinks are edges. BFS crawls the web breadth-first." },
-              { icon: "🎯", title: "Recommendation Systems", desc: "Bipartite graphs model user–item interactions for collaborative filtering." },
-              { icon: "🔌", title: "Circuit Design", desc: "Electronic circuits modeled as graphs for analysis, simulation, and layout." },
-            ].map((a) => (
-              <Card key={a.title} className="text-center">
-                <div className="text-3xl mb-2">{a.icon}</div>
-                <div className="text-cyan-300 font-semibold text-sm mb-1">{a.title}</div>
-                <div className="text-slate-400 text-xs">{a.desc}</div>
-              </Card>
-            ))}
-          </div>
+        {/* ── 19. EMBEDDED QUIZ ── */}
+        <Section id="quiz">
+          <SectionTitle marker="KNOWLEDGE CHECK">19. Graph Assessment Quiz (25 Questions)</SectionTitle>
+          <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+            Test your comprehension across 25 curated questions covering graph invariants, representations, BFS/DFS traversals, cycle detection, bipartite checks, and topological sorting.
+          </p>
+          <GraphQuiz />
         </Section>
 
-        {/* When to Use a Graph? */}
-        <Section>
-          <SectionTitle>When to Use a Graph?</SectionTitle>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              ["Many-to-many relationships","Graph (general)"],
-              ["Shortest path (weighted)","Dijkstra's / Bellman-Ford"],
-              ["Shortest path (unweighted)","BFS"],
-              ["Scheduling with dependencies","Topological Sort (DAG)"],
-              ["Minimum spanning tree","Kruskal's or Prim's"],
-              ["Hierarchy only (no cycles)","Tree (special graph)"],
-              ["Key → value lookup","Hash Map (not Graph)"],
-              ["All-pairs shortest path","Floyd-Warshall O(V³)"],
-            ].map(([cond, sol]) => (
-              <div key={cond} className="flex items-start gap-3 bg-yellow-950/30 border border-yellow-900 rounded-lg p-4">
-                <span className="text-yellow-400 text-lg">📌</span>
-                <div>
-                  <div className="text-yellow-200 text-sm">{cond}</div>
-                  <div className="text-cyan-400 font-mono text-xs mt-1">→ {sol}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Section>
+        {/* ── 20. INTERVIEW QUESTIONS ── */}
+        <Section id="interview">
+          <SectionTitle marker="INTERVIEW PREPARATION">Important Interview Questions</SectionTitle>
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4 items-start">
+            {INTERVIEW_DATA.map(([num, title, slug, answer]) => {
+              const qId = `interview-q-${num}`;
+              const isOpen = expandedQuestionId === qId;
 
-        {/* Quiz */}
-        <Section>
-          <SectionTitle>Quiz — 30 Questions</SectionTitle>
-          <QuizSection />
-        </Section>
-
-        {/* Interview Questions */}
-        <Section>
-          <SectionTitle>Interview Questions</SectionTitle>
-          <Card>
-            <div className="grid lg:grid-cols-2 gap-x-8">
-            <BulletList items={[
-              "Given a graph, determine if it is bipartite (BFS 2-coloring).",
-              "Find the number of connected components in an undirected graph.",
-              "Detect a cycle in a directed graph using DFS (3-color marking).",
-              "Find the shortest path between two nodes in an unweighted graph (BFS).",
-              "Implement Dijkstra's shortest path for a weighted graph.",
-              "Perform topological sort on a DAG (Kahn's + DFS-based).",
-              "Find the minimum spanning tree using Kruskal's or Prim's.",
-              "Given a matrix of 0s and 1s, find the number of islands (DFS/BFS flood fill).",
-              "Clone a graph (deep copy with HashMap for visited nodes).",
-              "Find if a path exists between two nodes in a directed graph.",
-              "Find all strongly connected components (Kosaraju's / Tarjan's algorithm).",
-              "Determine if a graph has a negative weight cycle (Bellman-Ford).",
-              "Find the critical connections (bridges) in a network (Tarjan's bridge finding).",
-              "Course Schedule problem: given prerequisites, find valid order or detect cycle (Topological Sort).",
-            ]} />
-                      </div>
-          </Card>
-        </Section>
-
-        {/* ── LEETCODE PROBLEMS ── */}
-        <Section>
-          <SectionTitle subtitle="Practice these problems to master Graphs">
-            LeetCode Problems
-          </SectionTitle>
-
-          <div className="grid lg:grid-cols-2 gap-3">
-            {[
-              { num: 200, title: "Number of Islands", diff: "Medium", tags: ["Graph", "BFS", "DFS"] },
-              { num: 133, title: "Clone Graph", diff: "Medium", tags: ["Graph", "BFS", "DFS"] },
-              { num: 994, title: "Rotting Oranges", diff: "Medium", tags: ["BFS", "Queue", "Grid"] },
-              { num: 207, title: "Course Schedule", diff: "Medium", tags: ["Graph", "Topological Sort", "DFS"] },
-              { num: 210, title: "Course Schedule II", diff: "Medium", tags: ["Graph", "Topological Sort", "BFS"] },
-              { num: 785, title: "Is Graph Bipartite?", diff: "Medium", tags: ["Graph", "BFS", "DFS"] },
-              { num: 547, title: "Number of Provinces", diff: "Medium", tags: ["Graph", "DFS", "Union Find"] },
-              { num: 743, title: "Network Delay Time", diff: "Medium", tags: ["Graph", "Dijkstra", "Heap"] },
-              { num: 684, title: "Redundant Connection", diff: "Medium", tags: ["Graph", "Union Find", "Cycle"] },
-              { num: 127, title: "Word Ladder", diff: "Hard", tags: ["BFS", "Graph", "Shortest Path"] },
-            ].map((p) => (
-              <div
-                key={p.num}
-                className="flex items-center gap-1.5 sm:gap-3 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 sm:px-3 sm:py-2 min-w-0"
-              >
-                <span className="text-slate-500 font-mono text-[7px] min-[380px]:text-[8px] sm:text-xs w-7 sm:w-10 shrink-0">
-                  #{p.num}
-                </span>
-
-                <span className="text-white text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm font-medium flex-1 min-w-0 leading-tight">
-                  {p.title}
-                </span>
-
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-semibold ${
-                    p.diff === "Easy"
-                      ? "bg-emerald-900 text-emerald-300"
-                      : p.diff === "Medium"
-                        ? "bg-yellow-900 text-yellow-300"
-                        : "bg-rose-900 text-rose-300"
-                  }`}
+              return slug ? (
+                <a
+                  key={qId}
+                  href={`https://leetcode.com/problems/${slug}/`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block"
                 >
-                  {p.diff}
-                </span>
-
-                <div className="flex gap-1 flex-wrap">
-                  {p.tags.map((t) => (
-                    <span
-                      key={t}
-                      className="px-2 py-0.5 rounded-full text-[6px] min-[380px]:text-[7px] sm:text-[10px] lg:text-xs font-semibold bg-slate-700 text-slate-300"
-                    >
-                      {t}
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <div className="flex items-center gap-3">
+                      <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                        {String(num).padStart(2, "0")}.
+                      </span>
+                      <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                        {title}
+                      </span>
+                    </div>
+                    <span className="text-slate-500 text-xs font-mono group-hover:text-blue-700 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 font-bold">
+                      ↗
                     </span>
-                  ))}
+                  </div>
+                </a>
+              ) : (
+                <div
+                  key={qId}
+                  onClick={() => toggleQuestion(qId)}
+                  className="group rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 hover:border-blue-400 hover:bg-blue-50/20 transition-all duration-150 shadow-2xs block cursor-pointer text-left select-none"
+                >
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <div className="flex items-center gap-3">
+                      <span className="text-blue-700 font-mono text-xs font-bold shrink-0">
+                        {String(num).padStart(2, "0")}.
+                      </span>
+                      <span className="text-slate-900 text-xs sm:text-sm font-semibold group-hover:text-blue-700 transition-colors">
+                        {title}
+                      </span>
+                    </div>
+                  </div>
+                  {isOpen && answer && (
+                    <div className="mt-2.5 pt-2.5 border-t border-slate-100 text-xs text-slate-600 leading-relaxed font-sans">
+                      <p>{answer}</p>
+                    </div>
+                  )}
                 </div>
-              </div>
+              );
+            })}
+          </div>
+        </Section>
+
+        {/* ── 21. RECOMMENDED LEETCODE PROBLEMS ── */}
+        <Section id="leetcode">
+          <SectionTitle marker="PRACTICE TARGETS">Recommended LeetCode Problems</SectionTitle>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {LEETCODE_DATA.map(({ num, title, diff, tag, slug }) => (
+              <a
+                key={num}
+                href={`https://leetcode.com/problems/${slug}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-xl border border-slate-200 bg-white px-3 sm:px-4 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap sm:flex-nowrap hover:border-blue-400 hover:bg-blue-50/20 hover:shadow-xs transition-all duration-150"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="text-slate-600 font-mono text-xs w-9 shrink-0 font-semibold">
+                    #{num}
+                  </span>
+                  <span className="text-slate-900 text-xs sm:text-sm font-semibold truncate group-hover:text-blue-700 transition-colors">
+                    {title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+                  <span className="text-[11px] bg-slate-100 border border-slate-300 text-slate-700 px-2 py-0.5 rounded font-mono font-semibold">
+                    {tag}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
+                      diff === "Easy"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                        : diff === "Medium"
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : "bg-red-50 text-red-700 border-red-200"
+                    }`}
+                  >
+                    {diff}
+                  </span>
+                  <span className="text-slate-500 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-700 font-bold">
+                    ↗
+                  </span>
+                </div>
+              </a>
             ))}
           </div>
         </Section>
 
-        {/* Quick Revision Notes */}
-        <Section>
-          <SectionTitle>Quick Revision Notes</SectionTitle>
-          <div className="bg-cyan-950/30 border border-cyan-900 rounded-lg sm:rounded-xl p-2.5 sm:p-4 lg:p-6">
-            <div className="space-y-1 sm:space-y-2 font-mono text-[8px] min-[380px]:text-[9px] sm:text-xs lg:text-sm text-cyan-200 leading-4 sm:leading-5">
-              {[
-                "Graph = V vertices + E edges; can be directed/undirected, weighted/unweighted",
-                "Adjacency List: O(V+E) space — best for sparse graphs",
-                "Adjacency Matrix: O(V²) space — O(1) edge lookup, best for dense graphs",
-                "BFS uses Queue (FIFO) → finds shortest path in unweighted graphs",
-                "DFS uses Stack (LIFO or recursion) → good for cycle detection, connectivity",
-                "Dijkstra's: single-source shortest path, O((V+E) log V), no negative weights",
-                "Bellman-Ford: handles negative weights, detects negative cycles, O(V·E)",
-                "Floyd-Warshall: all-pairs shortest paths in O(V³)",
-                "Topological Sort: valid only on DAGs; Kahn's (BFS) or DFS post-order",
-                "Kruskal's MST: sort edges by weight + Union-Find, O(E log E)",
-                "Prim's MST: expand from vertex via min-heap, O((V+E) log V)",
-                "Cycle in undirected: BFS/DFS parent tracking; directed: 3-color DFS",
-                "Bipartite check: BFS 2-coloring; fails if same-color edge found",
-                "Connected components: run DFS/BFS from each unvisited vertex",
-              ].map((note, i) => (
-                <div key={i} className="flex gap-2">
-                  <span className="text-cyan-500">✓</span>
-                  <span>{note}</span>
-                </div>
-              ))}
-            </div>
+        {/* ── 22. QUICK REVISION NOTES ── */}
+        <section className="w-full rounded-2xl border border-blue-300 bg-blue-50/60 p-6 sm:p-8 lg:p-10 mb-8 sm:mb-12 shadow-xs">
+          <SectionMarker>FINAL CHEATSHEET</SectionMarker>
+          <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mb-6 flex items-center gap-2 font-mono">
+            <span>⚡</span> Quick Revision Notes
+          </h3>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {REVISION_DATA.map((note, i) => (
+              <div key={i} className="flex items-start gap-2.5 text-slate-900 text-xs sm:text-sm font-medium">
+                <span className="text-blue-700 mt-0.5 shrink-0 font-bold">✓</span>
+                <span>{note}</span>
+              </div>
+            ))}
           </div>
-        </Section>
+        </section>
 
-      </div>
+        {/* ── 23. BOTTOM FOOTER NAVIGATION ── */}
+        <footer className="w-full pt-8 pb-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20">
+          <Link
+            to="/hashing"
+            className="group inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors font-mono"
+          >
+            <span>← PREV: HASHING &amp; HASH TABLES</span>
+          </Link>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <Link
+              to="/quiz"
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs transition-all duration-150 hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98] font-mono"
+            >
+              <span>MCQ Simulator ↗</span>
+            </Link>
+
+            <Link
+              to="/mst"
+              onClick={() => navigate("/mst")}
+              className="cursor-pointer inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 sm:px-6 text-xs sm:text-sm font-semibold text-white transition-all duration-150 hover:bg-black hover:shadow-xs active:scale-[0.98] font-mono relative z-30"
+            >
+              <span>NEXT: MINIMUM SPANNING TREES →</span>
+            </Link>
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }
