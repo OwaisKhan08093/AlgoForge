@@ -243,46 +243,16 @@ export default function HeroCodeVisual() {
         <div className="relative w-full max-w-[690px] xl:max-w-[725px] select-none pt-1 pb-1 lg:-translate-x-8 xl:-translate-x-14">
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
-
-                @media (max-width: 767px) {
-                    .hero-code-visual-container {
-                        flex-direction: column !important;
-                        align-items: center !important;
-                        gap: 2.5rem !important;
-                    }
-                    .hero-editor-scaler {
-                        width: 100% !important;
-                        display: flex !important;
-                        justify-content: center !important;
-                        overflow: visible !important;
-                    }
-                    .hero-editor-wrapper {
-                        margin-top: 0.5rem !important;
-                        transform-origin: top center !important;
-                        transform: scale(min(1, calc((100vw - 32px) / 475))) !important;
-                        margin-bottom: calc(min(0px, (460px * (1 - min(1, (100vw - 32px) / 475))) * -1 + 10px)) !important;
-                    }
-                    .hero-notes-wrapper {
-                        margin-top: 0.5rem !important;
-                    }
-                }
-                @media (max-width: 480px) {
-                    .hero-editor-wrapper {
-                        transform: scale(calc((100vw - 32px) / 475)) !important;
-                        margin-bottom: calc((460px * (1 - (100vw - 32px) / 475)) * -1 + 10px) !important;
-                    }
-                }
             `}</style>
 
-            <div className="hero-code-visual-container relative flex items-start justify-center gap-5 xl:gap-6">
+            <div className="relative flex items-start justify-center gap-5 xl:gap-6">
                 {/* ── 1. CODE EDITOR WITH REFERENCE 3D PERSPECTIVE TILT ── */}
-                <div className="hero-editor-scaler">
-                    <div
-                        className="hero-editor-wrapper relative w-[450px] xl:w-[475px] shrink-0 mt-7 xl:mt-8"
-                        style={{
-                            perspective: "1100px",
-                        }}
-                    >
+                <div
+                    className="relative w-[450px] xl:w-[475px] shrink-0 mt-7 xl:mt-8"
+                    style={{
+                        perspective: "1100px",
+                    }}
+                >
                     <div
                         className="relative rounded-[24px] border border-[#1E293B] backdrop-blur-2xl transition-transform duration-500"
                         style={{
@@ -360,11 +330,10 @@ export default function HeroCodeVisual() {
                         </div>
                     </div>
                 </div>
-                </div>
 
                 {/* ── 3. FLOATING TOPIC CARDS & HANDWRITTEN NOTES ── */}
                 <div
-                    className="hero-notes-wrapper flex flex-col items-start shrink-0"
+                    className="flex flex-col items-start shrink-0"
                     style={{
                         perspective: "1100px",
                     }}
