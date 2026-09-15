@@ -1878,7 +1878,7 @@ export default function Home() {
                                     algorithm.
                                 </p>
 
-                                <div className="hero-actions mt-7 flex flex-wrap items-center gap-5">
+                                <div className="hero-actions mt-7 flex flex-wrap items-center gap-5 ">
                                     {/* START LEARNING */}
                                     <button
                                         onClick={() =>
@@ -1889,7 +1889,7 @@ export default function Home() {
                         overflow-hidden
                         bg-[#F1EFE8] px-7 pr-5
                         text-sm font-semibold text-black
-                        [clip-path:polygon(0_0,100%_0,100%_78%,92%_100%,0_100%)]
+                        [clip-path:polygon(0_0,100%_0,100%_78%,92%_100%,0_100%)] 
                       "
                                     >
                                         {/* BLACK LIQUID FILL */}

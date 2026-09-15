@@ -39,8 +39,7 @@ export const chatWithAI = async (message, topic, history = []) => {
     } catch (error) {
         console.error("AI Service Error:", error);
 
-        // Request never reached the server (no internet, wrong host,
-        // backend down, CORS block, DNS failure, etc.)
+        // Request never reached the server (no internet, DNS failure, client offline)
         if (!error.response) {
             throw {
                 success: false,
@@ -59,11 +58,32 @@ export const chatWithAI = async (message, topic, history = []) => {
             };
         }
 
+        if (error.response.status === 403) {
+            throw {
+                success: false,
+                code: "FORBIDDEN",
+                message:
+                    error.response.data?.message ||
+                    "Access denied. Please check your credentials.",
+            };
+        }
+
+        if (error.response.status === 404) {
+            throw {
+                success: false,
+                code: "NOT_FOUND",
+                message:
+                    error.response.data?.message ||
+                    "The AI service endpoint was not found.",
+            };
+        }
+
         if (error.response.status === 429) {
             throw {
                 success: false,
                 code: "RATE_LIMITED",
                 message:
+                    error.response.data?.message ||
                     "Too many requests — please wait a moment and try again.",
             };
         }
@@ -76,7 +96,8 @@ export const chatWithAI = async (message, topic, history = []) => {
                 success: false,
                 code: "AI_OVERLOADED",
                 message:
-                    "The AI is currently busy handling a lot of requests. Please try again in a few seconds.",
+                    error.response.data?.message ||
+                    "AI service is temporarily unavailable due to high demand. Please try again in a moment.",
             };
         }
 

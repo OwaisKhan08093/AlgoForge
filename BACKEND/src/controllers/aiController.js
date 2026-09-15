@@ -24,18 +24,43 @@ const chatWithAI = async (req, res) => {
     } catch (error) {
         console.error("AI Controller Error:", error);
 
-        // Gemini was overloaded and retries were exhausted (see geminiService.js)
-        if (error.code === "AI_OVERLOADED") {
+        if (error.code === "AI_OVERLOADED" || error.status === 503) {
             return res.status(503).json({
                 success: false,
                 code: "AI_OVERLOADED",
                 message:
-                    "The AI is currently busy handling a lot of requests. Please try again in a few seconds.",
+                    "AI service is temporarily unavailable due to high demand. Please try again in a moment.",
+            });
+        }
+
+        if (error.code === "AI_RATE_LIMITED" || error.status === 429) {
+            return res.status(429).json({
+                success: false,
+                code: "AI_RATE_LIMITED",
+                message:
+                    "AI request limit reached. Please wait a moment before asking again.",
+            });
+        }
+
+        if (error.code === "AI_AUTH_ERROR" || error.status === 401 || error.status === 403) {
+            return res.status(403).json({
+                success: false,
+                code: "AI_AUTH_ERROR",
+                message: "AI authentication or permission failed.",
+            });
+        }
+
+        if (error.code === "AI_NOT_FOUND" || error.status === 404) {
+            return res.status(404).json({
+                success: false,
+                code: "AI_NOT_FOUND",
+                message: "AI model resource not found.",
             });
         }
 
         return res.status(500).json({
             success: false,
+            code: "AI_SERVER_ERROR",
             message: "Failed to generate AI response.",
         });
     }
