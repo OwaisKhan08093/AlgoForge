@@ -35,6 +35,8 @@ import BellmanFord from "./pages/topics/BellmanFord";
 import DynamicProgramming from "./pages/topics/Dynamicprogramming";
 import GreedyAlgorithms from "./pages/topics/GreedyAlgorithms";
 import Trie from "./pages/topics/Trie";
+import CppStl from "./pages/topics/CppStl";
+import ComplexityAnalyzer from "./pages/ComplexityAnalyzer";
 
 import IntroOverlay from "./components/IntroOverlay";
 import ScrollToTop from "./components/ScrollToTop";
@@ -86,6 +88,8 @@ const LEARNING_ROUTES = [
     "/dynamic-programming",
     "/greedy",
     "/trie",
+    "/cpp-stl",
+    "/complexity-analyzer",
 ];
 
 function App() {
@@ -195,6 +199,11 @@ function App() {
                         element={<GreedyAlgorithms />}
                     />
                     <Route path="/trie" element={<Trie />} />
+                    <Route path="/cpp-stl" element={<CppStl />} />
+                    <Route
+                        path="/complexity-analyzer"
+                        element={<ComplexityAnalyzer />}
+                    />
 
                 </Route>
 

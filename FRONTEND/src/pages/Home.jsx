@@ -11,6 +11,19 @@ const MONO = "'JetBrains Mono', monospace";
 
 const TOPICS = [
     [
+        "00",
+        "C++ STL",
+        "Standard Template Library — Learn, Visualize & Master.",
+        "/cpp-stl",
+    ],
+    [
+        "TOOL",
+        "Complexity Analyzer",
+        "Analyze code. Understand complexity. Optimize.",
+        "/complexity-analyzer",
+        true,
+    ],
+    [
         "01",
         "Arrays",
         "Build the foundation for efficient problem solving.",
@@ -1811,20 +1824,22 @@ export default function Home() {
                                         />
                                     </span>
                                     <span className="max-w-[96px] text-center text-[12px] font-medium leading-tight text-white/75 transition-colors group-hover:text-white">
-                                        {title === "Dynamic Programming"
-                                            ? "DP"
-                                            : title === "MST Algorithms"
-                                              ? "MST"
-                                              : title === "Floyd Warshall"
-                                                ? "Floyd\nWarshall"
-                                                : title === "Bellman-Ford"
-                                                  ? "Bellman\nFord"
-                                                  : title === "Dijkstra Algorithm"
-                                                    ? "Dijkstra"
-                                                    : title.replace(
-                                                          " Algorithms",
-                                                          ""
-                                                      )}
+                                        {title === "Complexity Analyzer"
+                                            ? "Complexity\nAnalyzer"
+                                            : title === "Dynamic Programming"
+                                              ? "DP"
+                                              : title === "MST Algorithms"
+                                                ? "MST"
+                                                : title === "Floyd Warshall"
+                                                  ? "Floyd\nWarshall"
+                                                  : title === "Bellman-Ford"
+                                                    ? "Bellman\nFord"
+                                                    : title === "Dijkstra Algorithm"
+                                                      ? "Dijkstra"
+                                                      : title.replace(
+                                                            " Algorithms",
+                                                            ""
+                                                        )}
                                     </span>
                                 </button>
                             );
@@ -3293,14 +3308,13 @@ export default function Home() {
               TOPICS
           ======================================================= */}
                     <div>
-                        {TOPICS.map(([no, title, desc, path]) => (
+                        {TOPICS.map(([no, title, desc, path, isTool]) => (
                             <button
                                 key={title}
                                 onClick={() => protectedNavigate(path)}
                                 data-reveal
-                                className="
+                                className={`
                   reveal
-                  
                   topic-line
                   group
                   relative
@@ -3311,14 +3325,14 @@ export default function Home() {
                   gap-4
                   overflow-hidden
                   border-t
-                  border-white/10
+                  ${isTool ? "border-white/20 bg-white/[0.02]" : "border-white/10"}
                   py-7
                   text-left
                   transition-colors
                   duration-500
                   md:grid-cols-[75px_1fr_110px]
                   md:py-8
-                "
+                `}
                             >
                                 {/* =================================================
                     LIQUID / HOVER BACKGROUND
@@ -3363,46 +3377,103 @@ export default function Home() {
                                 />
 
                                 {/* =================================================
-                    NUMBER
+                    NUMBER / TOOL BADGE
                 ================================================= */}
-                                <span
-                                    className="
-                    relative
-                    z-10
-                    text-[10px]
-                    text-white/25
-                    transition-colors
-                    duration-500
-                    group-hover:text-black/40
-                  "
-                                    style={{ fontFamily: MONO }}
-                                >
-                                    {no}
-                                </span>
+                                <div className="relative z-10">
+                                    {isTool ? (
+                                        <span
+                                            className="
+                        inline-flex
+                        items-center
+                        rounded
+                        border
+                        border-white/30
+                        bg-white/10
+                        px-1.5
+                        py-0.5
+                        text-[8px]
+                        font-medium
+                        tracking-[.16em]
+                        text-[#F1EFE8]
+                        transition-colors
+                        duration-500
+                        group-hover:border-black/30
+                        group-hover:bg-black/10
+                        group-hover:text-black
+                      "
+                                            style={{ fontFamily: MONO }}
+                                        >
+                                            TOOL
+                                        </span>
+                                    ) : (
+                                        <span
+                                            className="
+                        text-[10px]
+                        text-white/25
+                        transition-colors
+                        duration-500
+                        group-hover:text-black/40
+                      "
+                                            style={{ fontFamily: MONO }}
+                                        >
+                                            {no}
+                                        </span>
+                                    )}
+                                </div>
 
                                 {/* =================================================
                     TITLE + DESCRIPTION
                 ================================================= */}
                                 <div className="relative z-10">
-                                    <h3
-                                        className="
-                      topic-title
-                      text-3xl
-                      font-medium
-                      uppercase
-                      tracking-[-.04em]
-                      text-white
-                      transition-all
-                      duration-500
-                      ease-[cubic-bezier(.76,0,.24,1)]
-                      group-hover:translate-x-3
-                      group-hover:text-black
-                      md:text-5xl
-                      lg:text-6xl
-                    "
-                                    >
-                                        {title}
-                                    </h3>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <h3
+                                            className="
+                        topic-title
+                        text-3xl
+                        font-medium
+                        uppercase
+                        tracking-[-.04em]
+                        text-white
+                        transition-all
+                        duration-500
+                        ease-[cubic-bezier(.76,0,.24,1)]
+                        group-hover:translate-x-3
+                        group-hover:text-black
+                        md:text-5xl
+                        lg:text-6xl
+                      "
+                                        >
+                                            {title}
+                                        </h3>
+                                        {isTool && (
+                                            <span
+                                                className="
+                            inline-flex
+                            items-center
+                            gap-1.5
+                            rounded-full
+                            border
+                            border-white/15
+                            bg-white/[0.06]
+                            px-2.5
+                            py-0.5
+                            text-[8px]
+                            font-medium
+                            tracking-[.2em]
+                            text-white/60
+                            transition-colors
+                            duration-500
+                            group-hover:border-black/20
+                            group-hover:bg-black/5
+                            group-hover:text-black/70
+                          "
+                                                style={{ fontFamily: MONO }}
+                                            >
+                                                <span className="h-1.5 w-1.5 rounded-full bg-[#4D9CFF]" />
+                                                INTERACTIVE ENGINE
+                                            </span>
+                                        )}
+                                    </div>
 
                                     <p
                                         className="
@@ -3425,7 +3496,7 @@ export default function Home() {
                     ARROW
                 ================================================= */}
                                 <span
-                                    className="
+                                    className={`
                     arrow
                     relative
                     z-10
@@ -3438,9 +3509,8 @@ export default function Home() {
                     justify-center
                     justify-self-end
                     border
-                    border-white/10
+                    ${isTool ? "border-[#4D9CFF]/40 text-[#4D9CFF]" : "border-white/10 text-white/35"}
                     text-sm
-                    text-white/35
                     transition-all
                     duration-500
                     group-hover:translate-x-1
@@ -3450,7 +3520,7 @@ export default function Home() {
                     md:mr-7
                     md:h-11
                     md:w-11
-                  "
+                  `}
                                 >
                                     ↗
                                 </span>

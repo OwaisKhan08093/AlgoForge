@@ -473,7 +473,8 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                 }
 
                 .dsa-navbar.open:not(.dark-theme) .dsa-section-label,
-                .dsa-navbar.open:not(.dark-theme) .dsa-explore-label {
+                .dsa-navbar.open:not(.dark-theme) .dsa-explore-label,
+                .dsa-navbar.open:not(.dark-theme) .dsa-tools-label {
                     color: #777777;
                 }
 
@@ -607,7 +608,8 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                 }
 
                 .dsa-navbar.dark-theme.open .dsa-section-label,
-                .dsa-navbar.dark-theme.open .dsa-explore-label {
+                .dsa-navbar.dark-theme.open .dsa-explore-label,
+                .dsa-navbar.dark-theme.open .dsa-tools-label {
                     color: #9CA3AF;
                 }
 
@@ -1229,6 +1231,39 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                 }
 
                 /* =====================================================
+                   TOOLS SECTION LABEL & LINKS
+                ===================================================== */
+
+                .dsa-tools-label {
+                    margin-top: 18px;
+                    margin-bottom: 12px;
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    color: #777777;
+                    font-family: 'JetBrains Mono', monospace;
+                    font-size: 11px;
+                    font-weight: 600;
+                    letter-spacing: 0.22em;
+                    line-height: 1;
+                    text-transform: uppercase;
+                }
+
+                .dsa-tools {
+                    display: flex;
+                    align-items: center;
+                    gap: 24px;
+                    position: relative;
+                    z-index: 2;
+                }
+
+                .dsa-tools-links {
+                    display: flex;
+                    align-items: center;
+                    gap: 36px;
+                }
+
+                /* =====================================================
                    EXPLORE & USER SECTION
                 ===================================================== */
 
@@ -1527,6 +1562,10 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                         gap: 28px;
                     }
 
+                    .dsa-tools-links {
+                        gap: 28px;
+                    }
+
                     .dsa-user-section {
                         margin-left: 0;
                         width: 100%;
@@ -1611,6 +1650,11 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                     }
 
                     .dsa-explore-links {
+                        gap: 20px;
+                        flex-wrap: wrap;
+                    }
+
+                    .dsa-tools-links {
                         gap: 20px;
                         flex-wrap: wrap;
                     }
@@ -2027,6 +2071,38 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                                 </div>
                             )}
 
+                        </div>
+
+
+                        {/* TOOLS */}
+
+                        <div className="dsa-tools-label">
+                            <span>TOOLS</span>
+                            <span className="dsa-accent-line" />
+                        </div>
+
+                        <div className="dsa-tools">
+                            <div className="dsa-tools-links">
+                                <button
+                                    type="button"
+                                    className={`dsa-explore-button ${pathname === "/complexity-analyzer" ? "active" : ""}`}
+                                    onClick={() =>
+                                        goTopic("/complexity-analyzer")
+                                    }
+                                >
+                                    Complexity Analyzer <span className="dsa-explore-arrow">↗</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`dsa-explore-button ${pathname === "/cpp-stl" ? "active" : ""}`}
+                                    onClick={() =>
+                                        goTopic("/cpp-stl")
+                                    }
+                                >
+                                    C++ STL <span className="dsa-explore-arrow">↗</span>
+                                </button>
+                            </div>
                         </div>
 
 
