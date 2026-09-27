@@ -140,6 +140,7 @@ function Login() {
     const [rememberMe, setRememberMe] = useState(true);
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
     const destination = location.state?.from || "/";
 
@@ -201,7 +202,7 @@ function Login() {
 
     const handleGoogleLogin = async () => {
         setError("");
-        setSubmitting(true);
+        setGoogleSubmitting(true);
 
         try {
             const data = await googleLogin();
@@ -219,7 +220,7 @@ function Login() {
             console.error("Google login error:", err);
             setError(err.message || "Unable to sign in with Google.");
         } finally {
-            setSubmitting(false);
+            setGoogleSubmitting(false);
         }
     };
 
@@ -616,7 +617,7 @@ function Login() {
                                 <div className="pt-2">
                                     <button
                                         type="submit"
-                                        disabled={submitting}
+                                        disabled={submitting || googleSubmitting}
                                         className="
                                             group cursor-pointer relative isolate inline-flex h-13 w-full items-center justify-between
                                             overflow-hidden
@@ -683,7 +684,7 @@ function Login() {
                                 <button
                                     type="button"
                                     onClick={handleGoogleLogin}
-                                    disabled={submitting}
+                                    disabled={submitting || googleSubmitting}
                                     className="
                                         group cursor-pointer relative isolate inline-flex h-12 w-full items-center justify-center gap-3
                                         overflow-hidden
@@ -712,8 +713,12 @@ function Login() {
                                     />
 
                                     <span className="relative z-10 flex items-center gap-2.5 transition-colors duration-300 group-hover:text-black">
-                                        <GoogleIcon />
-                                        <span>Continue with Google</span>
+                                        {googleSubmitting ? (
+                                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                        ) : (
+                                            <GoogleIcon />
+                                        )}
+                                        <span>{googleSubmitting ? "Connecting to Google..." : "Continue with Google"}</span>
                                     </span>
                                 </button>
                             </div>

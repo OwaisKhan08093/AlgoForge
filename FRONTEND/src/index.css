@@ -1,6 +1,1284 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap');
 @import "tailwindcss";
 
+:root,
+[data-theme="light"] {
+  --bg-page: #FAFAF9;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F8F8F7;
+  --bg-subtle: #F4F4F5;
+  --text-main: #0F172A;
+  --text-sub: #475569;
+  --text-muted: #64748B;
+  --border-main: #E2E8F0;
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --accent-blue: #3B82F6;
+  color-scheme: light;
+}
+
+[data-theme="dark"],
+html.dark {
+  --bg-page: #090A08;
+  --bg-card: #11110F;
+  --bg-card-hover: #171815;
+  --bg-subtle: #161714;
+  --text-main: #F1EFE8;
+  --text-sub: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-main: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --accent-blue: #4D9CFF;
+  color-scheme: dark;
+}
+
 html {
   scroll-behavior: smooth;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* ==========================================================================
+   DARK MODE COMPREHENSIVE VISIBILITY & VISUALIZER REPAIRS (EXCLUDES HOME)
+   ========================================================================== */
+
+/* ── 1. Base Page Background Surfaces ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-\[\#FAFAF9\],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-\[\#FAF9F6\],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-\[\#FAFAFA\],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50:not([class*="/"]):not(button):not(td):not(th),
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-stone-50:not([class*="/"]):not(button):not(td):not(th),
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-zinc-50:not([class*="/"]):not(button):not(td):not(th),
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-gray-50:not([class*="/"]):not(button):not(td):not(th),
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-neutral-50:not([class*="/"]):not(button):not(td):not(th) {
+  background-color: #090A08 !important;
+  color: #F1EFE8 !important;
+}
+
+/* ── 2. Primary Cards, Containers & Panels ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-white:not(button):not(input):not(textarea):not(select) {
+  background-color: #11110F !important;
+  color: #F1EFE8 !important;
+}
+
+/* ── 3. Secondary / Nested Surfaces, Sub-panels, Viewports & Visualizer Containers ── */
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-slate-50/"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-stone-50/"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-zinc-50/"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-gray-50/"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-neutral-50/"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/70,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/80,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/50,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/60,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/40,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/30,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/20,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-50\/90,
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-slate-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-stone-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-stone-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-zinc-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-zinc-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-gray-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-gray-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-neutral-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-neutral-100"] {
+  background-color: #181916 !important;
+}
+
+/* ── 4. Elevated Interactive Surfaces, Inactive Nodes, Badges & Chips ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-200,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-slate-200"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-stone-200,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-stone-200"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-zinc-200,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-zinc-200"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-gray-200,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-gray-200"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-slate-300,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-slate-300"] {
+  background-color: #22231F !important;
+}
+
+/* ── 5. Text Hierarchy & Headings ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-neutral-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-black:not(.dsa-navbar *):not(.dsa-theme-toggle *) {
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-neutral-700 {
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-600,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-500,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-400,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-600,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-500,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-stone-400,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-600,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-500,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-zinc-400,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-600,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-500,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-gray-400 {
+  color: #94A3B8 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-slate-300 {
+  color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* ── 6. Luminous Semantic Colored Text ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .text-blue-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-blue-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-blue-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-blue-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-indigo-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-indigo-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-indigo-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-sky-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-sky-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-sky-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-cyan-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-cyan-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-cyan-900 {
+  color: #60A5FA !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-emerald-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-emerald-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-emerald-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-emerald-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-green-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-green-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-green-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-green-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-teal-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-teal-800 {
+  color: #34D399 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-amber-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-amber-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-amber-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-amber-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-yellow-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-yellow-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-yellow-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-yellow-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-orange-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-orange-800 {
+  color: #FBBF24 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-rose-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-rose-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-rose-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-rose-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-red-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-red-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-red-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-red-950 {
+  color: #F87171 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .text-purple-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-purple-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-purple-900,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-purple-950,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-violet-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-violet-800,
+[data-theme="dark"]:not(:has(.dsa-home)) .text-violet-900 {
+  color: #C084FC !important;
+}
+
+/* ── 7. Semantic Callout, Revision Notes, TipBox, NoteBox & Formula Cards ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-blue-50,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-blue-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-blue-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-blue-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-sky-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-cyan-50"] {
+  background-color: rgba(59, 130, 246, 0.10) !important;
+  border-color: rgba(59, 130, 246, 0.28) !important;
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-amber-50,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-amber-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-amber-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-amber-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-yellow-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-yellow-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-orange-50"] {
+  background-color: rgba(245, 158, 11, 0.10) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+  color: #CBD5E1 !important;
+}
+
+/* Advantages / Green Callouts */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-emerald-50,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-emerald-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-emerald-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-emerald-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-green-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-green-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-teal-50"] {
+  background-color: rgba(16, 185, 129, 0.10) !important;
+  border-color: rgba(16, 185, 129, 0.28) !important;
+  color: #CBD5E1 !important;
+}
+
+/* Disadvantages / Red / Rose Callouts */
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-rose-50,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-rose-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-rose-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-rose-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-red-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-red-100"] {
+  background-color: rgba(244, 63, 94, 0.10) !important;
+  border-color: rgba(244, 63, 94, 0.28) !important;
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-purple-50,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-purple-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) .bg-purple-100,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-purple-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-indigo-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-indigo-100"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="bg-violet-50"] {
+  background-color: rgba(168, 85, 247, 0.10) !important;
+  border-color: rgba(168, 85, 247, 0.28) !important;
+  color: #CBD5E1 !important;
+}
+
+/* ── 8. Visualizer Components, Matrices & Interactive Nodes ── */
+/* Inactive array cells, tree nodes, graph nodes, stack/queue items */
+[data-theme="dark"]:not(:has(.dsa-home)) .min-\[400px\]\:w-12,
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-11"][class*="h-11"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-14"][class*="h-14"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-16"][class*="h-16"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-12"][class*="h-12"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-10"][class*="h-10"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="w-9"][class*="h-9"] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Sparse Matrix and Grid Cells */
+[data-theme="dark"]:not(:has(.dsa-home)) td[class*="bg-slate-50"] {
+  background-color: #141512 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #64748B !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) td[class*="bg-blue-50"] {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+  color: #93C5FD !important;
+}
+
+/* Operation Complexity mini cards */
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="grid"] > [class*="bg-slate-50/70"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="grid"] > [class*="bg-slate-50/80"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="grid"] > [class*="bg-slate-50"] {
+  background-color: #181916 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ── 9. SVG VISUALIZERS (LINKED LISTS, TREES, BST, HEAP, BACKTRACKING, GRAPHS, QUEUE, TRIE) ── */
+
+/* SVG Text & TSPAN: High-Contrast Pure Readable Text */
+[data-theme="dark"]:not(:has(.dsa-home)) svg text,
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan {
+  fill: #F1EFE8;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#0f172a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#0F172A"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1e293b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1E293B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#334155"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#475569"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#000000"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#000"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#0f172a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#0F172A"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#1e293b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#1E293B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#334155"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#475569"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#000000"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#000"] {
+  fill: #F1EFE8 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#64748b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#64748B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#94a3b8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#94A3B8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#cbd5e1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#CBD5E1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#64748b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#64748B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#94a3b8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#94A3B8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#cbd5e1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#CBD5E1"] {
+  fill: #94A3B8 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#2563eb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#2563EB"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#3b82f6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#3B82F6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1D4ED8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1e40af"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1e3a8a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#1E3A8A"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#0369a1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#0284c7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#2563eb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#2563EB"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#3b82f6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#3B82F6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#1D4ED8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#0369a1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#0284c7"] {
+  fill: #60A5FA !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#047857"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#059669"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#10b981"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#16a34a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#22c55e"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#15803d"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#166534"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#065F46"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#065f46"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#064E3B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#047857"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#059669"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#10b981"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#16a34a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#22c55e"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#15803d"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#166534"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#065F46"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#065f46"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#064E3B"] {
+  fill: #34D399 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#d97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#D97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#f59e0b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#B45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#b45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#ea580c"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#EA580C"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#78350F"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#92400E"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#d97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#D97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#f59e0b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#B45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#b45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#ea580c"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#EA580C"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#78350F"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#92400E"] {
+  fill: #FBBF24 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#dc2626"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#DC2626"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#ef4444"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#e11d48"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#9f1239"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#7F1D1D"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#991B1B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#b91c1c"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#dc2626"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#DC2626"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#ef4444"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#e11d48"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#9f1239"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#7F1D1D"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#991B1B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#b91c1c"] {
+  fill: #FB7185 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#7C3AED"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#7c3aed"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#6D28D9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#6d28d9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#9333ea"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#9333EA"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#a855f7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#c084fc"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#581C87"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#6B21A8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#7C3AED"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#7c3aed"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#6D28D9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#6d28d9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#9333ea"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#9333EA"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#a855f7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#c084fc"] {
+  fill: #C084FC !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#ffffff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#FFFFFF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg text[fill="#fff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#ffffff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#FFFFFF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg tspan[fill="#fff"] {
+  fill: #FFFFFF !important;
+}
+
+/* SVG Node Surfaces: Normal / Default / White / Light Surfaces */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#ffffff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FFFFFF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f8fafc"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F8FAFC"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f1f5f9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F1F5F9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#ffffff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FFFFFF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f8fafc"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F8FAFC"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f1f5f9"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F1F5F9"] {
+  fill: #181916 !important;
+  stroke: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* SVG Nodes: Active / Blue / Sky States & Pills */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#eff6ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#EFF6FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#dbeafe"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#DBEAFE"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#bfdbfe"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f0f9ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F0F9FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#eff6ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#EFF6FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#dbeafe"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#DBEAFE"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#bfdbfe"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f0f9ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F0F9FF"] {
+  fill: #181916 !important;
+  stroke: #38BDF8 !important;
+}
+
+/* SVG Nodes: Success / Found / Solution / Base States (Fib & Hanoi) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f0fdf4"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F0FDF4"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#dcfce7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#DCFCE7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#d1fae5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#D1FAE5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#ecfdf5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#ECFDF5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f0fdf4"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F0FDF4"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#dcfce7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#DCFCE7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#d1fae5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#D1FAE5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#ecfdf5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#ECFDF5"] {
+  fill: #181916 !important;
+  stroke: #10B981 !important;
+}
+
+/* SVG Nodes: Error / Dead End / Pruned / Duplicate / Rose States (Fib Duplicates) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fef2f2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FEF2F2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#ffe4e6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FFE4E6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fee2e2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FEE2E2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fff1f2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FFF1F2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fef2f2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FEF2F2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#ffe4e6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FFE4E6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fee2e2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FEE2E2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fff1f2"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FFF1F2"] {
+  fill: #181916 !important;
+  stroke: #F43F5E !important;
+}
+
+/* SVG Nodes: Warning / Current / Highlight States & Amber Pills */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fef3c7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FEF3C7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fef9c3"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FEF9C3"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#ffedd5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FFEDD5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#fffbeb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FFFBEB"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fef3c7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FEF3C7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fef9c3"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FEF9C3"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#ffedd5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FFEDD5"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#fffbeb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FFFBEB"] {
+  fill: #181916 !important;
+  stroke: #F59E0B !important;
+}
+
+/* SVG Nodes: Purple / Backward Loop Pills */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f3e8ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F3E8FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#f5f3ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#F5F3FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#e9d5ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#faf5ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[fill="#FAF5FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f3e8ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F3E8FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#f5f3ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#F5F3FF"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#e9d5ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#faf5ff"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#FAF5FF"] {
+  fill: #181916 !important;
+  stroke: #A855F7 !important;
+}
+
+/* SVG Badges: HEAD, TAIL */
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#1D4ED8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#2563EB"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#2563eb"] {
+  fill: #1D4ED8 !important;
+  stroke: #3B82F6 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#B45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#b45309"] {
+  fill: #B45309 !important;
+  stroke: #F59E0B !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg rect[fill="#047857"] {
+  fill: #047857 !important;
+  stroke: #10B981 !important;
+}
+
+/* SVG Edges, Lines & Dividers */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#cbd5e1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#CBD5E1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#e2e8f0"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#E2E8F0"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#94a3b8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#94A3B8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#475569"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#64748b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#64748B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#334155"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#cbd5e1"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#e2e8f0"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#94a3b8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#475569"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#64748b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[stroke="#e2e8f0"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[stroke="#cbd5e1"] {
+  stroke: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Pointer Halos */
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[stroke="#93C5FD"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg circle[stroke="#93c5fd"] {
+  stroke: rgba(96, 165, 250, 0.5) !important;
+}
+
+/* Forward Pointer Lines & Arrows (Blue) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#3b82f6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#2563eb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#1D4ED8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#3b82f6"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#2563eb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#1D4ED8"] {
+  stroke: #3B82F6 !important;
+}
+
+/* Circular Loopback Paths (Green: tail.next -> head) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#22c55e"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#10b981"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#16a34a"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#059669"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#047857"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#22c55e"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#10b981"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#059669"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#047857"] {
+  stroke: #10B981 !important;
+}
+
+/* Error / Delete Pointer Lines (Red) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#ef4444"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#dc2626"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#e11d48"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#ef4444"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#dc2626"] {
+  stroke: #EF4444 !important;
+}
+
+/* Backward Pointer Lines (Amber: Prev pointer) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#f59e0b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#d97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#D97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#b45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#B45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#f59e0b"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#d97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#D97706"] {
+  stroke: #F59E0B !important;
+}
+
+/* Circular Doubly Backward Loop (Purple: head.prev -> tail) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#9333ea"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#a855f7"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#7C3AED"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg line[stroke="#7c3aed"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#9333ea"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#7C3AED"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg path[stroke="#7c3aed"] {
+  stroke: #A855F7 !important;
+}
+
+/* SVG Marker Head Arrows (defs marker paths) */
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#2563EB"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#2563eb"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#1D4ED8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#1d4ed8"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#3b82f6"] {
+  fill: #3B82F6 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#059669"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#047857"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#10b981"] {
+  fill: #10B981 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#D97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#d97706"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#B45309"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#b45309"] {
+  fill: #F59E0B !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#7C3AED"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#7c3aed"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#9333ea"] {
+  fill: #A855F7 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#64748B"],
+[data-theme="dark"]:not(:has(.dsa-home)) svg marker path[fill="#64748b"] {
+  fill: #94A3B8 !important;
+}
+
+/* ── 10. Buttons & Interactive Action Controls ── */
+/* Primary High-Contrast Dark Mode Buttons */
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-900:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-slate-900:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) [role="button"].bg-slate-900:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-950:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-slate-950:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-black:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-black:not(.dsa-navbar *):not(.dsa-navbar-cta) {
+  background-color: #F1EFE8 !important;
+  color: #090A08 !important;
+  border-color: #F1EFE8 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-900:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-slate-900:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) [role="button"].bg-slate-900:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-950:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-slate-950:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-black:hover:not(.dsa-navbar *):not(.dsa-navbar-cta),
+[data-theme="dark"]:not(:has(.dsa-home)) a.bg-black:hover:not(.dsa-navbar *):not(.dsa-navbar-cta) {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+}
+
+/* Container Cards using bg-slate-900 / bg-slate-950 (Not buttons) */
+[data-theme="dark"]:not(:has(.dsa-home)) div.bg-slate-900:not(.dsa-navbar *):not(button):not(a):not([role="button"]),
+[data-theme="dark"]:not(:has(.dsa-home)) div.bg-slate-950:not(.dsa-navbar *):not(button):not(a):not([role="button"]),
+[data-theme="dark"]:not(:has(.dsa-home)) section.bg-slate-900:not(.dsa-navbar *),
+[data-theme="dark"]:not(:has(.dsa-home)) div.bg-black:not(.dsa-navbar *):not(button):not(a):not([role="button"]) {
+  background-color: #181916 !important;
+  color: #F1EFE8 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Secondary Buttons */
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-white,
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-50,
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-slate-50"] {
+  background-color: #181916 !important;
+  color: #F1EFE8 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-white:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) button.bg-slate-50:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-slate-50"]:hover {
+  background-color: #22231F !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Danger / Delete Action Buttons */
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-red-50"],
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-rose-50"] {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+  color: #F87171 !important;
+  border-color: rgba(244, 63, 94, 0.3) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-red-50"]:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) button[class*="bg-rose-50"]:hover {
+  background-color: rgba(244, 63, 94, 0.22) !important;
+}
+
+/* ── 11. Form Fields, Inputs & Placeholders ── */
+[data-theme="dark"]:not(:has(.dsa-home)) input:not([type="range"]),
+[data-theme="dark"]:not(:has(.dsa-home)) textarea,
+[data-theme="dark"]:not(:has(.dsa-home)) select {
+  background-color: #181916 !important;
+  color: #F1EFE8 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) input::placeholder,
+[data-theme="dark"]:not(:has(.dsa-home)) textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 0.65 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) input:focus,
+[data-theme="dark"]:not(:has(.dsa-home)) textarea:focus,
+[data-theme="dark"]:not(:has(.dsa-home)) select:focus {
+  border-color: #4D9CFF !important;
+  box-shadow: 0 0 0 1px #4D9CFF !important;
+}
+
+/* ── 12. Borders, Dividers & Card Shadows ── */
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="border-slate-"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="border-gray-"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="border-stone-"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="border-zinc-"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="divide-slate-"],
+[data-theme="dark"]:not(:has(.dsa-home)) [class*="divide-gray-"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .border-slate-300,
+[data-theme="dark"]:not(:has(.dsa-home)) .border-slate-400,
+[data-theme="dark"]:not(:has(.dsa-home)) .border-slate-700,
+[data-theme="dark"]:not(:has(.dsa-home)) .border-slate-800 {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .shadow-2xs,
+[data-theme="dark"]:not(:has(.dsa-home)) .shadow-xs,
+[data-theme="dark"]:not(:has(.dsa-home)) .shadow-sm,
+[data-theme="dark"]:not(:has(.dsa-home)) .shadow-md,
+[data-theme="dark"]:not(:has(.dsa-home)) .shadow-lg {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* ── 13. Tables, Table Headers & Cells ── */
+[data-theme="dark"]:not(:has(.dsa-home)) table {
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) th,
+[data-theme="dark"]:not(:has(.dsa-home)) thead tr {
+  background-color: #161714 !important;
+  color: #F1EFE8 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) td {
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  color: #CBD5E1 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.035) !important;
+}
+
+/* ── 14. Code Syntax & Mathematical Formulas (KaTeX) ── */
+[data-theme="dark"]:not(:has(.dsa-home)) pre:not(.bg-transparent),
+[data-theme="dark"]:not(:has(.dsa-home)) code:not(.bg-transparent) {
+  background-color: #141512 !important;
+  color: #E2E8F0 !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .katex,
+[data-theme="dark"]:not(:has(.dsa-home)) .katex-display,
+[data-theme="dark"]:not(:has(.dsa-home)) .katex-html,
+[data-theme="dark"]:not(:has(.dsa-home)) .mord,
+[data-theme="dark"]:not(:has(.dsa-home)) .mrel,
+[data-theme="dark"]:not(:has(.dsa-home)) .mbin,
+[data-theme="dark"]:not(:has(.dsa-home)) .mopen,
+[data-theme="dark"]:not(:has(.dsa-home)) .mclose,
+[data-theme="dark"]:not(:has(.dsa-home)) .mop {
+  color: #F1EFE8 !important;
+}
+
+/* ── 15. Keyboard Shortcut Chips (kbd) ── */
+[data-theme="dark"]:not(:has(.dsa-home)) kbd {
+  background-color: #22231F !important;
+  color: #CBD5E1 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ── 16. Hover State Enhancements ── */
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-slate-50:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-slate-100:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-slate-100\/70:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-stone-50:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-stone-100:hover {
+  background-color: #1D1E1A !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-blue-50:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-blue-50\/40:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:bg-blue-50\/20:hover {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:text-slate-950:hover,
+[data-theme="dark"]:not(:has(.dsa-home)) .hover\:text-slate-900:hover {
+  color: #FFFFFF !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RECURSION TOPIC PAGE — COMPREHENSIVE DARK MODE OVERRIDES
+   Scoped strictly to .recursion-page under [data-theme="dark"]
+═══════════════════════════════════════════════════════════ */
+
+/* ── 1. Page Root & Structural Elements ── */
+[data-theme="dark"] .recursion-page {
+  background-color: #0F1110 !important;
+  color: #F1EFE8 !important;
+}
+
+/* ── 2. Playback / State Summary Card ── */
+[data-theme="dark"] .recursion-page div.bg-slate-900 {
+  background-color: #181916 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page div.bg-slate-900 .text-slate-400 {
+  color: #94A3B8 !important;
+}
+
+[data-theme="dark"] .recursion-page div.bg-slate-900 .text-blue-300 {
+  color: #60A5FA !important;
+}
+
+[data-theme="dark"] .recursion-page div.bg-slate-900 .text-amber-300 {
+  color: #FBBF24 !important;
+}
+
+[data-theme="dark"] .recursion-page div.bg-slate-900 .text-emerald-400 {
+  color: #34D399 !important;
+}
+
+/* ── 3. Phase Badges ── */
+[data-theme="dark"] .recursion-page span.bg-blue-500\/20,
+[data-theme="dark"] .recursion-page span[class*="bg-blue-500/20"] {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+  border-color: rgba(96, 165, 250, 0.4) !important;
+  color: #60A5FA !important;
+}
+
+[data-theme="dark"] .recursion-page span.bg-emerald-500\/20,
+[data-theme="dark"] .recursion-page span[class*="bg-emerald-500/20"] {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  color: #34D399 !important;
+}
+
+[data-theme="dark"] .recursion-page span.bg-purple-500\/20,
+[data-theme="dark"] .recursion-page span[class*="bg-purple-500/20"] {
+  background-color: rgba(168, 85, 247, 0.18) !important;
+  border-color: rgba(192, 132, 252, 0.4) !important;
+  color: #C084FC !important;
+}
+
+/* ── 4. Playback Controls Toolbar ── */
+[data-theme="dark"] .recursion-page .bg-slate-50.border.border-slate-200.rounded-xl,
+[data-theme="dark"] .recursion-page .bg-slate-50\/70.border.border-slate-200 {
+  background-color: #181916 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="dark"] .recursion-page button.bg-white {
+  background-color: #22231F !important;
+  color: #F1EFE8 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"] .recursion-page button.bg-white:hover {
+  background-color: #2D2E29 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+[data-theme="dark"] .recursion-page button.bg-slate-900 {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  border: 1px solid #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page button.bg-slate-900:hover {
+  background-color: #1D4ED8 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-900.text-white.font-bold {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+/* ── 5. Action / Narration Panel ── */
+[data-theme="dark"] .recursion-page .bg-blue-50\/70.border-l-3.border-blue-600,
+[data-theme="dark"] .recursion-page .bg-blue-50\/70.border-l-3,
+[data-theme="dark"] .recursion-page .bg-blue-50\/70.border-blue-600 {
+  background-color: #0F1720 !important;
+  border-left-color: #3B82F6 !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-50\/70 .text-blue-800,
+[data-theme="dark"] .recursion-page .bg-blue-50\/70 .text-blue-950 {
+  color: #60A5FA !important;
+}
+
+/* ── 6. Active Code Trace (Factorial Visualizer Left Side) ── */
+[data-theme="dark"] .recursion-page .font-mono.bg-white.p-3.rounded-lg.border.border-slate-200 {
+  background-color: #121310 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-100.font-bold.text-blue-950,
+[data-theme="dark"] .recursion-page .bg-blue-100.text-blue-950 {
+  background-color: rgba(59, 130, 246, 0.22) !important;
+  color: #93C5FD !important;
+  border-left-color: #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-emerald-100.text-emerald-950 {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  color: #6EE7B7 !important;
+  border-left-color: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-purple-100.text-purple-950 {
+  background-color: rgba(168, 85, 247, 0.22) !important;
+  color: #D8B4FE !important;
+  border-left-color: #A855F7 !important;
+}
+
+/* Vector of Execution Buttons */
+[data-theme="dark"] .recursion-page .bg-slate-100.text-slate-400 {
+  background-color: #141512 !important;
+  color: #64748B !important;
+}
+
+/* ── 7. Call Stack Frames (Factorial Visualizer Right Side) ── */
+[data-theme="dark"] .recursion-page .bg-slate-100\/80.rounded-xl.border-dashed {
+  background-color: #121310 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .bg-white.border-slate-200 {
+  background-color: #181916 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .bg-blue-50.border-2.border-blue-500 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+  border-color: #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .bg-emerald-50.border-2.border-emerald-500 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .text-slate-900 {
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .text-emerald-700 {
+  color: #34D399 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .text-purple-700 {
+  color: #C084FC !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-100\/80 .text-amber-700 {
+  color: #FBBF24 !important;
+}
+
+/* ── 8. Fibonacci Recursion Tree (FibTreeSVG) & Redundancy Map ── */
+[data-theme="dark"] .recursion-page .bg-sky-50.border.border-sky-600 {
+  background-color: rgba(2, 132, 199, 0.2) !important;
+  border-color: #0284C7 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-rose-50.border.border-rose-500 {
+  background-color: rgba(244, 63, 94, 0.2) !important;
+  border-color: #F43F5E !important;
+}
+
+[data-theme="dark"] .recursion-page .text-rose-900 {
+  color: #FB7185 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-emerald-50.border.border-emerald-500 {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  border-color: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page .text-emerald-900 {
+  color: #34D399 !important;
+}
+
+/* Fibonacci SVG Tree Specific Rules */
+[data-theme="dark"] .recursion-page svg rect[fill="#ecfdf5"] {
+  fill: #181916 !important;
+  stroke: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#fff1f2"] {
+  fill: #181916 !important;
+  stroke: #F43F5E !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#f0f9ff"] {
+  fill: #181916 !important;
+  stroke: #0284C7 !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#065f46"] {
+  fill: #34D399 !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#9f1239"] {
+  fill: #FB7185 !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#0369a1"] {
+  fill: #60A5FA !important;
+}
+
+[data-theme="dark"] .recursion-page svg line[stroke="#94a3b8"] {
+  stroke: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* ── 9. Base Case Panel & Descent/Return Diagram ── */
+[data-theme="dark"] .recursion-page .border-2.border-emerald-500.bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: #10B981 !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .border-2.border-emerald-500.bg-emerald-50 span {
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .border-2.border-emerald-500.bg-emerald-50 .bg-emerald-200\/80 {
+  background-color: rgba(16, 185, 129, 0.35) !important;
+  color: #6EE7B7 !important;
+}
+
+[data-theme="dark"] .recursion-page .border.border-blue-200.bg-white {
+  background-color: #181916 !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .border.border-purple-200.bg-white {
+  background-color: #181916 !important;
+  border-color: rgba(168, 85, 247, 0.3) !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .border-2.border-purple-500.bg-white {
+  background-color: rgba(168, 85, 247, 0.14) !important;
+  border-color: #A855F7 !important;
+  color: #F1EFE8 !important;
+}
+
+/* ── 10. Tower of Hanoi Visualizer & SVG Tree ── */
+[data-theme="dark"] .recursion-page .bg-slate-50\/70 {
+  background-color: #141512 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-300 {
+  background-color: #475569 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-300 {
+  background-color: #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-slate-400 {
+  background-color: #64748B !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-400 {
+  background-color: #60A5FA !important;
+}
+
+/* Hanoi Moving / Next Banner */
+[data-theme="dark"] .recursion-page .bg-amber-50\/90.border-amber-300 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: #F59E0B !important;
+  color: #FDE68A !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-50\/90.border-blue-300 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+  border-color: #3B82F6 !important;
+  color: #BFDBFE !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-emerald-50\/90.border-emerald-300,
+[data-theme="dark"] .recursion-page .bg-emerald-50.border-emerald-300 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: #10B981 !important;
+  color: #A7F3D0 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-50\/70.border-blue-200 {
+  background-color: #0F1720 !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+  color: #CBD5E1 !important;
+}
+
+/* Hanoi Diagnostics & Call Stack */
+[data-theme="dark"] .recursion-page .bg-blue-50.border-blue-300.text-blue-950 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  border-color: #3B82F6 !important;
+  color: #93C5FD !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-200.text-blue-900 {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-emerald-50\/70.text-emerald-900 {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
+  color: #A7F3D0 !important;
+}
+
+[data-theme="dark"] .recursion-page .bg-blue-50.text-blue-900.border-blue-300 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  border-color: #3B82F6 !important;
+  color: #BFDBFE !important;
+}
+
+/* Hanoi Tree SVG Node Overrides */
+[data-theme="dark"] .recursion-page svg rect[fill="#eff6ff"] {
+  fill: rgba(59, 130, 246, 0.16) !important;
+  stroke: #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#f0fdf4"] {
+  fill: rgba(16, 185, 129, 0.16) !important;
+  stroke: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#dbeafe"] {
+  fill: rgba(59, 130, 246, 0.2) !important;
+  stroke: #3B82F6 !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#dcfce7"] {
+  fill: rgba(16, 185, 129, 0.2) !important;
+  stroke: #10B981 !important;
+}
+
+[data-theme="dark"] .recursion-page svg rect[fill="#f8fafc"] {
+  fill: #141512 !important;
+  stroke: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#1d4ed8"] {
+  fill: #60A5FA !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#15803d"],
+[data-theme="dark"] .recursion-page svg text[fill="#166534"] {
+  fill: #34D399 !important;
+}
+
+[data-theme="dark"] .recursion-page svg text[fill="#334155"] {
+  fill: #94A3B8 !important;
+}
+
+/* ── 11. Cards, Lists & Revision Cheatsheet ── */
+[data-theme="dark"] .recursion-page .bg-white {
+  background-color: #181916 !important;
+  color: #F1EFE8 !important;
+}
+
+[data-theme="dark"] .recursion-page .border-blue-300.bg-blue-50\/60 {
+  background-color: #0F1720 !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+[data-theme="dark"] .recursion-page .border-blue-300.bg-blue-50\/60 h3 {
+  color: #93C5FD !important;
+}
+
+[data-theme="dark"] .recursion-page .border-blue-300.bg-blue-50\/60 .text-slate-900 {
+  color: #F1EFE8 !important;
 }

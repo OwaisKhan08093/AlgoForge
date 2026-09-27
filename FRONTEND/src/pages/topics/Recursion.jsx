@@ -2389,7 +2389,7 @@ export default function Recursion() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] text-slate-900 font-sans selection:bg-blue-600 selection:text-white">
+    <div className="recursion-page min-h-screen bg-[#FAFAF9] text-slate-900 font-sans selection:bg-blue-600 selection:text-white">
       <Navbar />
 
       <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">

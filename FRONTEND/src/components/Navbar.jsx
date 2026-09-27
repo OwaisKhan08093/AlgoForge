@@ -4,17 +4,26 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import ThemeToggle from "./ThemeToggle";
 
-function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
+function Navbar({ hideSpacer = false, theme: propTheme, navbarTheme, pageTheme } = {}) {
     const { pathname } = useLocation();
     const isHome = pathname === "/" || pathname === "/topics";
     const navigate = useNavigate();
     const { user, logout } = useAuth();
+    const { isDark: isGlobalDark } = useTheme();
 
     const [menuOpen, setMenuOpen] = useState(false);
-    // Dark page (Home) gets Light Navbar (isDark = false).
-    // Light pages (Internal documentation/topics) get Dark Navbar (isDark = true).
-    const [isDark, setIsDark] = useState(!isHome);
+    // On Home: follows section themes (starts light on dark hero).
+    // On non-Home pages: alternate/contrasting surface relative to page background (Dark Navbar on Light page, Light Navbar on Dark page).
+    const [isDark, setIsDark] = useState(isHome ? false : !isGlobalDark);
+
+    useEffect(() => {
+        if (!isHome) {
+            setIsDark(!isGlobalDark);
+        }
+    }, [isHome, isGlobalDark]);
 
     /* =========================================================
        LOCK PAGE SCROLL WHEN MENU IS OPEN
@@ -46,12 +55,17 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
 
     useEffect(() => {
         // 1. Explicit prop overrides if provided
-        if (navbarTheme === "light" || pageTheme === "dark" || theme === "dark-page" || theme === "navbar-light") {
+        if (navbarTheme === "light" || pageTheme === "dark" || propTheme === "dark-page" || propTheme === "navbar-light") {
             setIsDark(false);
             return;
         }
-        if (navbarTheme === "dark" || pageTheme === "light" || theme === "light-page" || theme === "navbar-dark") {
+        if (navbarTheme === "dark" || pageTheme === "light" || propTheme === "light-page" || propTheme === "navbar-dark") {
             setIsDark(true);
+            return;
+        }
+
+        if (!isHome) {
+            setIsDark(!isGlobalDark);
             return;
         }
 
@@ -62,17 +76,12 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                 );
 
             if (sections.length > 0) {
-                // For pages with defined section themes (e.g. Home):
-                let activeTheme = isHome ? "dark" : "light";
+                let activeTheme = "dark";
 
                 sections.forEach((section) => {
                     const rect =
                         section.getBoundingClientRect();
 
-                    /*
-                        Navbar is approximately 90px
-                        from the top of the viewport.
-                    */
                     if (
                         rect.top <= 100 &&
                         rect.bottom >= 100
@@ -82,14 +91,11 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                     }
                 });
 
-                // When active page section is "light", navbar must be DARK (isDark = true)
-                // When active page section is "dark", navbar must be LIGHT (isDark = false)
+                // When active section is "light", navbar must be DARK (isDark = true)
+                // When active section is "dark", navbar must be LIGHT (isDark = false)
                 setIsDark(activeTheme === "light");
             } else {
-                // For pages without [data-navbar-theme] sections:
-                // DARK PAGE (e.g. Home) -> LIGHT NAVBAR (isDark = false)
-                // LIGHT PAGE (e.g. Roadmap, Quiz, Topic pages) -> DARK NAVBAR (isDark = true)
-                setIsDark(!isHome);
+                setIsDark(false);
             }
         };
 
@@ -110,7 +116,7 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
             );
         };
 
-    }, [pathname, isHome, theme, navbarTheme, pageTheme]);
+    }, [pathname, isHome, isGlobalDark, propTheme, navbarTheme, pageTheme]);
 
 
     /* =========================================================
@@ -415,15 +421,6 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                     border-radius: 28px;
                     overflow: hidden;
                     position: relative;
-                }
-
-                /* Counteract .dsa-home page zoom (0.9) so opened Navbar on Home
-                   matches the exact full expanded height (520px) and visual width (1380px) of the Topic-page Navbar */
-                .dsa-home .dsa-navbar.open,
-                .dsa-navbar.is-home.open {
-                    height: calc(520px / 0.9);
-                    width: calc(100% - (80px / 0.9));
-                    max-width: calc(1380px / 0.9);
                 }
 
                 /* =====================================================
@@ -955,6 +952,62 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                     height: 100%;
                     display: flex;
                     align-items: center;
+                    gap: 8px;
+                }
+
+                /* =====================================================
+                   THEME TOGGLE
+                ===================================================== */
+
+                .dsa-theme-toggle {
+                    width: 40px;
+                    height: 40px;
+                    min-width: 40px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    border-radius: 999px;
+                    border: 1px solid rgba(0, 0, 0, 0.10);
+                    background: rgba(0, 0, 0, 0.04);
+                    color: #111111;
+                    cursor: pointer;
+                    padding: 0;
+                    margin: 0;
+                    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                                background-color 0.3s ease,
+                                border-color 0.3s ease,
+                                color 0.3s ease,
+                                box-shadow 0.25s ease;
+                    outline: none;
+                }
+
+                .dsa-theme-toggle:hover {
+                    transform: translateY(-1.5px);
+                    background: rgba(0, 0, 0, 0.08);
+                    border-color: rgba(0, 0, 0, 0.20);
+                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+                }
+
+                .dsa-theme-toggle:active {
+                    transform: scale(0.94);
+                }
+
+                .dsa-navbar.dark-theme:not(.open) .dsa-theme-toggle,
+                .dsa-navbar.dark-theme.open .dsa-theme-toggle {
+                    border: 1px solid rgba(255, 255, 255, 0.12);
+                    background: rgba(255, 255, 255, 0.07);
+                    color: #F1EFE8;
+                }
+
+                .dsa-navbar.dark-theme:not(.open) .dsa-theme-toggle:hover,
+                .dsa-navbar.dark-theme.open .dsa-theme-toggle:hover {
+                    background: rgba(255, 255, 255, 0.14);
+                    border-color: rgba(255, 255, 255, 0.24);
+                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+                }
+
+                .dsa-theme-toggle:focus-visible {
+                    box-shadow: 0 0 0 2px #4D9CFF;
                 }
 
                 /* =====================================================
@@ -1636,6 +1689,12 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                         font-size: 10.5px;
                     }
 
+                    .dsa-theme-toggle {
+                        width: 36px;
+                        height: 36px;
+                        min-width: 36px;
+                    }
+
                     .dsa-topic-grid {
                         grid-template-columns: 1fr;
                         gap: 18px;
@@ -1704,6 +1763,12 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                         padding: 0 8px;
                         font-size: 9.5px;
                         gap: 4px;
+                    }
+
+                    .dsa-theme-toggle {
+                        width: 30px;
+                        height: 30px;
+                        min-width: 30px;
                     }
                 }
 
@@ -1779,6 +1844,8 @@ function Navbar({ hideSpacer = false, theme, navbarTheme, pageTheme } = {}) {
                         {/* CTA */}
 
                         <div className="dsa-navbar-cta-area mr-2">
+
+                            {!isHome && <ThemeToggle isDarkNavbar={isDark} />}
 
                             <button
                                 type="button"

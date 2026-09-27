@@ -849,8 +849,12 @@ function Signup() {
                                     />
 
                                     <span className="relative z-10 flex items-center gap-2.5 transition-colors duration-300 group-hover:text-black">
-                                        <GoogleIcon />
-                                        <span>Continue with Google</span>
+                                        {googleSubmitting ? (
+                                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                        ) : (
+                                            <GoogleIcon />
+                                        )}
+                                        <span>{googleSubmitting ? "Connecting to Google..." : "Continue with Google"}</span>
                                     </span>
                                 </button>
                             </div>

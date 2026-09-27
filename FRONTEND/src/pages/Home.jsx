@@ -1340,13 +1340,33 @@ export default function Home() {
         return () => observer.disconnect();
     }, []);
 
+    const isPublicPath = (path) => {
+        if (!path) return false;
+        const p = path.toLowerCase().trim();
+        return (
+            p === "/" ||
+            p === "/topics" ||
+            p === "/arrays" ||
+            p.startsWith("/arrays/") ||
+            p === "/strings" ||
+            p.startsWith("/strings/") ||
+            p === "/login" ||
+            p === "/signup"
+        );
+    };
+
     const protectedNavigate = (path) => {
-        if (user) navigate(path);
-        else navigate("/login", { state: { from: path } });
+        if (user || isPublicPath(path)) {
+            navigate(path);
+        } else {
+            navigate("/login", { state: { from: path } });
+        }
     };
 
     return (
-        <main className="dsa-home overflow-x-hidden bg-[#090A08] text-[#F1EFE8]">
+        <>
+            <Navbar />
+            <main className="dsa-home overflow-x-hidden bg-[#090A08] text-[#F1EFE8]">
             <style>{`
         html { scroll-behavior: smooth; }
 
@@ -1792,7 +1812,6 @@ export default function Home() {
         }
       `}</style>
 
-            <Navbar />
             {/* TOPIC MARQUEE — DIRECTLY UNDER NAVBAR */}
             <section
                 data-navbar-theme="dark"
@@ -4376,5 +4395,6 @@ export default function Home() {
                 </div>
             </footer>
         </main>
+        </>
     );
 }
