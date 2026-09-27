@@ -224,7 +224,11 @@ function EditorialAlgorithmSteps({ title, marker = "HOW IT WORKS", steps, comple
 
 function LinkedListVisualizer() {
   const [listType, setListType] = useState("singly"); // "singly" | "doubly" | "circular-singly" | "circular-doubly"
-  const [nodes, setNodes] = useState(["10", "20", "30"]);
+  const [customBaseline, setCustomBaseline] = useState(["10", "20", "30", "40"]);
+  const [committedNodes, setCommittedNodes] = useState(["10", "20", "30", "40"]);
+  const [nodes, setNodes] = useState(["10", "20", "30", "40"]);
+  const [customInput, setCustomInput] = useState("10, 20, 30, 40");
+  const [inputError, setInputError] = useState("");
   const [inputVal, setInputVal] = useState("");
   const [inputPos, setInputPos] = useState("1");
 
@@ -232,11 +236,12 @@ function LinkedListVisualizer() {
   const [historySteps, setHistorySteps] = useState([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1000);
+  const [playbackSpeed] = useState(1000);
   const playTimerRef = useRef(null);
 
   const isDoubly = listType === "doubly" || listType === "circular-doubly";
   const isCircular = listType === "circular-singly" || listType === "circular-doubly";
+  const isMaxNodes = committedNodes.length >= 10;
 
   const typeLabels = {
     "singly": "Singly Linked List",
@@ -245,11 +250,14 @@ function LinkedListVisualizer() {
     "circular-doubly": "Circular Doubly",
   };
 
-  const loadSteps = (steps) => {
+  const loadSteps = (steps, newCommitted) => {
     setIsPlaying(false);
     if (playTimerRef.current) clearInterval(playTimerRef.current);
     setHistorySteps(steps);
     setStepIdx(0);
+    if (newCommitted !== undefined) {
+      setCommittedNodes(newCommitted);
+    }
     if (steps.length > 0) {
       setNodes(steps[0].nodes);
     }
@@ -294,11 +302,254 @@ function LinkedListVisualizer() {
     }
   };
 
-  // 1. Insert Head: newNode.next = HEAD, HEAD = newNode
+  // Parse & validate user input list (Strict 10-node limit)
+  const parseListInput = (raw) => {
+    if (!raw || !raw.trim()) {
+      return { error: "Please enter at least one integer value (e.g. 10, 20, 30)." };
+    }
+    const tokens = raw.trim().split(/[\s,]+/).filter(Boolean);
+    if (tokens.length === 0) {
+      return { error: "Please enter valid numeric values." };
+    }
+    if (tokens.length > 10) {
+      return { error: "Maximum 10 nodes allowed." };
+    }
+    const valid = [];
+    for (const tok of tokens) {
+      if (!/^-?\d+$/.test(tok)) {
+        return { error: `Invalid item '${tok}'. Please enter integers only (e.g. 10, 20, 30).` };
+      }
+      valid.push(String(parseInt(tok, 10)));
+    }
+    return { nodes: valid };
+  };
+
+  const handleApplyCustomList = () => {
+    const res = parseListInput(customInput);
+    if (res.error) {
+      setInputError(res.error);
+      return;
+    }
+    setInputError("");
+    const parsed = res.nodes;
+    setCustomBaseline(parsed);
+    setCommittedNodes(parsed);
+    setNodes(parsed);
+
+    const steps = [
+      {
+        nodes: parsed,
+        activeNode: 0,
+        targetNode: null,
+        highlightPointer: "HEAD",
+        opName: "Construct List",
+        currentVal: parsed[0] || "NULL",
+        targetVal: parsed[parsed.length - 1] || "NULL",
+        explanation: `Custom ${typeLabels[listType]} initialized with ${parsed.length} node(s): [ ${parsed.join(" → ")} ].`,
+      },
+    ];
+    loadSteps(steps, parsed);
+  };
+
+  const handleRandomList = () => {
+    const len = Math.floor(Math.random() * 3) + 3; // 3 to 5 nodes (always <= 10)
+    const generated = [];
+    for (let i = 0; i < len; i++) {
+      generated.push(String(Math.floor(Math.random() * 89) + 10));
+    }
+    setInputError("");
+    setCustomInput(generated.join(", "));
+    setCustomBaseline(generated);
+    setCommittedNodes(generated);
+    setNodes(generated);
+
+    const steps = [
+      {
+        nodes: generated,
+        activeNode: 0,
+        targetNode: null,
+        highlightPointer: "HEAD",
+        opName: "Generate Random List",
+        currentVal: generated[0],
+        targetVal: generated[generated.length - 1],
+        explanation: `Random ${typeLabels[listType]} generated with ${generated.length} nodes: [ ${generated.join(" → ")} ].`,
+      },
+    ];
+    loadSteps(steps, generated);
+  };
+
+  // Helper to validate single numeric input value
+  const parseSingleVal = (valStr) => {
+    if (!valStr || !valStr.trim()) {
+      return String(Math.floor(Math.random() * 89) + 10);
+    }
+    const clean = valStr.trim();
+    if (!/^-?\d+$/.test(clean)) {
+      setInputError(`Invalid value '${clean}'. Please enter an integer.`);
+      return null;
+    }
+    setInputError("");
+    return String(parseInt(clean, 10));
+  };
+
+  // 1. Forward Traversal
+  const handleTraverseForward = () => {
+    setInputError("");
+    if (committedNodes.length === 0) {
+      const steps = [
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: null,
+          opName: "Forward Traversal",
+          currentVal: "NULL",
+          targetVal: "—",
+          explanation: "Cannot traverse an empty list (HEAD is NULL).",
+        },
+      ];
+      loadSteps(steps, committedNodes);
+      return;
+    }
+
+    const steps = [];
+    for (let i = 0; i < committedNodes.length; i++) {
+      const isTailNode = i === committedNodes.length - 1;
+      steps.push({
+        nodes: committedNodes,
+        activeNode: i,
+        targetNode: null,
+        highlightPointer: "CURRENT",
+        opName: "Forward Traversal",
+        currentVal: committedNodes[i],
+        targetVal: "—",
+        explanation: isTailNode
+          ? `Node [${i}] ('${committedNodes[i]}') is TAIL. In ${isCircular ? "circular list, TAIL->next references HEAD ('" + committedNodes[0] + "')" : "singly list, TAIL->next is NULL"}.`
+          : `Visiting node [${i}]: '${committedNodes[i]}'. Advancing CURRENT = CURRENT->next to index [${i + 1}].`,
+      });
+    }
+
+    if (isCircular) {
+      steps.push({
+        nodes: committedNodes,
+        activeNode: 0,
+        targetNode: 0,
+        highlightPointer: "HEAD",
+        opName: "Forward Traversal",
+        currentVal: committedNodes[0],
+        targetVal: "—",
+        explanation: `Circular traversal loop complete: CURRENT looped back to HEAD ('${committedNodes[0]}') without infinite looping.`,
+      });
+    } else {
+      steps.push({
+        nodes: committedNodes,
+        activeNode: null,
+        targetNode: null,
+        highlightPointer: null,
+        opName: "Forward Traversal",
+        currentVal: "NULL",
+        targetVal: "—",
+        explanation: `Reached NULL terminal pointer. Forward traversal completed for all ${committedNodes.length} node(s) in O(n) time.`,
+      });
+    }
+
+    loadSteps(steps, committedNodes);
+  };
+
+  // 2. Backward Traversal (Doubly & Circular Doubly)
+  const handleTraverseBackward = () => {
+    if (!isDoubly) return;
+    setInputError("");
+    if (committedNodes.length === 0) {
+      const steps = [
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: null,
+          opName: "Backward Traversal",
+          currentVal: "NULL",
+          targetVal: "—",
+          explanation: "Cannot traverse an empty list.",
+        },
+      ];
+      loadSteps(steps, committedNodes);
+      return;
+    }
+
+    const steps = [];
+    for (let i = committedNodes.length - 1; i >= 0; i--) {
+      const isHeadNode = i === 0;
+      steps.push({
+        nodes: committedNodes,
+        activeNode: i,
+        targetNode: null,
+        highlightPointer: "CURRENT",
+        opName: "Backward Traversal",
+        currentVal: committedNodes[i],
+        targetVal: "—",
+        explanation: isHeadNode
+          ? `Node [0] ('${committedNodes[0]}') is HEAD. ${listType === "circular-doubly" ? "HEAD->prev loops back to TAIL ('" + committedNodes[committedNodes.length - 1] + "')." : "HEAD->prev is NULL."}`
+          : `Visiting node [${i}]: '${committedNodes[i]}'. Moving backward via PREV pointer to index [${i - 1}].`,
+      });
+    }
+
+    if (listType === "circular-doubly") {
+      steps.push({
+        nodes: committedNodes,
+        activeNode: committedNodes.length - 1,
+        targetNode: committedNodes.length - 1,
+        highlightPointer: "TAIL",
+        opName: "Backward Traversal",
+        currentVal: committedNodes[committedNodes.length - 1],
+        targetVal: "—",
+        explanation: `Circular Doubly backward loop complete: HEAD->prev looped back to TAIL ('${committedNodes[committedNodes.length - 1]}').`,
+      });
+    } else {
+      steps.push({
+        nodes: committedNodes,
+        activeNode: null,
+        targetNode: null,
+        highlightPointer: null,
+        opName: "Backward Traversal",
+        currentVal: "NULL",
+        targetVal: "—",
+        explanation: `Reached HEAD->prev = NULL. Backward traversal completed in O(n) linear time.`,
+      });
+    }
+
+    loadSteps(steps, committedNodes);
+  };
+
+  // 3. Insert Head: newNode.next = HEAD, HEAD = newNode (Strict 10-node limit)
   const handleInsertHead = () => {
-    const val = inputVal.trim() || String(Math.floor(Math.random() * 90) + 10);
-    const initial = [...nodes];
+    if (committedNodes.length >= 10) {
+      setInputError("Maximum 10 nodes allowed.");
+      return;
+    }
+    const val = parseSingleVal(inputVal);
+    if (!val) return;
+    setInputError("");
+    const initial = [...committedNodes];
     const newNodes = [val, ...initial];
+
+    if (initial.length === 0) {
+      const steps = [
+        {
+          nodes: [val],
+          activeNode: 0,
+          targetNode: null,
+          highlightPointer: "HEAD",
+          opName: `Insert '${val}' at Head`,
+          currentVal: val,
+          targetVal: val,
+          explanation: `Step 1: Allocate newNode '${val}'. Since list was empty, HEAD and TAIL both point to newNode '${val}'${isCircular ? ". Self loop: newNode->next = newNode" : ""}.`,
+        },
+      ];
+      loadSteps(steps, newNodes);
+      setInputVal("");
+      return;
+    }
 
     const steps = [
       {
@@ -309,7 +560,7 @@ function LinkedListVisualizer() {
         opName: `Insert '${val}' at Head`,
         currentVal: initial[0] || "NULL",
         targetVal: val,
-        explanation: `Step 1: Allocate new node with value '${val}' in memory. Its next pointer is initialized to NULL.`,
+        explanation: `Step 1: Allocate newNode with value '${val}' in heap memory. Pointers initialized.`,
       },
       {
         nodes: newNodes,
@@ -318,8 +569,8 @@ function LinkedListVisualizer() {
         highlightPointer: "HEAD",
         opName: `Insert '${val}' at Head`,
         currentVal: val,
-        targetVal: initial[0] || "NULL",
-        explanation: `Step 2: Connect newNode->next = HEAD (${initial.length > 0 ? "node '" + initial[0] + "'" : "NULL"})${isDoubly && initial.length > 0 ? ", and set old HEAD's prev = newNode" : ""}.`,
+        targetVal: initial[0],
+        explanation: `Step 2: Connect newNode->next = HEAD ('${initial[0]}')${isDoubly ? ", and set old HEAD->prev = newNode" : ""}${isCircular ? ". In circular list, TAIL->next remains wired to loop to new HEAD" : ""}.`,
       },
       {
         nodes: newNodes,
@@ -329,23 +580,28 @@ function LinkedListVisualizer() {
         opName: `Insert '${val}' at Head`,
         currentVal: val,
         targetVal: val,
-        explanation: `Step 3: Advance HEAD to point directly to the newly allocated node '${val}'. Insertion complete in O(1) time.`,
+        explanation: `Step 3: Advance HEAD to point directly to newNode '${val}'. TAIL remains '${newNodes[newNodes.length - 1]}'. Insertion complete in O(1) time.`,
       },
     ];
-    loadSteps(steps);
+    loadSteps(steps, newNodes);
     setInputVal("");
   };
 
-  // 2. Insert Tail: walk to tail, tail.next = newNode
+  // 4. Insert Tail: walk/point to tail, tail.next = newNode (Strict 10-node limit)
   const handleInsertTail = () => {
-    const val = inputVal.trim() || String(Math.floor(Math.random() * 90) + 10);
-    const initial = [...nodes];
-    const newNodes = [...initial, val];
-
+    if (committedNodes.length >= 10) {
+      setInputError("Maximum 10 nodes allowed.");
+      return;
+    }
+    const val = parseSingleVal(inputVal);
+    if (!val) return;
+    setInputError("");
+    const initial = [...committedNodes];
     if (initial.length === 0) {
       handleInsertHead();
       return;
     }
+    const newNodes = [...initial, val];
 
     const steps = [
       {
@@ -356,7 +612,7 @@ function LinkedListVisualizer() {
         opName: `Insert '${val}' at Tail`,
         currentVal: initial[initial.length - 1],
         targetVal: val,
-        explanation: `Step 1: Locate the current TAIL node ('${initial[initial.length - 1]}'). Allocate new node '${val}'.`,
+        explanation: `Step 1: Locate the current TAIL node ('${initial[initial.length - 1]}'). Allocate newNode '${val}'.`,
       },
       {
         nodes: newNodes,
@@ -366,7 +622,7 @@ function LinkedListVisualizer() {
         opName: `Insert '${val}' at Tail`,
         currentVal: initial[initial.length - 1],
         targetVal: val,
-        explanation: `Step 2: Rewire TAIL->next to reference newNode '${val}'${isDoubly ? ", and newNode->prev = old TAIL" : ""}${isCircular ? ". Connect newNode->next back to HEAD" : ""}.`,
+        explanation: `Step 2: Connect old TAIL->next = newNode '${val}'${isDoubly ? ", and set newNode->prev = old TAIL" : ""}${isCircular ? ". Wire newNode->next back to HEAD ('" + initial[0] + "')" : ""}${listType === "circular-doubly" ? " and HEAD->prev = newNode" : ""}.`,
       },
       {
         nodes: newNodes,
@@ -376,41 +632,50 @@ function LinkedListVisualizer() {
         opName: `Insert '${val}' at Tail`,
         currentVal: val,
         targetVal: val,
-        explanation: `Step 3: Update TAIL pointer to the new node '${val}'. O(1) time with maintained tail pointer.`,
+        explanation: `Step 3: Update TAIL pointer to point to newly appended node '${val}'. HEAD remains '${newNodes[0]}'. O(1) time complexity with tail pointer.`,
       },
     ];
-    loadSteps(steps);
+    loadSteps(steps, newNodes);
     setInputVal("");
   };
 
-  // 3. Insert at Position: traverse, change pred.next, set newNode.next
+  // 5. Insert at Position (0-indexed, Strict 10-node limit)
   const handleInsertAtPosition = () => {
-    const val = inputVal.trim() || String(Math.floor(Math.random() * 90) + 10);
-    let pos = parseInt(inputPos, 10);
-    if (isNaN(pos) || pos < 0) pos = 0;
-    if (pos >= nodes.length) {
-      handleInsertTail();
+    if (committedNodes.length >= 10) {
+      setInputError("Maximum 10 nodes allowed.");
       return;
     }
-    if (pos === 0) {
+    const val = parseSingleVal(inputVal);
+    if (!val) return;
+    let pos = parseInt(inputPos, 10);
+    if (isNaN(pos) || pos < 0 || pos > committedNodes.length) {
+      setInputError(`Position must be between 0 and ${committedNodes.length}.`);
+      return;
+    }
+    setInputError("");
+    if (pos === 0 || committedNodes.length === 0) {
       handleInsertHead();
       return;
     }
+    if (pos === committedNodes.length) {
+      handleInsertTail();
+      return;
+    }
 
-    const initial = [...nodes];
+    const initial = [...committedNodes];
     const steps = [];
 
-    // Traverse
+    // Traverse up to predecessor
     for (let i = 0; i < pos; i++) {
       steps.push({
         nodes: initial,
         activeNode: i,
         targetNode: null,
         highlightPointer: "CURRENT",
-        opName: `Insert '${val}' at Position ${pos}`,
+        opName: `Insert '${val}' at Pos ${pos}`,
         currentVal: initial[i],
         targetVal: val,
-        explanation: `Traversing: CURRENT pointer is at node [${i}] (value: '${initial[i]}'). Walking forward to insertion point ${pos}...`,
+        explanation: `Traversing: CURRENT is at node [${i}] ('${initial[i]}'). Moving forward to predecessor at index [${pos - 1}]...`,
       });
     }
 
@@ -422,10 +687,10 @@ function LinkedListVisualizer() {
       activeNode: pos,
       targetNode: pos + 1,
       highlightPointer: "CURRENT",
-      opName: `Insert '${val}' at Position ${pos}`,
+      opName: `Insert '${val}' at Pos ${pos}`,
       currentVal: initial[pos - 1],
       targetVal: val,
-      explanation: `Step 2: Splicing pointers: set newNode('${val}')->next = node '${initial[pos]}'. Then rewire predecessor '${initial[pos - 1]}')->next = newNode.`,
+      explanation: `Step 2: Splicing pointers: newNode('${val}')->next = node [${pos}] ('${initial[pos]}'). Predecessor ('${initial[pos - 1]}')->next = newNode${isDoubly ? ", with bidirectional prev links updated" : ""}.`,
     });
 
     steps.push({
@@ -433,22 +698,66 @@ function LinkedListVisualizer() {
       activeNode: pos,
       targetNode: null,
       highlightPointer: "CURRENT",
-      opName: `Insert '${val}' at Position ${pos}`,
+      opName: `Insert '${val}' at Pos ${pos}`,
       currentVal: val,
       targetVal: val,
-      explanation: `Step 3: New node '${val}' successfully linked at index ${pos}. List size is now ${inserted.length}.`,
+      explanation: `Step 3: Node '${val}' successfully linked at index [${pos}]. Total list size is now ${inserted.length}.`,
     });
 
-    loadSteps(steps);
+    loadSteps(steps, inserted);
     setInputVal("");
   };
 
-  // 4. Delete Head
+  // 6. Delete Head
   const handleDeleteHead = () => {
-    if (nodes.length === 0) return;
-    const initial = [...nodes];
+    setInputError("");
+    if (committedNodes.length === 0) {
+      const steps = [
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: null,
+          opName: "Delete Head",
+          currentVal: "NULL",
+          targetVal: "—",
+          explanation: "Cannot delete from an empty list (HEAD is NULL).",
+        },
+      ];
+      loadSteps(steps, []);
+      return;
+    }
+
+    const initial = [...committedNodes];
     const removed = initial[0];
     const remaining = initial.slice(1);
+
+    if (initial.length === 1) {
+      const steps = [
+        {
+          nodes: initial,
+          activeNode: 0,
+          targetNode: null,
+          highlightPointer: "HEAD",
+          opName: "Delete Head",
+          currentVal: removed,
+          targetVal: removed,
+          explanation: `Step 1: Point temp pointer to HEAD node '${removed}' (the only node in the list).`,
+        },
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: "HEAD",
+          opName: "Delete Head",
+          currentVal: "NULL",
+          targetVal: removed,
+          explanation: `Step 2: Set HEAD = NULL and TAIL = NULL. Deallocate node '${removed}' via free(). List is now empty.`,
+        },
+      ];
+      loadSteps(steps, []);
+      return;
+    }
 
     const steps = [
       {
@@ -463,13 +772,13 @@ function LinkedListVisualizer() {
       },
       {
         nodes: remaining,
-        activeNode: remaining.length > 0 ? 0 : null,
+        activeNode: 0,
         targetNode: null,
         highlightPointer: "HEAD",
         opName: "Delete Head",
-        currentVal: remaining[0] || "NULL",
+        currentVal: remaining[0],
         targetVal: removed,
-        explanation: `Step 2: Advance HEAD to head->next ('${remaining[0] || "NULL"}')${isDoubly && remaining.length > 0 ? ". Set new head->prev = NULL" : ""}${isCircular && remaining.length > 0 ? ". Update TAIL->next to point to new HEAD" : ""}.`,
+        explanation: `Step 2: Advance HEAD to head->next ('${remaining[0]}')${isDoubly ? ". Set new HEAD->prev = NULL" : ""}${isCircular ? ". Update TAIL->next to point to new HEAD ('" + remaining[0] + "')" : ""}${listType === "circular-doubly" ? ", and set new HEAD->prev = TAIL" : ""}.`,
       },
       {
         nodes: remaining,
@@ -477,22 +786,26 @@ function LinkedListVisualizer() {
         targetNode: null,
         highlightPointer: null,
         opName: "Delete Head",
-        currentVal: remaining[0] || "NULL",
+        currentVal: remaining[0],
         targetVal: removed,
-        explanation: `Step 3: Deallocate memory for node '${removed}' via free(). O(1) time complexity.`,
+        explanation: `Step 3: Deallocate memory for deleted node '${removed}' via free(). O(1) time complexity.`,
       },
     ];
-    loadSteps(steps);
+    loadSteps(steps, remaining);
   };
 
-  // 5. Delete Tail
+  // 7. Delete Tail
   const handleDeleteTail = () => {
-    if (nodes.length === 0) return;
-    if (nodes.length === 1) {
+    setInputError("");
+    if (committedNodes.length === 0) {
+      setInputError("Cannot delete from an empty list.");
+      return;
+    }
+    if (committedNodes.length === 1) {
       handleDeleteHead();
       return;
     }
-    const initial = [...nodes];
+    const initial = [...committedNodes];
     const removed = initial[initial.length - 1];
     const remaining = initial.slice(0, -1);
 
@@ -505,7 +818,7 @@ function LinkedListVisualizer() {
         opName: "Delete Tail",
         currentVal: initial[initial.length - 2],
         targetVal: removed,
-        explanation: `Step 1: Traverse to second-to-last node ('${initial[initial.length - 2]}') to prepare disconnect.`,
+        explanation: `Step 1: Traverse to second-to-last node ('${initial[initial.length - 2]}') to prepare disconnection of TAIL.`,
       },
       {
         nodes: remaining,
@@ -515,7 +828,7 @@ function LinkedListVisualizer() {
         opName: "Delete Tail",
         currentVal: remaining[remaining.length - 1],
         targetVal: removed,
-        explanation: `Step 2: Set second-to-last node's next = ${isCircular ? "HEAD ('" + remaining[0] + "')" : "NULL"}. Update TAIL pointer.`,
+        explanation: `Step 2: Set second-to-last node's next = ${isCircular ? "HEAD ('" + remaining[0] + "')" : "NULL"}${listType === "circular-doubly" ? " and HEAD->prev = new TAIL" : ""}. Update TAIL to point to '${remaining[remaining.length - 1]}'.`,
       },
       {
         nodes: remaining,
@@ -525,32 +838,118 @@ function LinkedListVisualizer() {
         opName: "Delete Tail",
         currentVal: remaining[remaining.length - 1],
         targetVal: removed,
-        explanation: `Step 3: Free node '${removed}'. Tail deletion complete.`,
+        explanation: `Step 3: Free memory for deleted node '${removed}'. Tail deletion complete in O(n) (Singly) / O(1) (Doubly with tail->prev).`,
       },
     ];
-    loadSteps(steps);
+    loadSteps(steps, remaining);
   };
 
-  // 6. Search / Traversal: CURRENT moves through nodes
+  // 8. Delete at Position (0-indexed)
+  const handleDeleteAtPosition = () => {
+    if (committedNodes.length === 0) {
+      setInputError("Cannot delete from an empty list.");
+      return;
+    }
+    let pos = parseInt(inputPos, 10);
+    if (isNaN(pos) || pos < 0 || pos >= committedNodes.length) {
+      setInputError(`Position must be between 0 and ${committedNodes.length - 1}.`);
+      return;
+    }
+    setInputError("");
+    if (pos === 0) {
+      handleDeleteHead();
+      return;
+    }
+    if (pos === committedNodes.length - 1) {
+      handleDeleteTail();
+      return;
+    }
+
+    const initial = [...committedNodes];
+    const removed = initial[pos];
+    const remaining = [...initial.slice(0, pos), ...initial.slice(pos + 1)];
+    const steps = [];
+
+    // Traverse up to predecessor
+    for (let i = 0; i < pos; i++) {
+      steps.push({
+        nodes: initial,
+        activeNode: i,
+        targetNode: null,
+        highlightPointer: "CURRENT",
+        opName: `Delete at Pos ${pos}`,
+        currentVal: initial[i],
+        targetVal: removed,
+        explanation: `Traversing: CURRENT is at node [${i}] ('${initial[i]}'). Moving forward to predecessor at index [${pos - 1}]...`,
+      });
+    }
+
+    // Bypass node
+    steps.push({
+      nodes: remaining,
+      activeNode: pos > 0 ? pos - 1 : 0,
+      targetNode: null,
+      highlightPointer: "PREV",
+      opName: `Delete at Pos ${pos}`,
+      currentVal: initial[pos - 1],
+      targetVal: removed,
+      explanation: `Step 2: Bypass node '${removed}': set predecessor ('${initial[pos - 1]}')->next = successor ('${initial[pos + 1]}'${isDoubly ? ") and successor->prev = predecessor" : ""}).`,
+    });
+
+    // Free node
+    steps.push({
+      nodes: remaining,
+      activeNode: null,
+      targetNode: null,
+      highlightPointer: null,
+      opName: `Delete at Pos ${pos}`,
+      currentVal: remaining[pos - 1] || "NULL",
+      targetVal: removed,
+      explanation: `Step 3: Deallocate memory for deleted node '${removed}' via free(). Deletion at index [${pos}] complete.`,
+    });
+
+    loadSteps(steps, remaining);
+  };
+
+  // 9. Search: Linear traversal comparison (does not mutate list)
   const handleSearch = () => {
-    const target = inputVal.trim();
-    if (!target) return;
-    if (nodes.length === 0) return;
+    const target = inputVal.trim() || (committedNodes.length > 0 ? committedNodes[0] : "");
+    if (!target) {
+      setInputError("Please enter a search value in the 'Val' field.");
+      return;
+    }
+    setInputError("");
+    if (committedNodes.length === 0) {
+      const steps = [
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: null,
+          opName: `Search '${target}'`,
+          currentVal: "NULL",
+          targetVal: target,
+          explanation: "Cannot search in an empty list.",
+        },
+      ];
+      loadSteps(steps, committedNodes);
+      return;
+    }
 
     const steps = [];
     let foundIdx = -1;
 
-    for (let i = 0; i < nodes.length; i++) {
-      const isMatch = nodes[i] === target;
+    for (let i = 0; i < committedNodes.length; i++) {
+      const isMatch = committedNodes[i] === target;
       steps.push({
-        nodes,
+        nodes: committedNodes,
         activeNode: i,
         targetNode: isMatch ? i : null,
         highlightPointer: "CURRENT",
         opName: `Search '${target}'`,
-        currentVal: nodes[i],
+        currentVal: committedNodes[i],
         targetVal: target,
-        explanation: `Comparing node [${i}]: '${nodes[i]}' === '${target}'? ${isMatch ? "MATCH FOUND! Traversal terminates." : "No match, advancing pointer..."}`,
+        explanation: `Comparing node [${i}]: '${committedNodes[i]}' === '${target}'? ${isMatch ? "MATCH FOUND! Search terminates successfully." : "No match, advancing CURRENT = CURRENT->next..."}`,
       });
       if (isMatch) {
         foundIdx = i;
@@ -560,25 +959,113 @@ function LinkedListVisualizer() {
 
     if (foundIdx === -1) {
       steps.push({
-        nodes,
+        nodes: committedNodes,
         activeNode: null,
         targetNode: null,
         highlightPointer: null,
         opName: `Search '${target}'`,
         currentVal: "NULL",
-        targetVal: target,
-        explanation: `Reached terminal ${isCircular ? "loopback" : "NULL"}. Value '${target}' not found in the list (O(n) worst-case).`,
+        targetVal: "Not Found",
+        explanation: `Reached terminal ${isCircular ? "circular loopback" : "NULL"}. Value '${target}' not found in the list (O(n) linear search).`,
       });
     }
 
-    loadSteps(steps);
+    loadSteps(steps, committedNodes);
+  };
+
+  // 10. Reverse: Iterative 3-pointer linked list reversal
+  const handleReverse = () => {
+    setInputError("");
+    if (committedNodes.length === 0) {
+      const steps = [
+        {
+          nodes: [],
+          activeNode: null,
+          targetNode: null,
+          highlightPointer: null,
+          opName: "Reverse List",
+          currentVal: "NULL",
+          targetVal: "—",
+          explanation: "Cannot reverse an empty list.",
+        },
+      ];
+      loadSteps(steps, []);
+      return;
+    }
+
+    if (committedNodes.length === 1) {
+      const steps = [
+        {
+          nodes: committedNodes,
+          activeNode: 0,
+          targetNode: null,
+          highlightPointer: "HEAD",
+          opName: "Reverse List",
+          currentVal: committedNodes[0],
+          targetVal: committedNodes[0],
+          explanation: `A single-node list is already reversed (HEAD = TAIL = '${committedNodes[0]}').`,
+        },
+      ];
+      loadSteps(steps, committedNodes);
+      return;
+    }
+
+    const initial = [...committedNodes];
+    const reversed = [...committedNodes].reverse();
+    const steps = [];
+
+    // Step 0: Pointer init
+    steps.push({
+      nodes: initial,
+      activeNode: 0,
+      targetNode: null,
+      highlightPointer: "HEAD",
+      opName: "Reverse List",
+      currentVal: initial[0],
+      targetVal: "—",
+      explanation: "Step 0 (Initialization): Initialize 3 pointers: prev = NULL, current = HEAD ('" + initial[0] + "'), next = NULL.",
+    });
+
+    // Step-by-step inversion
+    for (let i = 0; i < initial.length; i++) {
+      const currVal = initial[i];
+      const nextVal = i + 1 < initial.length ? initial[i + 1] : (isCircular ? initial[0] : "NULL");
+      const prevVal = i > 0 ? initial[i - 1] : "NULL";
+
+      steps.push({
+        nodes: initial,
+        activeNode: i,
+        targetNode: i > 0 ? i - 1 : null,
+        highlightPointer: "CURRENT",
+        opName: "Reverse List",
+        currentVal: currVal,
+        targetVal: prevVal,
+        explanation: `Step ${i + 1}: At node [${i}] ('${currVal}'): 1. Save next = current->next ('${nextVal}'). 2. Invert link: current->next = prev ('${prevVal}'${isDoubly ? ", current->prev = next" : ""}). 3. Advance: prev = current ('${currVal}'), current = next.`,
+      });
+    }
+
+    // Final state
+    steps.push({
+      nodes: reversed,
+      activeNode: 0,
+      targetNode: null,
+      highlightPointer: "HEAD",
+      opName: "Reverse List",
+      currentVal: reversed[0],
+      targetVal: reversed[reversed.length - 1],
+      explanation: `Final Step: Update HEAD = prev ('${reversed[0]}') and TAIL = '${reversed[reversed.length - 1]}'${isCircular ? ". Connect new TAIL->next back to new HEAD ('" + reversed[0] + "')" : ""}${listType === "circular-doubly" ? " and new HEAD->prev = new TAIL" : ""}. Reversal complete in O(n) time and O(1) space.`,
+    });
+
+    loadSteps(steps, reversed);
   };
 
   const handleReset = () => {
-    setNodes(["10", "20", "30"]);
+    setCommittedNodes(customBaseline);
+    setNodes(customBaseline);
     setHistorySteps([]);
     setStepIdx(0);
     setIsPlaying(false);
+    setInputError("");
     if (playTimerRef.current) clearInterval(playTimerRef.current);
   };
 
@@ -589,7 +1076,7 @@ function LinkedListVisualizer() {
     highlightPointer: null,
     currentVal: nodes[0] || "NULL",
     targetVal: "—",
-    explanation: `Select an operation above to execute step-by-step pointer manipulation on ${typeLabels[listType]}.`,
+    explanation: `Select an operation below or enter custom Linked List Values to execute step-by-step pointer manipulation on ${typeLabels[listType]}.`,
   };
 
   return (
@@ -614,6 +1101,8 @@ function LinkedListVisualizer() {
                 setListType(key);
                 setHistorySteps([]);
                 setStepIdx(0);
+                setIsPlaying(false);
+                setInputError("");
               }}
               className={`px-3 py-1 text-xs font-mono font-bold transition-all cursor-pointer rounded-md ${
                 listType === key
@@ -627,12 +1116,47 @@ function LinkedListVisualizer() {
         </div>
       </div>
 
-      {/* ── REAL DATA STRUCTURE CANVAS (NO ARTIFICIAL BOXES, NO SCROLLBAR) ── */}
+      {/* ── CUSTOM USER INPUT BAR ── */}
+      <div className="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-slate-200/80">
+        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-700">
+          Linked List Values:
+        </span>
+        <input
+          type="text"
+          value={customInput}
+          onChange={(e) => {
+            setCustomInput(e.target.value);
+            if (inputError) setInputError("");
+          }}
+          onKeyDown={(e) => e.key === "Enter" && handleApplyCustomList()}
+          placeholder="e.g. 10, 20, 30, 40, 50"
+          className="flex-1 min-w-[170px] max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none focus:border-slate-900"
+        />
+        <button
+          onClick={handleApplyCustomList}
+          className="cursor-pointer px-3 py-1.5 rounded bg-slate-900 hover:bg-black text-white text-xs font-mono font-bold transition-all"
+        >
+          Build List
+        </button>
+        <button
+          onClick={handleRandomList}
+          className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-mono font-bold transition-all"
+        >
+          🎲 Random
+        </button>
+        {inputError && (
+          <span className="text-xs font-mono text-red-600 font-semibold w-full sm:w-auto">
+            {inputError}
+          </span>
+        )}
+      </div>
+
+      {/* ── REAL DATA STRUCTURE CANVAS (NATURAL RESPONSIVE WRAP, NO SCROLLBAR) ── */}
       <div className="w-full py-8 px-2 sm:px-4 flex flex-col items-center justify-center min-h-[190px]">
         {nodes.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-6">
             <span className="font-mono text-sm font-bold text-slate-800">HEAD = NULL (Empty List)</span>
-            <p className="text-xs text-slate-500 mt-1">Insert a node to initialize the list.</p>
+            <p className="text-xs text-slate-500 mt-1">Insert a node or build custom Linked List Values above to initialize the list.</p>
           </div>
         ) : (
           <div className="w-full flex flex-col items-center">
@@ -641,8 +1165,8 @@ function LinkedListVisualizer() {
               <div className="w-full max-w-xl flex items-center justify-center gap-2 mb-4 text-xs font-mono text-purple-800 bg-purple-50/70 border border-purple-200/70 py-1 px-4 rounded-full">
                 <span className="font-bold">⟲</span>
                 <span>
-                  <strong>Circular Loop:</strong> TAIL-&gt;next points back to HEAD
-                  {listType === "circular-doubly" ? " & HEAD-&gt;prev points to TAIL" : ""}
+                  <strong>Circular Loop:</strong> TAIL-&gt;next points back to HEAD ('{nodes[0]}')
+                  {listType === "circular-doubly" ? ` & HEAD->prev points to TAIL ('${nodes[nodes.length - 1]}')` : ""}
                 </span>
               </div>
             )}
@@ -811,8 +1335,10 @@ function LinkedListVisualizer() {
             <span className="font-bold text-slate-900">{nodes[nodes.length - 1] || "NULL"}</span>
           </div>
           <div>
-            <span className="text-slate-500 uppercase font-semibold mr-1.5">SIZE:</span>
-            <span className="font-bold text-slate-900">{nodes.length}</span>
+            <span className="text-slate-500 uppercase font-semibold mr-1.5">NODES:</span>
+            <span className={`font-bold ${nodes.length >= 10 ? "text-amber-700" : "text-slate-900"}`}>
+              {nodes.length} / 10
+            </span>
           </div>
         </div>
       </div>
@@ -825,32 +1351,33 @@ function LinkedListVisualizer() {
         </p>
       </div>
 
-      {/* ── COMPACT CONTROLS & ACTION BUTTONS (NO NESTED BOXES) ── */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between pt-1">
-        {/* Input Parameters */}
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleInsertTail()}
-            placeholder="Val (e.g. 15)"
-            className="w-24 sm:w-28 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none focus:border-slate-900"
-          />
-          <div className="flex items-center border border-slate-300 rounded-lg px-2 py-1 bg-white">
-            <span className="text-[10px] font-mono text-slate-500 mr-1 font-bold">POS:</span>
+      {/* ── COMPACT CONTROLS & ACTION BUTTONS ── */}
+      <div className="flex flex-col gap-3 pt-1">
+        {/* Row 1: Parameters + Stepper Playback Buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
             <input
-              type="number"
-              min="0"
-              max={Math.max(0, nodes.length)}
-              value={inputPos}
-              onChange={(e) => setInputPos(e.target.value)}
-              className="w-10 text-xs font-mono font-bold text-slate-900 focus:outline-none"
+              type="text"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleInsertTail()}
+              placeholder="Val (e.g. 15)"
+              className="w-24 sm:w-28 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono text-slate-900 focus:outline-none focus:border-slate-900"
             />
+            <div className="flex items-center border border-slate-300 rounded-lg px-2 py-1 bg-white">
+              <span className="text-[10px] font-mono text-slate-500 mr-1 font-bold">POS:</span>
+              <input
+                type="number"
+                min="0"
+                max={Math.max(0, nodes.length)}
+                value={inputPos}
+                onChange={(e) => setInputPos(e.target.value)}
+                className="w-10 text-xs font-mono font-bold text-slate-900 focus:outline-none"
+              />
+            </div>
           </div>
 
-          {/* Stepper Playback Buttons */}
-          <div className="flex items-center gap-1 ml-2">
+          <div className="flex items-center gap-1">
             <button
               onClick={stepPrev}
               disabled={stepIdx === 0 || historySteps.length === 0}
@@ -879,30 +1406,52 @@ function LinkedListVisualizer() {
             <button
               onClick={handleReset}
               className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-200 text-slate-600 hover:text-slate-900 text-xs font-mono ml-1"
-              title="Reset list"
+              title="Reset list to current baseline"
             >
               Reset
             </button>
           </div>
         </div>
 
-        {/* Action Trigger Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Row 2: Comprehensive Linked List Operations */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <button
+            onClick={handleTraverseForward}
+            className="cursor-pointer px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-mono font-bold transition-all"
+            title="Traverse list forward from head to tail"
+          >
+            🚶 Traverse
+          </button>
+          {isDoubly && (
+            <button
+              onClick={handleTraverseBackward}
+              className="cursor-pointer px-2.5 py-1.5 rounded bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-mono font-bold transition-all"
+              title="Traverse doubly linked list backward from tail to head"
+            >
+              ◀ Rev-Trav
+            </button>
+          )}
           <button
             onClick={handleInsertHead}
-            className="cursor-pointer px-2.5 py-1.5 rounded bg-blue-700 hover:bg-blue-800 text-white text-xs font-mono font-bold transition-all"
+            disabled={isMaxNodes}
+            className="cursor-pointer px-2.5 py-1.5 rounded bg-blue-700 hover:bg-blue-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-mono font-bold transition-all"
+            title={isMaxNodes ? "Maximum 10 nodes allowed" : "Insert at Head"}
           >
             + Head
           </button>
           <button
             onClick={handleInsertTail}
-            className="cursor-pointer px-2.5 py-1.5 rounded bg-slate-900 hover:bg-black text-white text-xs font-mono font-bold transition-all"
+            disabled={isMaxNodes}
+            className="cursor-pointer px-2.5 py-1.5 rounded bg-slate-900 hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-mono font-bold transition-all"
+            title={isMaxNodes ? "Maximum 10 nodes allowed" : "Insert at Tail"}
           >
             + Tail
           </button>
           <button
             onClick={handleInsertAtPosition}
-            className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-mono font-bold transition-all"
+            disabled={isMaxNodes}
+            className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 text-xs font-mono font-bold transition-all"
+            title={isMaxNodes ? "Maximum 10 nodes allowed" : "Insert at Position"}
           >
             + At Pos
           </button>
@@ -919,10 +1468,23 @@ function LinkedListVisualizer() {
             − Tail
           </button>
           <button
+            onClick={handleDeleteAtPosition}
+            className="cursor-pointer px-2 py-1.5 rounded border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-mono font-bold transition-all"
+          >
+            − At Pos
+          </button>
+          <button
             onClick={handleSearch}
             className="cursor-pointer px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-mono font-bold transition-all"
           >
             🔍 Search
+          </button>
+          <button
+            onClick={handleReverse}
+            className="cursor-pointer px-2.5 py-1.5 rounded bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-mono font-bold transition-all"
+            title="Invert next (and prev) pointers in-place"
+          >
+            🔄 Reverse
           </button>
         </div>
       </div>
@@ -2601,6 +3163,1441 @@ function CircularDoublyDeepDiveDiagram() {
 }
 
 /* ──────────────────────────────────────────────────────────
+   ADVANCED ALGORITHM VISUALIZER 01: FIND MIDDLE NODE
+   (Fast & Slow Pointer Technique / Tortoise & Hare)
+────────────────────────────────────────────────────────── */
+
+function FindMiddleVisualizer() {
+  const [customInput, setCustomInput] = useState("10, 20, 30, 40, 50");
+  const [nodes, setNodes] = useState(["10", "20", "30", "40", "50"]);
+  const [inputError, setInputError] = useState("");
+  const [stepIdx, setStepIdx] = useState(0);
+  const [historySteps, setHistorySteps] = useState([]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1000);
+  const playTimerRef = useRef(null);
+
+  const generateSteps = (list) => {
+    if (list.length === 0) {
+      return [
+        {
+          slow: null,
+          fast: null,
+          middle: null,
+          status: "Empty List",
+          explanation: "Cannot find middle of an empty list (HEAD is NULL).",
+        },
+      ];
+    }
+    if (list.length === 1) {
+      return [
+        {
+          slow: 0,
+          fast: 0,
+          middle: 0,
+          status: "Completed",
+          explanation: `Single-node list: Middle node is the only node '${list[0]}' at index [0].`,
+        },
+      ];
+    }
+
+    const steps = [];
+    steps.push({
+      slow: 0,
+      fast: 0,
+      middle: null,
+      status: "Initialization",
+      explanation: `Step 0: Initialize two pointers at HEAD ('${list[0]}'). SLOW advances 1 node per step; FAST advances 2 nodes per step.`,
+    });
+
+    let s = 0;
+    let f = 0;
+    let iter = 1;
+
+    while (f < list.length - 1 && f + 1 < list.length) {
+      const nextS = s + 1;
+      const nextF = f + 2;
+
+      steps.push({
+        slow: nextS,
+        fast: nextF < list.length ? nextF : list.length, // list.length denotes past end / NULL
+        middle: null,
+        status: `Iteration ${iter}`,
+        explanation: `Iteration ${iter}: SLOW moves 1 step → [${nextS}] ('${list[nextS]}'). FAST moves 2 steps → ${
+          nextF < list.length ? `[${nextF}] ('${list[nextF]}')` : "NULL (reached end of list)"
+        }.`,
+      });
+      s = nextS;
+      f = nextF;
+      iter++;
+    }
+
+    const isEven = list.length % 2 === 0;
+    steps.push({
+      slow: s,
+      fast: f < list.length ? f : list.length,
+      middle: s,
+      status: "Middle Identified",
+      explanation: isEven
+        ? `FAST reached NULL. For an even-sized list (${list.length} nodes), by standard convention (fast reaches null), SLOW points to the second middle node: '${list[s]}' at index [${s}].`
+        : `FAST reached the terminal node ('${list[f]}'). SLOW rests directly at the exact middle node: '${list[s]}' at index [${s}]. (Completed in O(n/2) = O(n) time, O(1) space).`,
+    });
+
+    return steps;
+  };
+
+  useEffect(() => {
+    const steps = generateSteps(nodes);
+    setHistorySteps(steps);
+    setStepIdx(0);
+    setIsPlaying(false);
+  }, [nodes]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      playTimerRef.current = setInterval(() => {
+        setStepIdx((prev) => {
+          if (prev + 1 < historySteps.length) {
+            return prev + 1;
+          } else {
+            setIsPlaying(false);
+            clearInterval(playTimerRef.current);
+            return prev;
+          }
+        });
+      }, playbackSpeed);
+    } else {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    }
+    return () => {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    };
+  }, [isPlaying, historySteps, playbackSpeed]);
+
+  const parseInput = (raw) => {
+    if (!raw || !raw.trim()) return { error: "Please enter at least one integer." };
+    const tokens = raw.trim().split(/[\s,]+/).filter(Boolean);
+    if (tokens.length === 0) return { error: "Please enter valid numeric values." };
+    if (tokens.length > 10) return { error: "Maximum 10 nodes allowed." };
+    const valid = [];
+    for (const tok of tokens) {
+      if (!/^-?\d+$/.test(tok)) {
+        return { error: `Invalid item '${tok}'. Please enter integers only.` };
+      }
+      valid.push(String(parseInt(tok, 10)));
+    }
+    return { nodes: valid };
+  };
+
+  const handleApply = () => {
+    const res = parseInput(customInput);
+    if (res.error) {
+      setInputError(res.error);
+      return;
+    }
+    setInputError("");
+    setNodes(res.nodes);
+  };
+
+  const handleRandom = () => {
+    const len = Math.floor(Math.random() * 4) + 3; // 3 to 6
+    const generated = [];
+    for (let i = 0; i < len; i++) {
+      generated.push(String(Math.floor(Math.random() * 89) + 10));
+    }
+    setInputError("");
+    setCustomInput(generated.join(", "));
+    setNodes(generated);
+  };
+
+  const handleReset = () => {
+    setStepIdx(0);
+    setIsPlaying(false);
+    if (playTimerRef.current) clearInterval(playTimerRef.current);
+  };
+
+  const currentStep = historySteps[stepIdx] || {
+    slow: 0,
+    fast: 0,
+    middle: null,
+    status: "IDLE",
+    explanation: "Press Play or Next to trace the Slow and Fast pointers.",
+  };
+
+  return (
+    <div className="w-full my-6 p-4 sm:p-6 bg-white border border-slate-200/90 rounded-xl shadow-xs">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+              POINTER ALGORITHM 01
+            </span>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 font-mono tracking-tight">
+              Find Middle Node (Fast &amp; Slow Pointers)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-500 font-mono mt-1">
+            slow moves 1 node · fast moves 2 nodes · O(n) time · O(1) space
+          </p>
+        </div>
+      </div>
+
+      {/* Input Bar */}
+      <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100 text-xs font-mono">
+        <span className="font-bold text-slate-700">Linked List Values:</span>
+        <input
+          type="text"
+          value={customInput}
+          onChange={(e) => {
+            setCustomInput(e.target.value);
+            if (inputError) setInputError("");
+          }}
+          onKeyDown={(e) => e.key === "Enter" && handleApply()}
+          placeholder="e.g. 10, 20, 30, 40, 50"
+          className="flex-1 min-w-[170px] max-w-sm rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-800"
+        />
+        <button
+          onClick={handleApply}
+          className="cursor-pointer px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white font-bold transition-all"
+        >
+          Build List
+        </button>
+        <button
+          onClick={handleRandom}
+          className="cursor-pointer px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition-all"
+        >
+          🎲 Random
+        </button>
+        {inputError && <span className="text-red-600 font-semibold w-full sm:w-auto">{inputError}</span>}
+      </div>
+
+      {/* Canvas */}
+      <div className="w-full py-6 px-2 flex flex-col items-center justify-center min-h-[160px] overflow-x-auto">
+        {nodes.length === 0 ? (
+          <span className="text-xs font-mono font-bold text-slate-500">HEAD = NULL (Empty List)</span>
+        ) : (
+          <div className="flex items-center justify-center flex-wrap gap-y-10 gap-x-1 sm:gap-x-2">
+            {nodes.map((val, idx) => {
+              const isSlow = currentStep.slow === idx;
+              const isFast = currentStep.fast === idx;
+              const isMiddle = currentStep.middle === idx;
+
+              return (
+                <div key={idx} className="flex items-center">
+                  <div className="flex flex-col items-center relative">
+                    {/* Top Pointer Badges */}
+                    <div className="h-7 flex items-end justify-center mb-1 select-none">
+                      {isSlow && isFast ? (
+                        <div className="flex flex-col items-center">
+                          <span className="text-[9px] font-mono font-extrabold text-white bg-indigo-600 border border-indigo-700 px-1.5 py-0.2 rounded shadow-xs">
+                            SLOW &amp; FAST
+                          </span>
+                          <span className="text-[10px] text-indigo-600 leading-none">↓</span>
+                        </div>
+                      ) : isSlow ? (
+                        <div className="flex flex-col items-center animate-bounce">
+                          <span className="text-[9px] font-mono font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded shadow-xs">
+                            SLOW
+                          </span>
+                          <span className="text-[10px] text-emerald-700 leading-none">↓</span>
+                        </div>
+                      ) : isFast ? (
+                        <div className="flex flex-col items-center animate-bounce">
+                          <span className="text-[9px] font-mono font-extrabold text-purple-800 bg-purple-100 border border-purple-300 px-1.5 py-0.2 rounded shadow-xs">
+                            FAST
+                          </span>
+                          <span className="text-[10px] text-purple-700 leading-none">↓</span>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Node Box */}
+                    <div
+                      className={`flex items-stretch rounded border-2 transition-all duration-200 bg-white ${
+                        isMiddle
+                          ? "border-emerald-600 ring-4 ring-emerald-200 shadow-md"
+                          : isSlow
+                          ? "border-emerald-500 ring-2 ring-emerald-200"
+                          : isFast
+                          ? "border-purple-500 ring-2 ring-purple-200"
+                          : "border-slate-800"
+                      }`}
+                    >
+                      <div className="px-3.5 py-2 min-w-[48px] flex flex-col items-center justify-center bg-white">
+                        <span className="text-[7px] uppercase tracking-wider text-slate-400 font-mono font-bold select-none">
+                          DATA
+                        </span>
+                        <span className="text-sm font-mono font-extrabold text-slate-900 mt-0.5">
+                          {val}
+                        </span>
+                      </div>
+                      <div className="px-2 py-2 bg-blue-50/70 border-l border-slate-300 flex flex-col items-center justify-center text-blue-700 font-mono text-[9px] w-8 select-none">
+                        <span className="text-[7px] uppercase tracking-tighter text-blue-600 font-bold">NEXT</span>
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-600 mt-0.5" />
+                      </div>
+                    </div>
+
+                    {/* Bottom Label */}
+                    <div className="h-6 flex items-start justify-center mt-1 select-none">
+                      {isMiddle ? (
+                        <span className="text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-1 py-0.2 rounded">
+                          ★ MIDDLE
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-400">[{idx}]</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Arrow Connector */}
+                  {idx < nodes.length - 1 ? (
+                    <div className="flex items-center text-blue-700 font-mono font-bold px-1 select-none">
+                      <span className="h-[2px] w-5 sm:w-6 bg-blue-600" />
+                      <span className="-ml-1 text-[11px]">▶</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center ml-1.5 shrink-0 select-none">
+                      <span className="h-[2px] w-3 bg-slate-400 mr-1" />
+                      <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-mono border border-slate-300">
+                        NULL
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* State Strip */}
+      <div className="w-full py-2 my-2 border-t border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">STATUS:</span>
+            <span className="font-bold text-slate-900">{currentStep.status}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">SLOW:</span>
+            <span className="font-bold text-emerald-700">
+              {currentStep.slow !== null && nodes[currentStep.slow] !== undefined
+                ? `${nodes[currentStep.slow]} [${currentStep.slow}]`
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">FAST:</span>
+            <span className="font-bold text-purple-700">
+              {currentStep.fast !== null && currentStep.fast < nodes.length
+                ? `${nodes[currentStep.fast]} [${currentStep.fast}]`
+                : currentStep.fast >= nodes.length
+                ? "NULL (End)"
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">MIDDLE:</span>
+            <span className="font-bold text-slate-900">
+              {currentStep.middle !== null ? `${nodes[currentStep.middle]} [index ${currentStep.middle}]` : "Searching..."}
+            </span>
+          </div>
+        </div>
+        <div>
+          <span className="text-slate-500 uppercase font-semibold mr-1">NODES:</span>
+          <span className="font-bold text-slate-900">{nodes.length} / 10</span>
+        </div>
+      </div>
+
+      {/* Explanation */}
+      <p className="text-xs sm:text-sm text-slate-700 font-sans leading-relaxed my-3">
+        <strong className="font-mono text-emerald-700 mr-2">STEP {stepIdx + 1}/{Math.max(1, historySteps.length)}:</strong>
+        {currentStep.explanation}
+      </p>
+
+      {/* Playback Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setStepIdx((p) => Math.max(0, p - 1))}
+            disabled={stepIdx === 0}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            ◀ Prev
+          </button>
+          <button
+            onClick={() => setIsPlaying(!isPlaying)}
+            className={`cursor-pointer px-3 py-1 rounded text-xs font-mono font-bold transition-colors ${
+              isPlaying ? "bg-amber-600 text-white" : "bg-slate-900 text-white hover:bg-black"
+            }`}
+          >
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <button
+            onClick={() => setStepIdx((p) => Math.min(historySteps.length - 1, p + 1))}
+            disabled={stepIdx >= historySteps.length - 1}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            Next ▶
+          </button>
+          <button
+            onClick={handleReset}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 text-slate-600 hover:text-slate-900 text-xs font-mono ml-1"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span className="text-slate-500 font-bold">Speed:</span>
+          {[
+            { label: "0.5x", val: 1500 },
+            { label: "1x", val: 1000 },
+            { label: "1.5x", val: 600 },
+          ].map(({ label, val }) => (
+            <button
+              key={label}
+              onClick={() => setPlaybackSpeed(val)}
+              className={`px-2 py-0.5 rounded cursor-pointer ${
+                playbackSpeed === val
+                  ? "bg-slate-900 text-white font-bold"
+                  : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────
+   ADVANCED ALGORITHM VISUALIZER 02: REVERSE LINKED LIST
+   (Explicit 3-Step Pointer Inversion: Save Next -> Invert -> Advance)
+────────────────────────────────────────────────────────── */
+
+function ReverseStepVisualizer() {
+  const [customInput, setCustomInput] = useState("10, 20, 30, 40");
+  const [nodes, setNodes] = useState(["10", "20", "30", "40"]);
+  const [inputError, setInputError] = useState("");
+  const [stepIdx, setStepIdx] = useState(0);
+  const [historySteps, setHistorySteps] = useState([]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1000);
+  const playTimerRef = useRef(null);
+
+  const generateSteps = (list) => {
+    if (list.length === 0) {
+      return [
+        {
+          prev: null,
+          curr: null,
+          next: null,
+          reversedCount: 0,
+          status: "Empty List",
+          explanation: "Cannot reverse an empty list (HEAD is NULL).",
+        },
+      ];
+    }
+    if (list.length === 1) {
+      return [
+        {
+          prev: 0,
+          curr: null,
+          next: null,
+          reversedCount: 1,
+          status: "Completed",
+          explanation: `Single-node list: Already reversed (HEAD = '${list[0]}').`,
+        },
+      ];
+    }
+
+    const steps = [];
+    steps.push({
+      prev: null,
+      curr: 0,
+      next: null,
+      reversedCount: 0,
+      status: "Initialization",
+      explanation: `Step 0 (Initialization): Initialize 3 pointers: prev = NULL, curr = HEAD ('${list[0]}'), next = NULL.`,
+    });
+
+    for (let i = 0; i < list.length; i++) {
+      const nextIdx = i + 1 < list.length ? i + 1 : null;
+      const prevVal = i > 0 ? list[i - 1] : "NULL";
+      const nextVal = nextIdx !== null ? list[nextIdx] : "NULL";
+      const currVal = list[i];
+
+      // Sub-step A: Save next
+      steps.push({
+        prev: i > 0 ? i - 1 : null,
+        curr: i,
+        next: nextIdx,
+        reversedCount: i,
+        status: `Node [${i}] · Step A (Save Next)`,
+        explanation: `[Step A: Save Next] At node '${currVal}', record next node pointer: next = curr->next (${
+          nextIdx !== null ? `node '${nextVal}'` : "NULL"
+        }). Prevents losing reference to the rest of the list.`,
+      });
+
+      // Sub-step B: Invert pointer
+      steps.push({
+        prev: i > 0 ? i - 1 : null,
+        curr: i,
+        next: nextIdx,
+        reversedCount: i + 1,
+        status: `Node [${i}] · Step B (Invert Pointer)`,
+        explanation: `[Step B: Invert Pointer] Redirect link: curr->next = prev (${
+          i > 0 ? `node '${prevVal}'` : "NULL"
+        }). Pointer at node '${currVal}' is now reversed!`,
+      });
+
+      // Sub-step C: Shift window
+      steps.push({
+        prev: i,
+        curr: nextIdx,
+        next: null,
+        reversedCount: i + 1,
+        status: `Node [${i}] · Step C (Shift Window)`,
+        explanation: `[Step C: Advance] Shift window forward: prev = curr ('${currVal}'), curr = next (${
+          nextIdx !== null ? `'${nextVal}'` : "NULL"
+        }). Ready for next iteration.`,
+      });
+    }
+
+    // Final state
+    steps.push({
+      prev: list.length - 1,
+      curr: null,
+      next: null,
+      reversedCount: list.length,
+      status: "Reversal Complete",
+      explanation: `Final Step: curr reached NULL. Update HEAD = prev ('${list[list.length - 1]}'). All ${
+        list.length
+      } NEXT pointers are inverted. New sequence: [ ${[...list].reverse().join(" → ")} → NULL ]. (O(n) time, O(1) space).`,
+    });
+
+    return steps;
+  };
+
+  useEffect(() => {
+    const steps = generateSteps(nodes);
+    setHistorySteps(steps);
+    setStepIdx(0);
+    setIsPlaying(false);
+  }, [nodes]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      playTimerRef.current = setInterval(() => {
+        setStepIdx((prev) => {
+          if (prev + 1 < historySteps.length) {
+            return prev + 1;
+          } else {
+            setIsPlaying(false);
+            clearInterval(playTimerRef.current);
+            return prev;
+          }
+        });
+      }, playbackSpeed);
+    } else {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    }
+    return () => {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    };
+  }, [isPlaying, historySteps, playbackSpeed]);
+
+  const parseInput = (raw) => {
+    if (!raw || !raw.trim()) return { error: "Please enter at least one integer." };
+    const tokens = raw.trim().split(/[\s,]+/).filter(Boolean);
+    if (tokens.length === 0) return { error: "Please enter valid numeric values." };
+    if (tokens.length > 10) return { error: "Maximum 10 nodes allowed." };
+    const valid = [];
+    for (const tok of tokens) {
+      if (!/^-?\d+$/.test(tok)) {
+        return { error: `Invalid item '${tok}'. Please enter integers only.` };
+      }
+      valid.push(String(parseInt(tok, 10)));
+    }
+    return { nodes: valid };
+  };
+
+  const handleApply = () => {
+    const res = parseInput(customInput);
+    if (res.error) {
+      setInputError(res.error);
+      return;
+    }
+    setInputError("");
+    setNodes(res.nodes);
+  };
+
+  const handleRandom = () => {
+    const len = Math.floor(Math.random() * 3) + 3; // 3 to 5
+    const generated = [];
+    for (let i = 0; i < len; i++) {
+      generated.push(String(Math.floor(Math.random() * 89) + 10));
+    }
+    setInputError("");
+    setCustomInput(generated.join(", "));
+    setNodes(generated);
+  };
+
+  const handleReset = () => {
+    setStepIdx(0);
+    setIsPlaying(false);
+    if (playTimerRef.current) clearInterval(playTimerRef.current);
+  };
+
+  const currentStep = historySteps[stepIdx] || {
+    prev: null,
+    curr: 0,
+    next: null,
+    reversedCount: 0,
+    status: "IDLE",
+    explanation: "Press Play or Next to execute the 3-pointer reversal algorithm.",
+  };
+
+  return (
+    <div className="w-full my-6 p-4 sm:p-6 bg-white border border-slate-200/90 rounded-xl shadow-xs">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+              POINTER ALGORITHM 02
+            </span>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 font-mono tracking-tight">
+              Reverse Linked List (Step-by-Step Pointer Manipulation)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-500 font-mono mt-1">
+            next = curr-&gt;next · curr-&gt;next = prev · prev = curr · curr = next
+          </p>
+        </div>
+      </div>
+
+      {/* Input Bar */}
+      <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100 text-xs font-mono">
+        <span className="font-bold text-slate-700">Linked List Values:</span>
+        <input
+          type="text"
+          value={customInput}
+          onChange={(e) => {
+            setCustomInput(e.target.value);
+            if (inputError) setInputError("");
+          }}
+          onKeyDown={(e) => e.key === "Enter" && handleApply()}
+          placeholder="e.g. 10, 20, 30, 40"
+          className="flex-1 min-w-[170px] max-w-sm rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-800"
+        />
+        <button
+          onClick={handleApply}
+          className="cursor-pointer px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white font-bold transition-all"
+        >
+          Build List
+        </button>
+        <button
+          onClick={handleRandom}
+          className="cursor-pointer px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition-all"
+        >
+          🎲 Random
+        </button>
+        {inputError && <span className="text-red-600 font-semibold w-full sm:w-auto">{inputError}</span>}
+      </div>
+
+      {/* Canvas */}
+      <div className="w-full py-6 px-2 flex flex-col items-center justify-center min-h-[160px] overflow-x-auto">
+        {nodes.length === 0 ? (
+          <span className="text-xs font-mono font-bold text-slate-500">HEAD = NULL (Empty List)</span>
+        ) : (
+          <div className="flex items-center justify-center flex-wrap gap-y-10 gap-x-1 sm:gap-x-2">
+            {nodes.map((val, idx) => {
+              const isPrev = currentStep.prev === idx;
+              const isCurr = currentStep.curr === idx;
+              const isNext = currentStep.next === idx;
+              const isReversed = idx < currentStep.reversedCount;
+
+              return (
+                <div key={idx} className="flex items-center">
+                  <div className="flex flex-col items-center relative">
+                    {/* Top Pointer Badges */}
+                    <div className="h-7 flex items-end justify-center mb-1 select-none">
+                      {isCurr ? (
+                        <div className="flex flex-col items-center animate-bounce">
+                          <span className="text-[9px] font-mono font-extrabold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded shadow-xs">
+                            CURR
+                          </span>
+                          <span className="text-[10px] text-amber-700 leading-none">↓</span>
+                        </div>
+                      ) : isPrev ? (
+                        <div className="flex flex-col items-center">
+                          <span className="text-[9px] font-mono font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded shadow-xs">
+                            PREV
+                          </span>
+                          <span className="text-[10px] text-emerald-700 leading-none">↓</span>
+                        </div>
+                      ) : isNext ? (
+                        <div className="flex flex-col items-center">
+                          <span className="text-[9px] font-mono font-extrabold text-blue-800 bg-blue-100 border border-blue-300 px-1.5 py-0.2 rounded shadow-xs">
+                            NEXT
+                          </span>
+                          <span className="text-[10px] text-blue-700 leading-none">↓</span>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Node Box */}
+                    <div
+                      className={`flex items-stretch rounded border-2 transition-all duration-200 bg-white ${
+                        isCurr
+                          ? "border-amber-500 ring-2 ring-amber-300"
+                          : isPrev
+                          ? "border-emerald-600 ring-2 ring-emerald-200"
+                          : isNext
+                          ? "border-blue-500 ring-2 ring-blue-200"
+                          : isReversed
+                          ? "border-emerald-700 bg-emerald-50/20"
+                          : "border-slate-800"
+                      }`}
+                    >
+                      <div className="px-3.5 py-2 min-w-[48px] flex flex-col items-center justify-center bg-white">
+                        <span className="text-[7px] uppercase tracking-wider text-slate-400 font-mono font-bold select-none">
+                          DATA
+                        </span>
+                        <span className="text-sm font-mono font-extrabold text-slate-900 mt-0.5">
+                          {val}
+                        </span>
+                      </div>
+                      <div
+                        className={`px-2 py-2 border-l border-slate-300 flex flex-col items-center justify-center font-mono text-[9px] w-8 select-none ${
+                          isReversed ? "bg-emerald-50 text-emerald-700" : "bg-blue-50/70 text-blue-700"
+                        }`}
+                      >
+                        <span className="text-[7px] uppercase tracking-tighter font-bold">
+                          {isReversed ? "PREV" : "NEXT"}
+                        </span>
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full mt-0.5 ${
+                            isReversed ? "bg-emerald-600" : "bg-blue-600"
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Bottom Label */}
+                    <div className="h-6 flex items-start justify-center mt-1 select-none">
+                      <span
+                        className={`text-[9px] font-mono px-1 py-0.2 rounded ${
+                          isReversed
+                            ? "text-emerald-800 bg-emerald-50 font-bold border border-emerald-200"
+                            : "text-slate-400"
+                        }`}
+                      >
+                        {isReversed ? "↺ Reversed" : `[${idx}]`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Arrow Connector (Reversed or Forward) */}
+                  {idx < nodes.length - 1 ? (
+                    <div className="flex items-center px-1 select-none font-mono font-bold">
+                      {idx < currentStep.reversedCount ? (
+                        <div className="flex items-center text-emerald-700" title="Pointer reversed backward">
+                          <span className="-mr-1 text-[11px]">◀</span>
+                          <span className="h-[2px] w-5 sm:w-6 bg-emerald-600" />
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-blue-700">
+                          <span className="h-[2px] w-5 sm:w-6 bg-blue-600" />
+                          <span className="-ml-1 text-[11px]">▶</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center ml-1.5 shrink-0 select-none">
+                      <span className="h-[2px] w-3 bg-slate-400 mr-1" />
+                      <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-mono border border-slate-300">
+                        NULL
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* State Strip */}
+      <div className="w-full py-2 my-2 border-t border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">STATUS:</span>
+            <span className="font-bold text-slate-900">{currentStep.status}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">PREV:</span>
+            <span className="font-bold text-emerald-700">
+              {currentStep.prev !== null && nodes[currentStep.prev] !== undefined
+                ? `${nodes[currentStep.prev]} [${currentStep.prev}]`
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">CURR:</span>
+            <span className="font-bold text-amber-700">
+              {currentStep.curr !== null && nodes[currentStep.curr] !== undefined
+                ? `${nodes[currentStep.curr]} [${currentStep.curr}]`
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">NEXT:</span>
+            <span className="font-bold text-blue-700">
+              {currentStep.next !== null && nodes[currentStep.next] !== undefined
+                ? `${nodes[currentStep.next]} [${currentStep.next}]`
+                : "NULL"}
+            </span>
+          </div>
+        </div>
+        <div>
+          <span className="text-slate-500 uppercase font-semibold mr-1">NEW HEAD:</span>
+          <span className="font-bold text-indigo-700">
+            {currentStep.reversedCount === nodes.length ? `${nodes[nodes.length - 1]}` : "In Progress..."}
+          </span>
+        </div>
+      </div>
+
+      {/* Explanation */}
+      <p className="text-xs sm:text-sm text-slate-700 font-sans leading-relaxed my-3">
+        <strong className="font-mono text-indigo-700 mr-2">STEP {stepIdx + 1}/{Math.max(1, historySteps.length)}:</strong>
+        {currentStep.explanation}
+      </p>
+
+      {/* Playback Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setStepIdx((p) => Math.max(0, p - 1))}
+            disabled={stepIdx === 0}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            ◀ Prev
+          </button>
+          <button
+            onClick={() => setIsPlaying(!isPlaying)}
+            className={`cursor-pointer px-3 py-1 rounded text-xs font-mono font-bold transition-colors ${
+              isPlaying ? "bg-amber-600 text-white" : "bg-slate-900 text-white hover:bg-black"
+            }`}
+          >
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <button
+            onClick={() => setStepIdx((p) => Math.min(historySteps.length - 1, p + 1))}
+            disabled={stepIdx >= historySteps.length - 1}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            Next ▶
+          </button>
+          <button
+            onClick={handleReset}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 text-slate-600 hover:text-slate-900 text-xs font-mono ml-1"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span className="text-slate-500 font-bold">Speed:</span>
+          {[
+            { label: "0.5x", val: 1500 },
+            { label: "1x", val: 1000 },
+            { label: "1.5x", val: 600 },
+          ].map(({ label, val }) => (
+            <button
+              key={label}
+              onClick={() => setPlaybackSpeed(val)}
+              className={`px-2 py-0.5 rounded cursor-pointer ${
+                playbackSpeed === val
+                  ? "bg-slate-900 text-white font-bold"
+                  : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────
+   ADVANCED ALGORITHM VISUALIZER 03: DETECT LOOP / CYCLE
+   (Floyd's Tortoise & Hare + Cycle Entry Detection)
+────────────────────────────────────────────────────────── */
+
+function DetectCycleVisualizer() {
+  const [customInput, setCustomInput] = useState("10, 20, 30, 40, 50");
+  const [nodes, setNodes] = useState(["10", "20", "30", "40", "50"]);
+  const [hasCycle, setHasCycle] = useState(true);
+  const [cycleTarget, setCycleTarget] = useState(2); // loops back to index 2 (node 30)
+  const [inputError, setInputError] = useState("");
+  const [stepIdx, setStepIdx] = useState(0);
+  const [historySteps, setHistorySteps] = useState([]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1000);
+  const playTimerRef = useRef(null);
+
+  const generateSteps = (list, isCyclic, targetIdx) => {
+    if (list.length === 0) {
+      return [
+        {
+          slow: null,
+          fast: null,
+          meetingPoint: null,
+          cycleEntry: null,
+          cycleLength: null,
+          status: "Empty List",
+          explanation: "Cannot detect cycle in an empty list.",
+        },
+      ];
+    }
+    if (!isCyclic) {
+      const steps = [
+        {
+          slow: 0,
+          fast: 0,
+          meetingPoint: null,
+          cycleEntry: null,
+          cycleLength: null,
+          status: "Phase 1: Initialization",
+          explanation: `Step 0: Initialize SLOW = HEAD ('${list[0]}'), FAST = HEAD ('${list[0]}'). No cycle configured.`,
+        },
+      ];
+      let s = 0;
+      let f = 0;
+      let iter = 1;
+      while (f < list.length - 1 && f + 1 < list.length) {
+        s += 1;
+        f += 2;
+        steps.push({
+          slow: s,
+          fast: f < list.length ? f : list.length,
+          meetingPoint: null,
+          cycleEntry: null,
+          cycleLength: null,
+          status: `Phase 1 · Step ${iter}`,
+          explanation: `Step ${iter}: SLOW advances 1 step → [${s}] ('${list[s]}'). FAST advances 2 steps → ${
+            f < list.length ? `[${f}] ('${list[f]}')` : "NULL"
+          }.`,
+        });
+        iter++;
+      }
+      steps.push({
+        slow: s,
+        fast: list.length,
+        meetingPoint: null,
+        cycleEntry: null,
+        cycleLength: null,
+        status: "NO CYCLE DETECTED",
+        explanation: "FAST pointer reached terminal NULL without collision. Verdict: NO CYCLE exists in the linked list (O(n) time, O(1) space).",
+      });
+      return steps;
+    }
+
+    const validatedTarget = Math.max(0, Math.min(list.length - 1, targetIdx));
+    const nextPtr = (idx) => {
+      if (idx === list.length - 1) return validatedTarget;
+      return idx + 1;
+    };
+
+    const steps = [];
+    steps.push({
+      slow: 0,
+      fast: 0,
+      meetingPoint: null,
+      cycleEntry: null,
+      cycleLength: null,
+      status: "Phase 1: Collision Search",
+      explanation: `Step 0: SLOW and FAST start at HEAD ('${list[0]}'). TAIL ('${
+        list[list.length - 1]
+      }') loops back to node [${validatedTarget}] ('${list[validatedTarget]}').`,
+    });
+
+    let s = 0;
+    let f = 0;
+    let iter = 1;
+    let meeting = null;
+
+    // Phase 1 loop
+    while (true) {
+      s = nextPtr(s);
+      f = nextPtr(nextPtr(f));
+      const collided = s === f;
+
+      steps.push({
+        slow: s,
+        fast: f,
+        meetingPoint: collided ? s : null,
+        cycleEntry: null,
+        cycleLength: null,
+        status: collided ? "CYCLE DETECTED!" : `Phase 1 · Step ${iter}`,
+        explanation: collided
+          ? `COLLISION DETECTED! At step ${iter}, FAST and SLOW meet at node [${s}] ('${list[s]}'). Floyd's algorithm confirms cycle existence!`
+          : `Step ${iter}: SLOW moves 1 step → [${s}] ('${list[s]}'). FAST moves 2 steps → [${f}] ('${list[f]}'). Searching for collision...`,
+      });
+
+      if (collided) {
+        meeting = s;
+        break;
+      }
+      iter++;
+    }
+
+    // Phase 2: Find Cycle Entry
+    steps.push({
+      slow: 0,
+      fast: meeting,
+      meetingPoint: meeting,
+      cycleEntry: null,
+      cycleLength: null,
+      status: "Phase 2: Reset SLOW to HEAD",
+      explanation: `Phase 2 (Find Entry): Reset SLOW to HEAD ('${list[0]}') while keeping FAST at meeting node [${meeting}] ('${list[meeting]}'). Both pointers will now advance 1 step per iteration.`,
+    });
+
+    let p2_s = 0;
+    let p2_f = meeting;
+    let p2_iter = 1;
+
+    while (p2_s !== p2_f) {
+      p2_s = nextPtr(p2_s);
+      p2_f = nextPtr(p2_f);
+      const entryFound = p2_s === p2_f;
+
+      steps.push({
+        slow: p2_s,
+        fast: p2_f,
+        meetingPoint: meeting,
+        cycleEntry: entryFound ? p2_s : null,
+        cycleLength: entryFound ? list.length - validatedTarget : null,
+        status: entryFound ? "CYCLE ENTRY FOUND!" : `Phase 2 · Step ${p2_iter}`,
+        explanation: entryFound
+          ? `CYCLE ENTRY LOCATED! SLOW and FAST meet at node [${p2_s}] ('${list[p2_s]}'). This is the exact loop entry point!`
+          : `Phase 2 Step ${p2_iter}: SLOW advances to [${p2_s}] ('${list[p2_s]}'). FAST advances to [${p2_f}] ('${list[p2_f]}').`,
+      });
+      p2_iter++;
+    }
+
+    const cycleLen = list.length - validatedTarget;
+    steps.push({
+      slow: p2_s,
+      fast: p2_f,
+      meetingPoint: meeting,
+      cycleEntry: p2_s,
+      cycleLength: cycleLen,
+      status: "Complete",
+      explanation: `Complete Analysis: 1. Cycle Start Node = '${list[p2_s]}' (index [${p2_s}]). 2. Meeting Node = '${list[meeting]}' (index [${meeting}]). 3. Cycle Length = ${cycleLen} nodes. Time: O(n), Space: O(1).`,
+    });
+
+    return steps;
+  };
+
+  useEffect(() => {
+    const steps = generateSteps(nodes, hasCycle, cycleTarget);
+    setHistorySteps(steps);
+    setStepIdx(0);
+    setIsPlaying(false);
+  }, [nodes, hasCycle, cycleTarget]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      playTimerRef.current = setInterval(() => {
+        setStepIdx((prev) => {
+          if (prev + 1 < historySteps.length) {
+            return prev + 1;
+          } else {
+            setIsPlaying(false);
+            clearInterval(playTimerRef.current);
+            return prev;
+          }
+        });
+      }, playbackSpeed);
+    } else {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    }
+    return () => {
+      if (playTimerRef.current) clearInterval(playTimerRef.current);
+    };
+  }, [isPlaying, historySteps, playbackSpeed]);
+
+  const parseInput = (raw) => {
+    if (!raw || !raw.trim()) return { error: "Please enter at least one integer." };
+    const tokens = raw.trim().split(/[\s,]+/).filter(Boolean);
+    if (tokens.length === 0) return { error: "Please enter valid numeric values." };
+    if (tokens.length > 10) return { error: "Maximum 10 nodes allowed." };
+    const valid = [];
+    for (const tok of tokens) {
+      if (!/^-?\d+$/.test(tok)) {
+        return { error: `Invalid item '${tok}'. Please enter integers only.` };
+      }
+      valid.push(String(parseInt(tok, 10)));
+    }
+    return { nodes: valid };
+  };
+
+  const handleApply = () => {
+    const res = parseInput(customInput);
+    if (res.error) {
+      setInputError(res.error);
+      return;
+    }
+    setInputError("");
+    setNodes(res.nodes);
+    setCycleTarget((prev) => Math.min(prev, Math.max(0, res.nodes.length - 1)));
+  };
+
+  const handleRandom = () => {
+    const len = Math.floor(Math.random() * 3) + 4; // 4 to 6
+    const generated = [];
+    for (let i = 0; i < len; i++) {
+      generated.push(String(Math.floor(Math.random() * 89) + 10));
+    }
+    setInputError("");
+    setCustomInput(generated.join(", "));
+    setNodes(generated);
+    setCycleTarget(Math.floor(generated.length / 2));
+  };
+
+  const handleReset = () => {
+    setStepIdx(0);
+    setIsPlaying(false);
+    if (playTimerRef.current) clearInterval(playTimerRef.current);
+  };
+
+  const currentStep = historySteps[stepIdx] || {
+    slow: 0,
+    fast: 0,
+    meetingPoint: null,
+    cycleEntry: null,
+    cycleLength: null,
+    status: "IDLE",
+    explanation: "Press Play or Next to execute Floyd's Cycle Detection.",
+  };
+
+  return (
+    <div className="w-full my-6 p-4 sm:p-6 bg-white border border-slate-200/90 rounded-xl shadow-xs">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono font-extrabold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded">
+              POINTER ALGORITHM 03
+            </span>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 font-mono tracking-tight">
+              Detect Loop / Cycle (Floyd's Tortoise &amp; Hare)
+            </h3>
+          </div>
+          <p className="text-xs text-slate-500 font-mono mt-1">
+            slow += 1 · fast += 2 · collision detection + cycle entry calculation in O(n)
+          </p>
+        </div>
+
+        {/* Cycle Configurator */}
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <button
+            onClick={() => setHasCycle(!hasCycle)}
+            className={`px-2.5 py-1 rounded font-bold cursor-pointer transition-colors ${
+              hasCycle
+                ? "bg-purple-700 text-white"
+                : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {hasCycle ? "⟲ Cycle: ON" : "Cycle: OFF"}
+          </button>
+          {hasCycle && nodes.length > 1 && (
+            <div className="flex items-center gap-1 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded">
+              <span className="text-purple-900 font-bold">Loops to:</span>
+              <select
+                value={cycleTarget}
+                onChange={(e) => setCycleTarget(Number(e.target.value))}
+                className="bg-white border border-purple-300 text-purple-900 rounded px-1 py-0.5 font-bold focus:outline-none"
+              >
+                {nodes.map((v, i) => (
+                  <option key={i} value={i}>
+                    [{i}] '{v}'
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Input Bar */}
+      <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100 text-xs font-mono">
+        <span className="font-bold text-slate-700">Linked List Values:</span>
+        <input
+          type="text"
+          value={customInput}
+          onChange={(e) => {
+            setCustomInput(e.target.value);
+            if (inputError) setInputError("");
+          }}
+          onKeyDown={(e) => e.key === "Enter" && handleApply()}
+          placeholder="e.g. 10, 20, 30, 40, 50"
+          className="flex-1 min-w-[170px] max-w-sm rounded border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-slate-800"
+        />
+        <button
+          onClick={handleApply}
+          className="cursor-pointer px-2.5 py-1 rounded bg-slate-900 hover:bg-black text-white font-bold transition-all"
+        >
+          Build List
+        </button>
+        <button
+          onClick={handleRandom}
+          className="cursor-pointer px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition-all"
+        >
+          🎲 Random
+        </button>
+        {inputError && <span className="text-red-600 font-semibold w-full sm:w-auto">{inputError}</span>}
+      </div>
+
+      {/* Canvas with Curved Cycle Loop Connector */}
+      <div className="w-full py-6 px-2 flex flex-col items-center justify-center min-h-[190px] overflow-x-auto">
+        {nodes.length === 0 ? (
+          <span className="text-xs font-mono font-bold text-slate-500">HEAD = NULL (Empty List)</span>
+        ) : (
+          <div className="w-full flex flex-col items-center">
+            {/* Top Loopback Indicator */}
+            {hasCycle && nodes.length > 1 && (
+              <div className="w-full max-w-xl flex items-center justify-center gap-2 mb-3 text-xs font-mono text-purple-800 bg-purple-50 border border-purple-200 py-1 px-4 rounded-full">
+                <span className="font-bold">⟲</span>
+                <span>
+                  <strong>Floyd's Loop:</strong> TAIL ('{nodes[nodes.length - 1]}') connects to node [{cycleTarget}] ('{nodes[cycleTarget]}')
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-center flex-wrap gap-y-10 gap-x-1 sm:gap-x-2">
+              {nodes.map((val, idx) => {
+                const isSlow = currentStep.slow === idx;
+                const isFast = currentStep.fast === idx;
+                const isMeeting = currentStep.meetingPoint === idx;
+                const isEntry = currentStep.cycleEntry === idx;
+
+                return (
+                  <div key={idx} className="flex items-center">
+                    <div className="flex flex-col items-center relative">
+                      {/* Top Pointer Badges */}
+                      <div className="h-7 flex items-end justify-center mb-1 select-none">
+                        {isSlow && isFast ? (
+                          <div className="flex flex-col items-center animate-bounce">
+                            <span className="text-[9px] font-mono font-extrabold text-white bg-purple-700 border border-purple-800 px-1.5 py-0.2 rounded shadow-xs">
+                              SLOW &amp; FAST (COLLISION!)
+                            </span>
+                            <span className="text-[10px] text-purple-700 leading-none">↓</span>
+                          </div>
+                        ) : isSlow ? (
+                          <div className="flex flex-col items-center animate-bounce">
+                            <span className="text-[9px] font-mono font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded shadow-xs">
+                              SLOW
+                            </span>
+                            <span className="text-[10px] text-emerald-700 leading-none">↓</span>
+                          </div>
+                        ) : isFast ? (
+                          <div className="flex flex-col items-center animate-bounce">
+                            <span className="text-[9px] font-mono font-extrabold text-purple-800 bg-purple-100 border border-purple-300 px-1.5 py-0.2 rounded shadow-xs">
+                              FAST
+                            </span>
+                            <span className="text-[10px] text-purple-700 leading-none">↓</span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Node Box */}
+                      <div
+                        className={`flex items-stretch rounded border-2 transition-all duration-200 bg-white ${
+                          isEntry
+                            ? "border-emerald-600 ring-4 ring-emerald-200 shadow-md"
+                            : isMeeting
+                            ? "border-amber-500 ring-2 ring-amber-300"
+                            : isSlow
+                            ? "border-emerald-500 ring-2 ring-emerald-200"
+                            : isFast
+                            ? "border-purple-500 ring-2 ring-purple-200"
+                            : "border-slate-800"
+                        }`}
+                      >
+                        <div className="px-3.5 py-2 min-w-[48px] flex flex-col items-center justify-center bg-white">
+                          <span className="text-[7px] uppercase tracking-wider text-slate-400 font-mono font-bold select-none">
+                            DATA
+                          </span>
+                          <span className="text-sm font-mono font-extrabold text-slate-900 mt-0.5">
+                            {val}
+                          </span>
+                        </div>
+                        <div className="px-2 py-2 bg-blue-50/70 border-l border-slate-300 flex flex-col items-center justify-center text-blue-700 font-mono text-[9px] w-8 select-none">
+                          <span className="text-[7px] uppercase tracking-tighter text-blue-600 font-bold">NEXT</span>
+                          <span className="h-1.5 w-1.5 rounded-full bg-blue-600 mt-0.5" />
+                        </div>
+                      </div>
+
+                      {/* Bottom Label */}
+                      <div className="h-6 flex items-start justify-center mt-1 select-none">
+                        {isEntry ? (
+                          <span className="text-[9px] font-mono font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded">
+                            ★ CYCLE ENTRY
+                          </span>
+                        ) : isMeeting ? (
+                          <span className="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1 py-0.2 rounded">
+                            ⚡ Collision
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-mono text-slate-400">[{idx}]</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Forward Arrow or Loopback */}
+                    {idx < nodes.length - 1 ? (
+                      <div className="flex items-center text-blue-700 font-mono font-bold px-1 select-none">
+                        <span className="h-[2px] w-5 sm:w-6 bg-blue-600" />
+                        <span className="-ml-1 text-[11px]">▶</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center ml-1.5 shrink-0 select-none">
+                        {hasCycle ? (
+                          <div className="flex items-center gap-1 text-purple-800 font-mono text-xs font-bold bg-purple-100 border border-purple-300 px-2 py-0.5 rounded">
+                            <span>⟲ loops to [{cycleTarget}]</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center text-slate-400 font-mono font-bold">
+                            <span className="h-[2px] w-3 bg-slate-400 mr-1" />
+                            <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-mono border border-slate-300">
+                              NULL
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* State Strip */}
+      <div className="w-full py-2 my-2 border-t border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">STATUS:</span>
+            <span className="font-bold text-slate-900">{currentStep.status}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">SLOW:</span>
+            <span className="font-bold text-emerald-700">
+              {currentStep.slow !== null && nodes[currentStep.slow] !== undefined
+                ? `${nodes[currentStep.slow]} [${currentStep.slow}]`
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">FAST:</span>
+            <span className="font-bold text-purple-700">
+              {currentStep.fast !== null && currentStep.fast < nodes.length
+                ? `${nodes[currentStep.fast]} [${currentStep.fast}]`
+                : currentStep.fast >= nodes.length
+                ? "NULL"
+                : "NULL"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">CYCLE ENTRY:</span>
+            <span className="font-bold text-emerald-800">
+              {currentStep.cycleEntry !== null ? `${nodes[currentStep.cycleEntry]} [${currentStep.cycleEntry}]` : "—"}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 uppercase font-semibold mr-1">LOOP LENGTH:</span>
+            <span className="font-bold text-purple-900">
+              {currentStep.cycleLength !== null ? `${currentStep.cycleLength} nodes` : "—"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Explanation */}
+      <p className="text-xs sm:text-sm text-slate-700 font-sans leading-relaxed my-3">
+        <strong className="font-mono text-purple-700 mr-2">STEP {stepIdx + 1}/{Math.max(1, historySteps.length)}:</strong>
+        {currentStep.explanation}
+      </p>
+
+      {/* Playback Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setStepIdx((p) => Math.max(0, p - 1))}
+            disabled={stepIdx === 0}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            ◀ Prev
+          </button>
+          <button
+            onClick={() => setIsPlaying(!isPlaying)}
+            className={`cursor-pointer px-3 py-1 rounded text-xs font-mono font-bold transition-colors ${
+              isPlaying ? "bg-amber-600 text-white" : "bg-slate-900 text-white hover:bg-black"
+            }`}
+          >
+            {isPlaying ? "Pause" : "Play"}
+          </button>
+          <button
+            onClick={() => setStepIdx((p) => Math.min(historySteps.length - 1, p + 1))}
+            disabled={stepIdx >= historySteps.length - 1}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-mono font-bold text-slate-700"
+          >
+            Next ▶
+          </button>
+          <button
+            onClick={handleReset}
+            className="cursor-pointer px-2.5 py-1 rounded border border-slate-200 text-slate-600 hover:text-slate-900 text-xs font-mono ml-1"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span className="text-slate-500 font-bold">Speed:</span>
+          {[
+            { label: "0.5x", val: 1500 },
+            { label: "1x", val: 1000 },
+            { label: "1.5x", val: 600 },
+          ].map(({ label, val }) => (
+            <button
+              key={label}
+              onClick={() => setPlaybackSpeed(val)}
+              className={`px-2 py-0.5 rounded cursor-pointer ${
+                playbackSpeed === val
+                  ? "bg-slate-900 text-white font-bold"
+                  : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────
    MAIN LINKED LIST PAGE
 ────────────────────────────────────────────────────────── */
 
@@ -2668,6 +4665,9 @@ function LinkedList() {
               { id: "comparison", label: "Array vs LL" },
               { id: "when", label: "When to Use" },
               { id: "patterns", label: "Core Patterns" },
+              { id: "middle-visualizer", label: "Find Middle" },
+              { id: "reverse-visualizer", label: "Reverse LL" },
+              { id: "cycle-visualizer", label: "Cycle Detection" },
               { id: "quiz", label: "MCQ Quiz" },
               { id: "interview", label: "Interview" },
               { id: "leetcode", label: "LeetCode" },
@@ -3284,7 +5284,34 @@ public:
           </div>
         </Section>
 
-        {/* ── 11. MCQ ASSESSMENT ── */}
+        {/* ── 11. ADVANCED VISUALIZER: FIND MIDDLE NODE ── */}
+        <Section id="middle-visualizer">
+          <SectionTitle marker="ALGORITHM VISUALIZER">Find Middle Node — Fast & Slow Pointer Visualizer</SectionTitle>
+          <p className="text-xs sm:text-sm text-slate-600 mb-6 max-w-3xl leading-relaxed font-sans">
+            Step-by-step interactive demonstration of Floyd's midpoint algorithm using two pointers traveling at different velocities. When the fast pointer hits the boundary, the slow pointer rests on the exact middle element.
+          </p>
+          <FindMiddleVisualizer />
+        </Section>
+
+        {/* ── 12. ADVANCED VISUALIZER: REVERSE LINKED LIST ── */}
+        <Section id="reverse-visualizer">
+          <SectionTitle marker="ALGORITHM VISUALIZER">Reverse Linked List — Step-by-Step Visualizer</SectionTitle>
+          <p className="text-xs sm:text-sm text-slate-600 mb-6 max-w-3xl leading-relaxed font-sans">
+            Interactive three-pointer inversion technique showing the critical three micro-steps: Save next node, redirect current node pointer to previous, and advance pointers forward until the new head is established.
+          </p>
+          <ReverseStepVisualizer />
+        </Section>
+
+        {/* ── 13. ADVANCED VISUALIZER: DETECT LOOP / CYCLE ── */}
+        <Section id="cycle-visualizer">
+          <SectionTitle marker="ALGORITHM VISUALIZER">Detect Loop / Cycle — Floyd's Fast & Slow Pointer Visualizer</SectionTitle>
+          <p className="text-xs sm:text-sm text-slate-600 mb-6 max-w-3xl leading-relaxed font-sans">
+            Floyd's cycle-finding algorithm visualizing collision detection in cyclic linked lists, followed by Phase 2 meeting point resolution to isolate the exact cycle entry node and cycle length.
+          </p>
+          <DetectCycleVisualizer />
+        </Section>
+
+        {/* ── 14. MCQ ASSESSMENT ── */}
         <Section id="quiz">
           <SectionTitle marker="KNOWLEDGE CHECK">Linked List MCQ Assessment</SectionTitle>
           <p className="text-xs sm:text-sm text-slate-600 mb-4 max-w-3xl leading-relaxed">
