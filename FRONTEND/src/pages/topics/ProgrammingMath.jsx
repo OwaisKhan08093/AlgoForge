@@ -346,8 +346,9 @@ export default function ProgrammingMath() {
           </h1>
 
           <p className="text-base sm:text-lg lg:text-xl text-slate-700 leading-relaxed max-w-4xl mb-6">
-            Build the mathematical thinking behind programming logic. Transform raw problems into
-            algorithmic invariants through pattern recognition and formal derivation.
+            Build the mathematical thinking behind programming logic. Transform raw problems into{" "}
+            <span className="text-blue-700 font-bold">algorithmic invariants</span> through pattern
+            recognition and formal derivation.
           </p>
 
           <div className="flex flex-wrap gap-2 sm:gap-2.5 mb-8">
