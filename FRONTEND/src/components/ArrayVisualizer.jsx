@@ -11,44 +11,157 @@ function ArrayVisualizer() {
   const [array, setArray] = useState([10, 20, 30, 40, 50]);
   const [value, setValue] = useState("");
   const [index, setIndex] = useState("");
+  const [validationError, setValidationError] = useState(null);
+
+  const handleValueChange = (e) => {
+    setValue(e.target.value);
+    if (validationError) setValidationError(null);
+  };
+
+  const handleIndexChange = (e) => {
+    setIndex(e.target.value);
+    if (validationError) setValidationError(null);
+  };
 
   const insertElement = () => {
-    if (value === "" || index === "") {
-      alert("Enter Value and Index");
+    const trimmedVal = String(value).trim();
+    const trimmedIdx = String(index).trim();
+
+    if (trimmedVal === "" && trimmedIdx === "") {
+      setValidationError({
+        title: "Invalid input",
+        message: "Please enter a valid value and index.",
+      });
       return;
     }
-    const idx = Number(index);
-    if (idx < 0 || idx > array.length) {
-      alert("Invalid Index");
+
+    if (trimmedVal === "") {
+      setValidationError({
+        title: "Invalid input",
+        message: "Please enter a valid value.",
+      });
       return;
     }
+
+    if (trimmedIdx === "") {
+      setValidationError({
+        title: "Invalid input",
+        message: "Please enter a valid index.",
+      });
+      return;
+    }
+
+    const valNum = Number(trimmedVal);
+    if (Number.isNaN(valNum)) {
+      setValidationError({
+        title: "Invalid input",
+        message: "Value must be a valid number.",
+      });
+      return;
+    }
+
+    const idx = Number(trimmedIdx);
+    if (!Number.isInteger(idx)) {
+      setValidationError({
+        title: "Invalid index",
+        message: "Index must be an integer.",
+      });
+      return;
+    }
+
+    if (idx < 0) {
+      setValidationError({
+        title: "Invalid index",
+        message:
+          array.length === 0
+            ? "Index must be 0."
+            : `Index cannot be negative. Choose an index from 0 to ${array.length}.`,
+      });
+      return;
+    }
+
+    if (idx > array.length) {
+      setValidationError({
+        title: "Index out of range",
+        message:
+          array.length === 0
+            ? "Index must be 0."
+            : `Choose an index from 0 to ${array.length}.`,
+      });
+      return;
+    }
+
     const newArray = [...array];
-    newArray.splice(idx, 0, Number(value));
+    newArray.splice(idx, 0, valNum);
     setArray(newArray);
     setValue("");
     setIndex("");
+    setValidationError(null);
   };
 
   const deleteElement = () => {
-    if (index === "") {
-      alert("Enter Index");
+    if (array.length === 0) {
+      setValidationError({
+        title: "Array is empty",
+        message: "Cannot delete from an empty array.",
+      });
       return;
     }
-    const idx = Number(index);
-    if (idx < 0 || idx >= array.length) {
-      alert("Invalid Index");
+
+    const trimmedIdx = String(index).trim();
+    if (trimmedIdx === "") {
+      setValidationError({
+        title: "Invalid input",
+        message: "Please enter a valid index.",
+      });
       return;
     }
+
+    const idx = Number(trimmedIdx);
+    if (!Number.isInteger(idx)) {
+      setValidationError({
+        title: "Invalid index",
+        message: "Index must be an integer.",
+      });
+      return;
+    }
+
+    if (idx < 0) {
+      const maxIdx = array.length - 1;
+      setValidationError({
+        title: "Invalid index",
+        message:
+          maxIdx === 0
+            ? "Index must be 0."
+            : `Index cannot be negative. Choose an index from 0 to ${maxIdx}.`,
+      });
+      return;
+    }
+
+    if (idx >= array.length) {
+      const maxIdx = array.length - 1;
+      setValidationError({
+        title: "Index out of range",
+        message:
+          maxIdx === 0
+            ? "Choose index 0."
+            : `Choose an index from 0 to ${maxIdx}.`,
+      });
+      return;
+    }
+
     const newArray = [...array];
     newArray.splice(idx, 1);
     setArray(newArray);
     setIndex("");
+    setValidationError(null);
   };
 
   const resetArray = () => {
     setArray([10, 20, 30, 40, 50]);
     setValue("");
     setIndex("");
+    setValidationError(null);
   };
 
   return (
@@ -63,19 +176,19 @@ function ArrayVisualizer() {
         </h3>
       </div>
 
-      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 mb-6">
+      <div className={`grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 ${validationError ? "mb-3" : "mb-6"}`}>
         <input
           type="number"
           placeholder="Value"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={handleValueChange}
           className="w-full sm:w-28 lg:w-32 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-500 px-3 py-2 text-xs sm:text-sm font-mono outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
         />
         <input
           type="number"
           placeholder="Index"
           value={index}
-          onChange={(e) => setIndex(e.target.value)}
+          onChange={handleIndexChange}
           className="w-full sm:w-28 lg:w-32 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-500 px-3 py-2 text-xs sm:text-sm font-mono outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
         />
         <button
@@ -100,6 +213,23 @@ function ArrayVisualizer() {
           ↻ Reset
         </button>
       </div>
+
+      {validationError && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="mb-5 flex items-start sm:items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/90 dark:border-amber-500/30 dark:bg-amber-950/30 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200 transition-all duration-150"
+        >
+          <span className="font-bold text-amber-950 dark:text-amber-100 font-mono shrink-0 flex items-center gap-1.5">
+            <span>⚠</span>
+            <span>{validationError.title}</span>
+          </span>
+          <span className="hidden sm:inline text-amber-400 dark:text-amber-600 font-mono select-none">•</span>
+          <span className="text-amber-800 dark:text-amber-300 font-mono font-medium">
+            {validationError.message}
+          </span>
+        </div>
+      )}
 
       <div className="w-full overflow-x-auto py-3">
         <div className="flex justify-start sm:justify-center items-center gap-2 sm:gap-3 lg:gap-4 min-w-max mx-auto px-2">
