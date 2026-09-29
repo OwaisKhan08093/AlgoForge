@@ -73,14 +73,14 @@ function EditorialCode({ title, language = "C++", code, highlightLineNum = null 
   const lines = code.trim().split("\n");
 
   return (
-    <div className="w-full py-5 border-t border-slate-200/90 first:border-t-0 first:pt-0 my-3">
-      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold">
+    <div className="w-full min-w-0 py-5 border-t border-slate-200/90 first:border-t-0 first:pt-0 my-3">
+      <div className="flex items-center justify-between gap-4 pb-2.5 mb-1.5 flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <span className="text-[11px] sm:text-xs font-mono text-blue-700 uppercase tracking-wider font-bold shrink-0">
             {language}
           </span>
-          <span className="text-slate-400 text-xs">/</span>
-          <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight font-mono">
+          <span className="text-slate-400 text-xs shrink-0">/</span>
+          <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight font-mono truncate">
             {title}
           </h4>
         </div>
@@ -88,14 +88,14 @@ function EditorialCode({ title, language = "C++", code, highlightLineNum = null 
         <button
           type="button"
           onClick={handleCopy}
-          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium"
+          className="group inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-slate-950 transition-colors cursor-pointer border-b border-slate-300 hover:border-slate-900 pb-0.5 font-medium shrink-0"
         >
           <span>{copied ? "✓ Copied" : "Copy"}</span>
           <span className="text-slate-500 group-hover:text-slate-950 transition-colors text-xs">↗</span>
         </button>
       </div>
 
-      <div className="w-full font-mono text-xs sm:text-[13px] leading-6 select-text overflow-x-auto">
+      <div className="w-full min-w-0 font-mono text-xs sm:text-[13px] leading-6 select-text overflow-x-auto">
         {lines.map((line, idx) => {
           const isHighlighted = highlightLineNum === idx + 1;
           return (
@@ -328,10 +328,10 @@ export default function ProgrammingMath() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative">
+    <div className="min-h-screen w-full bg-[#FAFAF9] text-slate-900 selection:bg-blue-600 selection:text-white relative overflow-x-hidden">
       <Navbar />
 
-      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40">
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-12 pb-32 sm:pb-40 min-w-0">
         {/* ── HERO / HEADER AREA (EXACT TOPIC PAGE MATCH) ── */}
         <header className="w-full pb-10 sm:pb-12 border-b border-slate-200">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
