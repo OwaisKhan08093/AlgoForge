@@ -36,6 +36,7 @@ import DynamicProgramming from "./pages/topics/Dynamicprogramming";
 import GreedyAlgorithms from "./pages/topics/GreedyAlgorithms";
 import Trie from "./pages/topics/Trie";
 import CppStl from "./pages/topics/CppStl";
+import ProgrammingMath from "./pages/topics/ProgrammingMath";
 import ComplexityAnalyzer from "./pages/ComplexityAnalyzer";
 
 import IntroOverlay from "./components/IntroOverlay";
@@ -89,6 +90,7 @@ const LEARNING_ROUTES = [
     "/greedy",
     "/trie",
     "/cpp-stl",
+    "/programming-math",
     "/complexity-analyzer",
 ];
 
@@ -200,6 +202,10 @@ function App() {
                     />
                     <Route path="/trie" element={<Trie />} />
                     <Route path="/cpp-stl" element={<CppStl />} />
+                    <Route
+                        path="/programming-math"
+                        element={<ProgrammingMath />}
+                    />
                     <Route
                         path="/complexity-analyzer"
                         element={<ComplexityAnalyzer />}

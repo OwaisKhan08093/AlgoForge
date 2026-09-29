@@ -40,6 +40,15 @@ const DAYS = [
         problems: "8–10",
         topics: [
             {
+                name: "Programming Mathematics",
+                subtopics: [
+                    "Number logic, prime testing, GCD & modulo arithmetic",
+                    "Bitwise operations, binary masks & fast power",
+                    "Loop growth equations & coordinate geometry",
+                ],
+                time: "1 hr",
+            },
+            {
                 name: "1D & 2D Arrays",
                 subtopics: [
                     "Memory layout & row-major order",
@@ -829,6 +838,7 @@ const DAYS = [
 function getTopicRoute(topicName) {
     if (!topicName) return null;
     const lower = topicName.toLowerCase();
+    if (lower.includes("math")) return "/programming-math";
     if (lower.includes("array")) return "/arrays";
     if (lower.includes("string")) return "/strings";
     if (lower.includes("search") && !lower.includes("tree")) return "/searching";

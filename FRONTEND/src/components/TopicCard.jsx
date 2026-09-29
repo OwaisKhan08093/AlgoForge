@@ -57,10 +57,11 @@ const routeMap = {
     "Floyd Warshall":       "/floyd-warshall",
     "Bellman-Ford":         "/bellman-ford",
     "Bellman-Ford Algorithm": "/bellman-ford",
-    "Bellman Ford":           "/bellman-ford",
     "Dynamic Programming":  "/dynamic-programming",
     "Greedy Algorithms":    "/greedy",
     "Trie":                 "/trie",
+    "Programming Mathematics": "/programming-math",
+    "Programming Math":     "/programming-math",
 };
 
 function TopicCard({ title, description }) {

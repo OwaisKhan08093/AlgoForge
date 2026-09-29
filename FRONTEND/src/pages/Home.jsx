@@ -24,6 +24,13 @@ const TOPICS = [
         true,
     ],
     [
+        "MATH",
+        "Programming Mathematics",
+        "Build the mathematical thinking behind programming logic.",
+        "/programming-math",
+        true,
+    ],
+    [
         "01",
         "Arrays",
         "Build the foundation for efficient problem solving.",
@@ -1845,8 +1852,10 @@ export default function Home() {
                                     <span className="max-w-[96px] text-center text-[12px] font-medium leading-tight text-white/75 transition-colors group-hover:text-white">
                                         {title === "Complexity Analyzer"
                                             ? "Complexity\nAnalyzer"
-                                            : title === "Dynamic Programming"
-                                              ? "DP"
+                                            : title === "Programming Mathematics"
+                                              ? "Programming\nMath"
+                                              : title === "Dynamic Programming"
+                                                ? "DP"
                                               : title === "MST Algorithms"
                                                 ? "MST"
                                                 : title === "Floyd Warshall"
