@@ -371,22 +371,22 @@ export default function ProgrammingMath() {
           </div>
 
           {/* JUMP TO NAVIGATION (NATURALLY WRAPPING, NO HORIZONTAL SCROLLBAR) */}
-          <div className="pt-6 border-t border-slate-200">
-            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3">
-              JUMP TO:
+          <nav aria-label="Topic navigation" className="pt-6 border-t border-slate-200">
+            <div className="text-slate-600 uppercase tracking-wider text-xs font-mono font-bold mb-3 flex items-center gap-2">
+              <span>JUMP TO:</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 max-w-full">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 max-w-full">
               {JUMP_LINKS.map(([label, href]) => (
                 <a
                   key={label}
                   href={href}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800 hover:text-slate-950 transition-colors text-xs font-mono font-semibold shadow-2xs"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 text-slate-800 hover:text-slate-950 transition-colors text-xs font-mono font-semibold shadow-2xs whitespace-nowrap active:scale-[0.98]"
                 >
                   {label}
                 </a>
               ))}
             </div>
-          </div>
+          </nav>
         </header>
 
         {/* ── OVERVIEW & PHILOSOPHY ── */}
