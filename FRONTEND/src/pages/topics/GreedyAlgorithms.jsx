@@ -2310,10 +2310,10 @@ export default function GreedyAlgorithms() {
               on previous choices.
             </p>
             <p>
-              Consider a simple intuitive cashier dispensing change with denominations of $25¢, $10¢, $5¢,
-              and $1¢. To make 36¢ using minimum coins, the cashier greedily hands over the largest coin
-              that does not exceed 36¢ ($25¢, leaving 11¢), then the next largest ($10¢, leaving 1¢), and
-              finally $1¢. Total coins: 3. For canonical currency, this local greediness produces a provably
+              Consider a simple intuitive cashier dispensing change with denominations of 25¢, 10¢, 5¢,
+              and 1¢. To make 36¢ using minimum coins, the cashier greedily hands over the largest coin
+              that does not exceed 36¢ (25¢, leaving 11¢), then the next largest (10¢, leaving 1¢), and
+              finally 1¢. Total coins: 3. For canonical currency, this local greediness produces a provably
               global optimum.
             </p>
             <div className="my-5 p-4 rounded-xl border border-slate-200 bg-white font-mono text-xs sm:text-sm text-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-center">

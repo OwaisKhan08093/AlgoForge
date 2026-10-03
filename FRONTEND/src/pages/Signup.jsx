@@ -295,7 +295,7 @@ function Signup() {
 
     return (
         <div
-            className="relative min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A08] text-[#F1EFE8] flex flex-col justify-between selection:bg-[#F1EFE8] selection:text-[#090A08]"
+            className="dsa-home relative min-h-screen lg:h-screen lg:overflow-hidden bg-[#090A08] text-[#F1EFE8] flex flex-col justify-between selection:bg-[#F1EFE8] selection:text-[#090A08]"
             style={{ fontFamily: BODY }}
         >
             <style>{`
@@ -780,7 +780,7 @@ function Signup() {
                                             "
                                         />
 
-                                        <span className="relative z-10 font-bold transition-colors duration-300 group-hover:text-white">
+                                        <span className="relative z-10 font-bold text-black transition-colors duration-300 group-hover:text-white">
                                             {submitting ? "Creating Account..." : "Create Account"}
                                         </span>
 

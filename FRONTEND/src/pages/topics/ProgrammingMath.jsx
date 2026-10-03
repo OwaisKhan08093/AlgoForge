@@ -458,7 +458,7 @@ export default function ProgrammingMath() {
             <div>
               <h4 className="font-bold font-mono text-slate-900">Real Numbers (ℝ) &amp; Complex Numbers (ℂ)</h4>
               <p className="text-xs sm:text-sm text-slate-700 mt-1">
-                Real numbers combine rational and irrational sets. Complex numbers (<code className="font-mono">a + b·i</code>) are used in Fast Fourier Transform (FFT) for $O(n \log n)$ polynomial multiplication.
+                Real numbers combine rational and irrational sets. Complex numbers (<code className="font-mono">a + b·i</code>) are used in Fast Fourier Transform (FFT) for O(n log n) polynomial multiplication.
               </p>
             </div>
           </div>
@@ -824,7 +824,7 @@ export default function ProgrammingMath() {
                 </div>
 
                 <p className="text-xs text-slate-700 leading-relaxed mb-2">
-                  <strong>The DSA Connection — Floyd's Tortoise &amp; Hare:</strong> This is a classic cycle detection problem identical to detecting a loop in a Linked List. Instead of maintaining a hash set of seen numbers ($O(k)$ memory), we maintain two pointers: a <code className="font-mono">slow</code> pointer that takes 1 step and a <code className="font-mono">fast</code> pointer that takes 2 steps. If there is a cycle, <code className="font-mono">fast</code> will inevitably catch <code className="font-mono">slow</code> in $O(1)$ auxiliary space.
+                  <strong>The DSA Connection — Floyd's Tortoise &amp; Hare:</strong> This is a classic cycle detection problem identical to detecting a loop in a Linked List. Instead of maintaining a hash set of seen numbers (O(k) memory), we maintain two pointers: a <code className="font-mono">slow</code> pointer that takes 1 step and a <code className="font-mono">fast</code> pointer that takes 2 steps. If there is a cycle, <code className="font-mono">fast</code> will inevitably catch <code className="font-mono">slow</code> in O(1) auxiliary space.
                 </p>
 
                 <EditorialCode
@@ -864,7 +864,7 @@ bool isHappy(int n) {
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs font-mono text-slate-800 mb-3 space-y-1">
                   <div><strong>Example (1729):</strong> 1+7+2+9 = 19 ➔ 1+9 = 10 ➔ 1+0 = <strong>1 (Magic)</strong></div>
                   <div><strong>Example (19):</strong> 1+9 = 10 ➔ 1+0 = <strong>1 (Magic)</strong></div>
-                  <div><strong>Critical Distinction:</strong> A <em>Magic Number</em> computes the direct sum of digits ($\sum d_i$); a <em>Happy Number</em> computes the sum of the squares of digits ($\sum d_i^2$). They are mathematically distinct.</div>
+                  <div><strong>Critical Distinction:</strong> A <em>Magic Number</em> computes the direct sum of digits (∑ d_i); a <em>Happy Number</em> computes the sum of the squares of digits (∑ d_i²). They are mathematically distinct.</div>
                   <div><strong>O(1) Modulo Trick:</strong> The digital root of any positive number in base 10 equals <code className="font-mono">1 + (n - 1) % 9</code>. Thus, <code className="font-mono">n</code> is Magic if and only if <code className="font-mono">n % 9 == 1</code>.</div>
                 </div>
 
@@ -906,7 +906,7 @@ bool isHappy(int n) {
                 </div>
 
                 <p className="text-xs text-slate-700 mb-2">
-                  <strong>O(√n) Divisor-Pair Traversal:</strong> If <code className="font-mono">i</code> divides <code className="font-mono">n</code>, then <code className="font-mono">n / i</code> is also a divisor. Iterating only up to <code className="font-mono">i * i &lt;= n</code> adds both divisors at once, avoiding an $O(n)$ linear scan.
+                  <strong>O(√n) Divisor-Pair Traversal:</strong> If <code className="font-mono">i</code> divides <code className="font-mono">n</code>, then <code className="font-mono">n / i</code> is also a divisor. Iterating only up to <code className="font-mono">i * i &lt;= n</code> adds both divisors at once, avoiding an O(n) linear scan.
                 </p>
 
                 <EditorialCode
@@ -1709,7 +1709,7 @@ long long safeLCM(long long a, long long b) {
         <Section id="factorials">
           <SectionHeading subtitle="Section 8">Factorials &amp; Trailing Zeros (Legendre's Formula)</SectionHeading>
           <p className="text-sm sm:text-base text-slate-700 leading-relaxed max-w-4xl mb-4">
-            Factorial growth: $n! = n \times (n - 1)!$. Trailing zeroes in $n!$ are produced by factors of 10 = 2 × 5.
+            Factorial growth: n! = n × (n - 1)!. Trailing zeroes in n! are produced by factors of 10 = 2 × 5.
             Since 2 is more abundant, count factors of 5 via Legendre's Formula: <code className="font-mono font-bold">count = ⌊n/5⌋ + ⌊n/25⌋ + ⌊n/125⌋ + ...</code>
           </p>
 
@@ -1760,7 +1760,7 @@ long long safeLCM(long long a, long long b) {
         <Section id="loops-math">
           <SectionHeading subtitle="Section 10">Mathematics Behind Loops &amp; Asymptotic Growth</SectionHeading>
           <p className="text-sm sm:text-base text-slate-700 leading-relaxed max-w-4xl mb-4">
-            A loop is a discrete summation. Asymptotic Big-O is the closed-form evaluation as $n \to \infty$.
+            A loop is a discrete summation. Asymptotic Big-O is the closed-form evaluation as n → ∞.
           </p>
 
           <LoopGrowthVisualizer />
@@ -1778,7 +1778,7 @@ long long safeLCM(long long a, long long b) {
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 <tr className="hover:bg-slate-50/60">
                   <td className="py-2 px-3 font-bold text-slate-900">for (i=0; i&lt;n; i++)</td>
-                  <td className="py-2 px-3">∑_{"{i=1}"}^n 1</td>
+                  <td className="py-2 px-3">∑(i=1..n) 1</td>
                   <td className="py-2 px-3">n</td>
                   <td className="py-2 px-3 text-blue-900 font-bold">O(n)</td>
                 </tr>
@@ -1796,13 +1796,13 @@ long long safeLCM(long long a, long long b) {
                 </tr>
                 <tr className="hover:bg-slate-50/60">
                   <td className="py-2 px-3 font-bold text-slate-900">Nested dependent j ≤ i</td>
-                  <td className="py-2 px-3">∑_{"{i=1}"}^n i = 1 + 2 + ... + n</td>
+                  <td className="py-2 px-3">∑(i=1..n) i = 1 + 2 + ... + n</td>
                   <td className="py-2 px-3">n(n + 1) / 2</td>
                   <td className="py-2 px-3 text-blue-900 font-bold">O(n²)</td>
                 </tr>
                 <tr className="hover:bg-slate-50/60">
                   <td className="py-2 px-3 font-bold text-slate-900">Harmonic Sieve j += i</td>
-                  <td className="py-2 px-3">∑_{"{i=1}"}^n (n / i) = n · H_n</td>
+                  <td className="py-2 px-3">∑(i=1..n) (n / i) = n · H_n</td>
                   <td className="py-2 px-3">n · ln(n)</td>
                   <td className="py-2 px-3 text-blue-900 font-bold">O(n log n)</td>
                 </tr>

@@ -3063,7 +3063,7 @@ Notice: F(3) is computed 2 times. F(2) is computed 3 times. F(1) is evaluated 5 
                 ["dp[k + 1][j]", "Cost to multiply right parenthesized block"],
                 ["p[i-1]·p[k]·p[j]", "Cost to multiply resulting two matrices together"],
               ]}
-              formula="dp[i][j] = min_{i ≤ k < j} ( dp[i][k] + dp[k + 1][j] + p[i-1] · p[k] · p[j] )"
+              formula="dp[i][j] = min(i ≤ k < j) [ dp[i][k] + dp[k + 1][j] + p[i-1] · p[k] · p[j] ]"
               explanation="By trying every partition split k from i to j-1, we find the grouping that minimizes total scalar operations."
             />
           </div>

@@ -1962,8 +1962,8 @@ export default function Trie() {
           <div className="space-y-4 text-sm sm:text-base text-slate-700 leading-relaxed font-sans">
             <p>
               In a balanced BST of strings, each comparison requires comparing two strings character by
-              character ($O(L)$), making search take $O(L \cdot \log n)$ time. In contrast, Trie transitions
-              cost $O(1)$ per character, making search strictly $O(L)$ independent of dataset size $n$.
+              character (O(L)), making search take O(L · log n) time. In contrast, Trie transitions
+              cost O(1) per character, making search strictly O(L) independent of dataset size n.
             </p>
           </div>
         </Section>
@@ -2067,7 +2067,7 @@ export default function Trie() {
                 ["b", "Bit index from 31 down to 0"],
                 ["oppositeBit = 1 - bit", "The complementary bit that produces 1 when XORed"],
               ]}
-              formula="bit \oplus (1 - bit) = 1"
+              formula="bit ⊕ (1 - bit) = 1"
               explanation="By greedily following the opposite bit at high power-of-two positions, the algorithm maximizes the most significant bits first, producing the global maximum XOR sum in O(32 · n) time."
             />
 
